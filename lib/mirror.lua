@@ -3770,8 +3770,8 @@ mirror.master_seen = {} -- project -> its master track at the last look (W.order
 mirror.fx_quiet = recs.view("fx_quiet")
 mirror.fx_last = recs.view("fx_last") -- proj .. chain oid -> its knobs when it last landed here or went out from here (mirror.receive's unseen-edit check)
 mirror.fx_doubt = recs.view("fx_doubt") -- proj .. chain oid -> true: mirror.receive held the band's chain back for a look to say whether the knobs are an edit
-mirror.kept_new = mirror.kept_new or {} -- proj .. item oid -> { it, ev }: kept on "(yours, not sent)" as new work when the band deleted its track (mirror.receive)
-mirror.track_seen = mirror.track_seen or {} -- proj .. track oid -> its state as the band's version is here: as it landed, went out, or a look found it unchanged (mirror.receive)
+mirror.kept_new = recs.view("kept_new") -- proj .. item oid -> { it, ev }: kept on "(yours, not sent)" as new work when the band deleted its track (mirror.receive)
+mirror.track_seen = recs.view("track_seen") -- proj .. track oid -> its state as the band's version is here: as it landed, went out, or a look found it unchanged (mirror.receive)
 local function fx_open_now(tr)
   if reaper.TrackFX_GetChainVisible(tr) ~= -1 then return true end
   for i = 0, reaper.TrackFX_GetCount(tr) - 1 do
@@ -5126,7 +5126,7 @@ function W.prints(w)
     prints.end_look()
   end
 end
-mirror.gone_why = mirror.gone_why or {} -- tostring(proj) .. oid -> "user" (a deletion of this person's) or "not": W.gone's judgement, until seen again
+mirror.gone_why = recs.view("gone_why") -- tostring(proj) .. oid -> "user" (a deletion of this person's) or "not": W.gone's judgement, until seen again
 mirror.empty_since = mirror.empty_since or {} -- tostring(proj) -> when a look first found it with no tracks and the studio's records (W.gone)
 mirror.seen_here = mirror.seen_here or {} -- tostring(proj) -> { oid = true }: every object a look has seen since this opening (W.gone's (2b), mirror.watch)
 mirror.EMPTY_SECS = 10 -- seconds an emptied project is left as it is before the studio's tracks are put back (W.gone, rt-guard)
@@ -5412,7 +5412,7 @@ function W.remember_holds(w)
 end
 
 -- proj .. oid -> a bandmate's fader or knob shown here live, their change for it not landed yet: neither sent as yours nor put back (lib/controllers.lua)
-mirror.previewing = mirror.previewing or {}
+mirror.previewing = recs.view("previewing")
 -- Every object of a look through W.one. (A function of its own, so the hold-back of one that threw is tested. Round 3 review, 0.59.48)
 -- A track a bandmate's live move is showing on (lib/controllers.lua: `pv` names the settings it shows) and changed here in another setting:
 -- it goes through W.one now, with the shown settings as the band has them, so yours goes out at once and theirs isn't sent as yours. Left
