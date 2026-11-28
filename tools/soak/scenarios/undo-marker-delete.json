@@ -1,0 +1,35 @@
+{
+ "name": "undo-marker-delete",
+ "what": "rt-sync3a: James deletes the Cue marker, Bee renames the Verse region meanwhile, and James presses StudioSync's Undo. The marker is an object, so the Undo is Undo from ancestry (lib/undo.lua, rt-sync2i), with no timeline code of its own: Cue comes back at 4 s on every computer, and Bee's rename stays.",
+ "phase": "rt-sync3a",
+ "today": "passes",
+ "seed": 1,
+ "faults": "clean",
+ "mode": "everyone",
+ "undo_probe": true,
+ "edits": [
+  {
+   "t": 30.0,
+   "node": "James",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local c = mk('Cue', false); reaper.DeleteProjectMarker(F.proj, c.num, false); return 'deleted the Cue marker'"
+  },
+  {
+   "t": 36.0,
+   "node": "Bee",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local v = mk('Verse', true); reaper.SetProjectMarker4(F.proj, v.num, true, v.pos, v.rend, 'Intro', 0); return 'renamed the Verse region Intro'"
+  },
+  {
+   "t": 50.0,
+   "node": "James",
+   "kind": "undo",
+   "r": []
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "Cue back at 4 s, Bee's Intro stays, no Verse",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local c = mk('Cue', false); assert(c, 'Cue is gone'); assert(math.abs(c.pos - 4) < 1e-6, 'Cue at ' .. c.pos); assert(mk('Intro', true), 'the Intro region is gone'); assert(not mk('Verse', true), 'Verse is back')"
+  }
+ ]
+}

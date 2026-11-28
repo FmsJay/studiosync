@@ -149,8 +149,16 @@ stub.SetProjectMarker4 = function(_, num, rgn, pos, rend, name, color) for _, m 
 stub.GetNumRegionsOrMarkers = function() return #marks end
 stub.GetRegionOrMarker = function(_, i) return marks[i + 1] end
 stub.SetRegionOrMarkerInfo_Value = function(_, m, k, v) if k == "I_CUSTOMCOLOR" then m.color = v end end
-band.apply_markers("proj", { { region = false, pos = 1, ["end"] = 1, name = "Verse", color = 0 } })
-assert(marks[1].color == 0, "a marker put back to the default colour reaches everyone (SetProjectMarker4's 0 means 'leave it')")
+-- (a marker is an object since rt-sync3a, put in place by lib/marks.lua: found by its GUID, its colour set through the per-marker call)
+local pext = {}
+stub.GetProjExtState = function(_, s, k) return 1, pext[s .. "\0" .. k] or "" end
+stub.SetProjExtState = function(_, s, k, v) pext[s .. "\0" .. k] = v end
+stub.GetSetRegionOrMarkerInfo_String = function(_, m, k) if k == "GUID" then return true, "{G" .. m.num .. "}" end; return true, m.name end
+stub.GetRegionOrMarker = function(_, i, g) if i >= 0 then return marks[i + 1] end; for _, m in ipairs(marks) do if "{G" .. m.num .. "}" == g then return m end end end
+stub.GetRegionOrMarkerInfo_Value = function(_, m, k) if k == "I_CUSTOMCOLOR" then return m.color end; return -1 end
+stub.SetProjectMarkerByIndex2 = function(_, i, rgn, pos, rend, num, name, color) local m = marks[i + 1]; m.pos, m.name = pos, name; if color ~= 0 then m.color = color end; return true end
+assert(require("marks").apply("proj", { oid = "K-OLD-1-0", state = { region = 0, at = "1.000000", name = "Verse" } }), "applied")
+assert(marks[1].color == 0, "a marker put back to the default colour reaches everyone (SetProjectMarker's 0 means 'leave it')")
 local master = { ext = {}, colour = 0x1000000 | 0x0000FF } -- (a Mac's blue)
 stub.GetMasterTrack = function() return master end
 stub.GetSetProjectInfo_String = function() return false, "" end

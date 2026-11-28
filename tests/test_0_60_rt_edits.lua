@@ -67,7 +67,10 @@ local function timeline(c) -- (times to a nanosecond: what REAPER moved for a te
   local function r(x) return type(x) == "number" and math.floor(x * 1e9 + 0.5) / 1e9 or x end
   local t, m = band.capture_tempo(c.F.proj), band.capture_markers(c.F.proj)
   for _, x in ipairs(t) do x.time, x.bpm = r(x.time), r(x.bpm) end
-  for _, x in ipairs(m) do x.pos, x["end"] = r(x.pos), r(x["end"]) end
+  -- (a marker's number is each computer's own, and its place travels in quarter notes to 1e-6 (a quarter of a microsecond at 120 bpm), as an
+  -- item's does: compared to the microsecond. lib/marks.lua, rt-sync3a)
+  local function r6(x) return type(x) == "number" and math.floor(x * 1e6 + 0.5) / 1e6 or x end
+  for _, x in ipairs(m) do x.pos, x["end"], x.num = r6(x.pos), r6(x["end"]), nil end
   return band.json_encode({ t, m })
 end
 local function same(x, y, what)
@@ -331,12 +334,7 @@ local cases = {
   { name = "recording with a time selection, auto-punch (the take trimmed to it)", min = 1, edit = function()
     F.add_item(bass, audio(70, 2, "bass-punch.flac", "Bass punch", { soffs = 1.5 }))
   end },
-  { name = "markers and regions renumbered", min = 0, timeline = true, undo = false, edit = function()
-    table.sort(F.markers, function(a, b) return a.pos < b.pos end)
-    local n = { [true] = 0, [false] = 0 }
-    for _, m in ipairs(F.markers) do n[m.region] = n[m.region] + 1; m.num = n[m.region] + 10 end
-    F.changed()
-  end },
+  -- ("markers and regions renumbered" went: a marker's number is each computer's own since markers are objects, lib/marks.lua, rt-sync3a)
   { name = "the region render matrix", min = 0, timeline = true, undo = false, edit = function()
     reaper.SetRegionRenderMatrix(F.proj, marker("Chorus").num, bass, 1)
     reaper.SetRegionRenderMatrix(F.proj, marker("Chorus").num, F.master, 1)
@@ -414,11 +412,6 @@ local function matrix_of(c)
   end
   return table.concat(out, " ")
 end
-local function numbers_of(c)
-  local out = {}
-  for _, m in ipairs(c.F.markers) do out[#out + 1] = (m.region and "R" or "M") .. m.num .. ":" .. m.name end
-  return table.concat(out, " ")
-end
 
 local undo = require("undo")
 -- One Undo (or Redo) on the desktop whose writes cross a clock second: its third change is written in the next one. (REAPER check,
@@ -452,7 +445,7 @@ local function run(mode)
     local n = 0
     for _ in pairs(oids) do n = n + 1 end
     local tl = false
-    for _, ev in ipairs(sent) do if ev.type == "timeline" then tl = true end end
+    for _, ev in ipairs(sent) do if ev.type == "timeline" or ev.obj == "marker" then tl = true end end -- (a marker is an object since rt-sync3a)
     -- (everything the edit changed, by a full scan after it, went out: in that one look, but for what StudioSync itself made of it in the same
     -- look (takes into lanes: prints.takes_to_lanes), which goes in the next)
     settle(A, quick, oids)
@@ -482,7 +475,6 @@ local function run(mode)
     same(A, B, what .. ": applied the same on the laptop")
     local tl_edit = timeline(A)
     if case.name:find("render matrix", 1, true) then assert(matrix_of(A) == matrix_of(B), what .. ": " .. matrix_of(A) .. " vs " .. matrix_of(B)) end
-    if case.name:find("renumbered", 1, true) then assert(numbers_of(A) == numbers_of(B), what .. ": " .. numbers_of(A) .. " vs " .. numbers_of(B)) end
     -- the laptop's own edit meanwhile, then one Ctrl+Z on the desktop
     if case.undo ~= false then
       tick()
@@ -585,10 +577,10 @@ for _, mode in ipairs({ "quick", "full" }) do
   print("rt-edits: " .. #cases .. " edits through a " .. mode .. " look, undone and redone: the same on the laptop and on a late joiner")
 end
 
--- ---- REAPER check, 0.59.49.69: a render-matrix tick and a renumbering on the desktop ----
--- In REAPER the desktop sent both within a second; the laptop's Cross Test had Hold on, its "seen" timeline in TIMELINE_FORMAT 4, and every map
--- and marker from the band waited. Hold my changes is gone (rt-nohold): here both edits are made with no change count moved, go through Live
--- sync's pass (quick look, then the timeline's look), and the laptop, its "seen" written by the older StudioSync, takes them.
+-- ---- REAPER check, 0.59.49.69: a render-matrix tick on the desktop ----
+-- Made with no change count moved, it goes through Live sync's pass (quick look). Since rt-sync3a the region is an object (lib/marks.lua) and
+-- its render matrix row travels in it, by the tracks' ids. (The renumbering half went: a marker's number is each computer's own now; and so did
+-- the laptop's older-format "seen" timeline, which no longer holds markers.)
 do
   local function region1(c) for _, m in ipairs(c.F.markers) do if m.region then return m end end end
   tick()
@@ -596,32 +588,16 @@ do
   local r = region1(A)
   A.F.matrix[r.num] = { keys } -- (straight into the matrix: the project's change count doesn't move)
   local oids, sent = look(A, true)
-  local tev
-  for _, ev in ipairs(sent) do if ev.type == "timeline" then tev = ev end end
-  assert(tev, "the render matrix went out in Live sync's next pass")
-  local found
-  for _, m in ipairs(tev.markers) do if m.region and m.num == r.num and type(m.render) == "table" and m.render[1] then found = m.render[1] end end
-  assert(found == select(2, A.F.raw.GetSetMediaTrackInfo_String(keys, "P_EXT:band_oid", "", false)), "with the track's id")
-  tick()
-  local old = r.num
-  r.num, A.F.matrix[7], A.F.matrix[old] = 7, A.F.matrix[old], nil -- (renumbered; the row goes with the region)
-  oids, sent = look(A, true)
-  tev = nil
-  for _, ev in ipairs(sent) do if ev.type == "timeline" then tev = ev end end
-  assert(tev and (function() for _, m in ipairs(tev.markers) do if m.region and m.num == 7 then return true end end end)(), "the renumbering went out too")
-  -- the laptop, its "seen" written by the older StudioSync
-  as(B)
-  local SEC = band.SECTION
-  local seen = band.json_decode(select(2, reaper.GetProjExtState(B.F.proj, SEC, "timeline")))
-  for _, m in ipairs(seen[2]) do m.num, m.render = nil, nil end
-  seen[4] = 4
-  reaper.SetProjExtState(B.F.proj, SEC, "timeline", band.json_encode(seen))
+  local mev
+  for _, ev in ipairs(sent) do if ev.obj == "marker" then mev = ev end end
+  assert(mev, "the render matrix went out in Live sync's next pass")
+  assert(type(mev.state) == "table" and mev.state.render == select(2, A.F.raw.GetSetMediaTrackInfo_String(keys, "P_EXT:band_oid", "", false)), "with the track's id")
   tick()
   B.F.clock = B.F.clock + 1
+  as(B)
   sync.receive(B.F.proj, B.cfg, song, room, yes)
-  assert(numbers_of(B) == numbers_of(A), "the laptop took the renumbering: " .. numbers_of(A) .. " vs " .. numbers_of(B))
-  assert(matrix_of(B) == matrix_of(A), "and the render matrix: " .. matrix_of(A) .. " vs " .. matrix_of(B))
-  print("rt-edits: the render matrix and a renumbering go in Live sync's next pass, and land on a laptop with an older-format timeline")
+  assert(matrix_of(B) == matrix_of(A), "the laptop took the render matrix: " .. matrix_of(A) .. " vs " .. matrix_of(B))
+  print("rt-edits: the render matrix goes in Live sync's next pass, in the region's own change")
 end
 
 -- ---- one act, one Undo step, however many looks find it: a script's edit to unselected items on two tracks is found one track now and the
@@ -803,7 +779,8 @@ do
   tick()
   as(A)
   res, why = press(false)
-  assert(not res and tostring(why):find("changed since", 1, true), "nothing to take back of it: says so (" .. tostring(res or why) .. ")")
+  -- (a marker is an object since rt-sync3a: "taken away by a bandmate since" (it was the timeline's "changed since"), lib/undo.lua)
+  assert(not res and tostring(why):find("nothing was taken back", 1, true), "nothing to take back of it: says so (" .. tostring(res or why) .. ")")
   tick()
   as(A)
   res, why = press(false)
@@ -811,6 +788,12 @@ do
   tick()
   both("the change before it undone", true)
   -- and a Restore's timeline isn't a change Undo steps back: the change before it is
+  -- (a tempo change first, so the Restore has a map to put back: since rt-sync3a the timeline is the tempo map alone)
+  tick()
+  as(A)
+  reaper.SetTempoTimeSigMarker(A.F.proj, 0, 0, -1, -1, 111, 4, 4, false)
+  tick()
+  both("(a tempo change)", true)
   tick()
   as(A)
   set(item_named(bass, "Bass 0"), "MUTE", "1 0")
@@ -853,8 +836,9 @@ do
   B.F.add_marker(false, 21, 21, "After update")
   tick()
   _, sent = look(B, true)
-  local went = timelines(sent)
-  assert(#went == 1, "a marker added right after updating goes out at the first look (" .. #went .. ")")
+  local went = {} -- (as an object of its own since rt-sync3a: lib/marks.lua)
+  for _, ev in ipairs(sent) do if ev.obj == "marker" then went[#went + 1] = ev end end
+  assert(#went == 1 and #timelines(sent) == 0, "a marker added right after updating goes out at the first look (" .. #went .. ")")
   tick()
   recv(A)
   assert(has(A, "After update"), "and reaches the desktop")
@@ -985,9 +969,11 @@ print("rt-edits: tempo changes end the same whichever comes first, the map or wh
 end
 
 -- ---- REAPER check F7, 0.59.49.73: the desktop had lost the Verse region ----
--- Its REAPER restarted and reopened a project file from the day before (Cross Test.rpp was never saved since). The file had noted its timeline
--- in an older TIMELINE_FORMAT, which read as a first look, so the "opened behind the song" look at session.json was skipped; the autosave after
--- shows the newest map's stamp, its event marked done, and no region. Its next marker edit would have dropped the region for everyone.
+-- Its REAPER restarted and reopened a project file from the day before (Cross Test.rpp was never saved since). Its next marker edit would
+-- have dropped the region for everyone: the markers travelled as one timeline list. Since rt-sync3a each marker is an object (lib/marks.lua),
+-- so a reopened older file is what it is for any object: the region it lacks isn't deleted (no record of it in the file), it lands with the
+-- catch-up, and a marker added as it opened goes out alone. (The timeline-file stamps, the "kept on top" of a newer list and the wait for the
+-- first catch-up this section checked were the timeline's markers' and went with them.)
 do
   build("Edits reopen")
   tick()
@@ -999,91 +985,25 @@ do
   tick()
   recv(B)
   same(A, B, "reopen: the Bridge region is the studio's")
-  local SEC = band.SECTION
   local function has(c, name) for _, m in ipairs(c.F.markers) do if m.name == name then return true end end return false end
-  local function reopen() return { F = E.open(A.F.path, saved), cfg = A.cfg } end
-  local function no_timeline(sent, what) for _, ev in ipairs(sent) do assert(ev.type ~= "timeline", what) end end
-  local function said(text) for _, l in ipairs(logged) do if l:find(text, 1, true) then return true end end end
-  -- (the studio's newest timeline is the desktop's own, in the file it keeps of the last one it sent: rooms/main/timeline/James.json)
-  local sp = sync.timeline_path(A.cfg, song, room, A.cfg.user)
-  assert(type(files[sp]) == "table" and type(files[sp].order) == "string" and sync.studio_timeline(A.cfg, song, room).timeline_order == files[sp].order,
-    "the desktop's timeline file has the map's stamp")
-  -- 1. noted in an older format, the studio's timeline newer: the studio's at its first look, before anything of its own may go
-  local D = reopen()
+  local D = { F = E.open(A.F.path, saved), cfg = A.cfg }
   as(D)
-  local seen = band.json_decode(select(2, reaper.GetProjExtState(D.F.proj, SEC, "timeline")))
-  seen[4] = 5
-  for _, m in ipairs(seen[2]) do m.num, m.render = nil, nil end
-  reaper.SetProjExtState(D.F.proj, SEC, "timeline", band.json_encode(seen))
   assert(not has(D, "Bridge"), "the reopened file is from before the region")
   D.F.add_marker(false, 50, 50, "Mine") -- (and a marker added the moment it opened)
   tick()
-  logged = {}
   local _, sent = look(D, true)
-  assert(has(D, "Bridge"), "an older file reopened after an update takes the studio's timeline at its first look")
-  -- (the marker added as it opened is kept on top of the studio's, and goes out with the studio's region in it: never the stale file's list.
-  -- It was dropped and the log didn't say. Backlog 1)
-  assert(has(D, "Mine"), "a marker added as the project opened is kept when the studio's newer timeline replaces the file's")
-  assert(said("the studio's newer tempo map and markers landed before your own change had gone out. Kept on top of theirs: 1 marker(s) or region(s) you added"),
-    "and the log says so")
-  local went = {}
-  for _, ev in ipairs(sent) do if ev.type == "timeline" then went[#went + 1] = ev end end
-  assert(#went == 1, "it goes out once (" .. #went .. ")")
-  local in_it = {}
-  for _, m in ipairs(went[1].markers) do in_it[m.name] = true end
-  assert(in_it.Bridge and in_it.Mine and in_it.Verse, "with the studio's region and yours")
+  for _, ev in ipairs(sent) do assert(not (ev.gone and ev.obj == "marker"), "the region the file lacks isn't deleted for everyone") end
+  local went = 0
+  for _, ev in ipairs(sent) do if ev.obj == "marker" and not ev.gone then went = went + 1 end end
+  assert(went == 1, "the marker added as it opened goes out, alone (" .. went .. ")")
   tick()
   recv(D)
+  assert(has(D, "Bridge") and has(D, "Mine"), "the studio's region lands with the catch-up, and the marker stays")
   tick()
   recv(B)
-  assert(has(B, "Mine") and has(B, "Bridge"), "the laptop gets it and keeps the region")
-  same(D, B, "reopen 1: as the studio, with the marker")
-  -- 2. as the desktop's autosave was: the newest map's stamp, its event marked done, none of its markers
-  local D2 = reopen()
-  as(D2)
-  reaper.SetProjExtState(D2.F.proj, sync.NEWEST, "timeline", files[sp].order)
-  for path, ev in pairs(files) do
-    if type(ev) == "table" and ev.type == "timeline" and path:find("/" .. song .. "/", 1, true) then reaper.SetProjExtState(D2.F.proj, sync.APPLIED, ev.id, "1") end
-  end
-  reaper.SetProjExtState(D2.F.proj, SEC, "timeline", sync.timeline_sig(D2.F.proj))
-  tick()
-  _, sent = look(D2, true)
-  assert(has(D2, "Bridge"), "a project that counts the newest map as here but doesn't hold it gets it")
-  no_timeline(sent, "and that isn't a change of its own")
-  tick()
-  recv(D2)
-  same(D2, B, "reopen 2: as the studio")
-  _, sent = look(D2, true)
-  no_timeline(sent, "once: nothing more")
-  -- 3. no timeline file here yet, a marker added before its first catch-up is done: nothing of the timeline goes out until it has caught up
-  local D3 = reopen()
-  as(D3)
-  local keep = files[sp]
-  files[sp] = nil
-  sync.loading[tostring(D3.F.proj)] = true
-  tick()
-  look(D3, true)
-  D3.F.add_marker(false, 60, 60, "Mine too")
-  tick()
-  _, sent = look(D3, true)
-  no_timeline(sent, "a stale file's markers don't go out with your edit before it has caught up")
-  D3.F.clock = D3.F.clock + 1
-  logged = {}
-  sync.receive(D3.F.proj, D3.cfg, song, room, yes)
-  sync.loading[tostring(D3.F.proj)] = nil
-  files[sp] = keep
-  assert(has(D3, "Bridge"), "caught up: the studio's region is here")
-  -- (the newer timeline landed whole and the marker went with it, unsaid. Backlog 1)
-  assert(has(D3, "Mine too"), "and the marker added in those first seconds is still here")
-  assert(said("newer tempo map and markers landed before your own change had gone out. Kept on top of theirs: 1 marker(s) or region(s) you added"),
-    "the log says it was kept")
-  tick()
-  _, sent = look(D3, true)
-  tick()
-  recv(B)
-  assert(has(B, "Bridge") and has(B, "Mine too"), "the laptop still has the region, and gets the marker")
-  same(D3, B, "reopen 3: as the studio, with the marker")
-  print("rt-edits: a project reopened behind the studio's timeline takes it before anything of its own goes out")
+  assert(has(B, "Mine") and has(B, "Bridge"), "the laptop gets the marker and keeps the region")
+  same(D, B, "reopen: as the studio, with the marker")
+  print("rt-edits: a project reopened from an older file takes the studio's markers, and sends only its own new one")
 end
 
 -- ---- REAPER check, 0.59.49.75: an Undo was short because a bandmate had auto-claimed the track since ----
@@ -1163,27 +1083,27 @@ do
   local sj0 = band.json_encode(files[sj])
   assert(type(tfile("James")) == "table" and type(tfile("Bee")) == "table", "each computer's own file says it reads these, from its first look")
   assert(sync.studio_timeline(A.cfg, song, room) and sync.studio_timeline(A.cfg, song, room).timeline_order == nil, "nothing sent yet: session.json's own, unstamped")
-  -- the desktop changes the timeline: its own file, session.json untouched
+  -- the desktop changes the timeline: its own file, session.json untouched (a tempo change: markers are objects since rt-sync3a)
   as(A)
-  F.add_marker(false, 40, 40, "One")
+  reaper.SetTempoTimeSigMarker(A.F.proj, 0, 0, -1, -1, 101, 4, 4, false)
   tick()
   look(A, true)
   local mine = tfile("James")
-  assert(mine.user == "James" and type(mine.order) == "string" and #mine.markers == 4 and #mine.tempo == 1, "the desktop's timeline is in its own file")
+  assert(mine.user == "James" and type(mine.order) == "string" and mine.markers == nil and #mine.tempo == 1 and mine.tempo[1].bpm == 101, "the desktop's timeline is in its own file")
   assert(band.json_encode(files[sj]) == sj0, "and session.json isn't written: everyone here reads the files")
   assert(sync.studio_timeline(A.cfg, song, room).timeline_order == mine.order, "the studio's newest is the desktop's")
   tick()
   recv(B)
   -- the laptop changes it next: its own file; the newest stamp wins
   as(B)
-  B.F.add_marker(false, 42, 42, "Two")
+  reaper.SetTempoTimeSigMarker(B.F.proj, 0, 0, -1, -1, 102, 4, 4, false)
   tick()
   look(B, true)
   local theirs = tfile("Bee")
-  assert(theirs.user == "Bee" and theirs.order > mine.order and #theirs.markers == 5, "the laptop's is in the laptop's file")
+  assert(theirs.user == "Bee" and theirs.order > mine.order and theirs.tempo[1].bpm == 102, "the laptop's is in the laptop's file")
   assert(band.json_encode(tfile("James")) == band.json_encode(mine), "the desktop's file is the desktop's alone")
   local st = sync.studio_timeline(A.cfg, song, room)
-  assert(st.timeline_order == theirs.order and st.by == "Bee" and #st.markers == 5, "the newest stamp is the studio's timeline")
+  assert(st.timeline_order == theirs.order and st.by == "Bee" and st.tempo[1].bpm == 102, "the newest stamp is the studio's timeline")
   assert(band.json_encode(files[sj]) == sj0, "session.json still untouched")
   tick()
   recv(A)
@@ -1193,16 +1113,16 @@ do
   as(A)
   A.F.clock = math.max(A.F.clock, B.F.clock) + 100 -- (past presence's one-second memory of who's here, which the stand-in computers share)
   assert(sync.timeline_old_readers(A.cfg, song, room) == true, "an older build is here")
-  F.add_marker(false, 44, 44, "Three")
+  reaper.SetTempoTimeSigMarker(A.F.proj, 0, 0, -1, -1, 103, 4, 4, false)
   tick()
   look(A, true)
-  assert(files[sj].timeline_order == tfile("James").order and #files[sj].markers == 6 and type(files[sj].first_timeline) == "table",
+  assert(files[sj].timeline_order == tfile("James").order and files[sj].tempo[1].bpm == 103 and type(files[sj].first_timeline) == "table",
     "with an older build here the timeline goes into session.json too")
   -- and what that build writes there, newer than any file, is read as the studio's
   local keep = band.json_encode(files[sj])
-  files[sj].timeline_order, files[sj].markers = "9998-01-01T00:00:00ZOld-Mac-1", {}
+  files[sj].timeline_order = "9998-01-01T00:00:00ZOld-Mac-1"
   st = sync.studio_timeline(A.cfg, song, room)
-  assert(st.timeline_order == "9998-01-01T00:00:00ZOld-Mac-1" and #st.markers == 0, "session.json's timeline is still read when it's the newest")
+  assert(st.timeline_order == "9998-01-01T00:00:00ZOld-Mac-1", "session.json's timeline is still read when it's the newest")
   files[sj] = band.json_decode(keep)
   files[rdir .. "/status/Old-Mac.json"] = nil
   A.F.clock = A.F.clock + 100
@@ -1230,7 +1150,8 @@ end
 -- marker and region colouring are off while a studio song is in front, as its auto track colouring always was (band.sws_colours).
 do
   build("Edits sws")
-  local function timelines(sent) local n = 0; for _, ev in ipairs(sent) do if ev.type == "timeline" then n = n + 1 end end; return n end
+  -- (a marker's change, its own object since rt-sync3a, or a timeline change)
+  local function timelines(sent) local n = 0; for _, ev in ipairs(sent) do if ev.type == "timeline" or ev.obj == "marker" then n = n + 1 end end; return n end
   local function colour_of(c, name) for _, m in ipairs(c.F.markers) do if m.name == name then return m.color end end end
   for _, c in ipairs({ A, B }) do
     as(c)
@@ -1251,7 +1172,7 @@ do
   assert(colour_of(B, "Echo") == 0, "it landed with the default colour")
   assert(B.F.sws_tick() >= 1 and colour_of(B, "Echo") == 22955745, "the laptop's SWS, still on, colours it: the stand-in does what SWS did")
   _, sent = look(B, true)
-  assert(timelines(sent) == 1, "and the laptop sends that back as its own timeline change: the echo")
+  assert(timelines(sent) >= 1, "and the laptop sends that back as its own change: the echo (each marker SWS coloured, one change each)")
   tick()
   recv(A)
   -- with the switch: nothing colours it, nothing comes back
@@ -1615,7 +1536,8 @@ do
   print("rt-edits: a claimed track renamed by a StudioSync that doesn't ask lands everywhere at once, and its claimer is told")
 end
 -- ---- a timeline change of yours that hasn't gone out when a bandmate's lands is made again on top of theirs (backlog 1): the timeline
--- travels whole, so theirs replaced yours and nothing said so ----
+-- travels whole, so theirs replaced yours and nothing said so. Since rt-sync3a the markers are objects (lib/marks.lua): a bandmate's marker
+-- lands beside yours by construction, and only the tempo map is made again on top (the marker parts' "kept on top" log lines went) ----
 do
   build("Edits unsent")
   local function said(text) for _, l in ipairs(logged) do if l:find(text, 1, true) then return true end end end
@@ -1645,7 +1567,6 @@ do
   tick()
   lands(B)
   assert(count(B, "Outro") == 1 and count(B, "Lap") == 1, "the bandmate's region lands and your unsent marker stays")
-  assert(said("James's newer tempo map and markers landed before your own change had gone out"), "the log says so")
   round("an unsent marker under a bandmate's timeline")
   assert(count(A, "Lap") == 1 and count(A, "Outro") == 1, "and it reaches the desktop, with the region kept")
   -- a marker moved and one removed on the laptop, the desktop adds another: the move isn't doubled, the removed one stays gone
@@ -1683,7 +1604,7 @@ do
   lands(B)
   as(B)
   assert(band.capture_tempo(B.F.proj)[1].bpm == 90 and count(B, "Two") == 1, "your tempo map is kept and their marker lands")
-  assert(said("Kept on top of theirs: your tempo map (theirs is replaced)"), "the log says whose map stands")
+  assert(not said("Kept on top of theirs"), "their marker, an object, doesn't touch your map: nothing to keep on top (rt-sync3a)")
   tick()
   settle(B, true)
   tick()
@@ -1697,12 +1618,13 @@ do
   seen[4], seen[1][1].bpm = 5, 77
   reaper.SetProjExtState(B.F.proj, band.SECTION, "timeline", band.json_encode(seen))
   as(A)
-  A.F.add_marker(false, 3, 3, "Three")
+  reaper.SetTempoTimeSigMarker(A.F.proj, 0, 0, -1, -1, 95, 4, 4, false)
   tick()
   look(A, true)
   tick()
   lands(B)
-  assert(count(B, "Three") == 1 and said("replaced this project's"), "what can't be told apart is replaced, and the log says so")
+  as(B)
+  assert(band.capture_tempo(B.F.proj)[1].bpm == 95 and said("replaced this project's"), "what can't be told apart is replaced, and the log says so")
   print("rt-edits: a marker or tempo change of yours that hadn't gone out is kept on top of a bandmate's timeline that lands")
 end
 -- ---- a track's colour never flips by itself (REAPER check, 0.59.49.75: XT Drums A's colour went out from the desktop and back from the

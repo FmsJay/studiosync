@@ -7,7 +7,8 @@
 --     read  id -> a version or a merged version ("m(a&b)", rebuilt from its sides: lib/mirror.lua event_file), or nil and true when a version
 --           the merge needs isn't here
 --     opt   { mergeable = fn(version) -> may it merge (mirror.mergeable), days = MERGE_DAYS, give_up = true: every missing version counts as
---           trimmed (a restore's "use what's here", a receive that has waited long enough for one) }
+--           trimmed (a restore's "use what's here", a receive that has waited long enough for one), root = fn(version) -> a first version
+--           (no base_ev) that merges with the others from nothing (a marker two computers converted at once: lib/marks.lua) }
 --     s     { v = the version every computer ends on (a change, a merge, or nil when vs is empty or the answer is incomplete), gone,
 --             complete (false while a version the answer needs isn't here; missing = their ids, sorted), leaves, beaten (ids, sorted) }
 --
@@ -294,7 +295,9 @@ function judge.settled(vs, read, opt)
   local ok = opt.mergeable ~= nil
   local new_t, base_t = 0, math.huge
   for _, x in ipairs(edits) do
-    if ok and not (x.base_ev and opt.mergeable(x)) then ok = false end
+    -- (or is a first version that may merge with the others from nothing: opt.root, two computers converting the same marker at once,
+    -- lib/marks.lua. rt-sync3a)
+    if ok and not ((x.base_ev or (opt.root and opt.root(x))) and opt.mergeable(x)) then ok = false end
     local _, h = judge.id_span(x.id)
     local b = judge.id_span(x.base_ev)
     new_t, base_t = math.max(new_t, h or 0), math.min(base_t, b or math.huge)

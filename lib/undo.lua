@@ -429,6 +429,24 @@ function undo.step(proj, cfg, b, redo, opts)
   end
   local plan, others = undo.plan(all, objs, read, held)
   for k = #others, 1, -1 do if others[k] == cfg.user then table.remove(others, k) end end
+  -- (an act of marker changes only, every one of them taken away by a bandmate since: nothing will ever be left to take back, so it's passed
+  -- over from now on, on this computer, and the next press is the change before it (rt-edits round 5's rule for the markers, from when they
+  -- were the timeline's; they're objects since rt-sync3a, lib/marks.lua))
+  if not redo and not tl and next(plan) ~= nil then
+    local spent = true
+    for oid, t in pairs(plan) do
+      local now = held(oid)
+      if oid:sub(1, 2) ~= "K-" or not ((t == false and (not now or now.gone)) or (t and t.beaten)) then spent = false end
+    end
+    if spent then
+      local list = {}
+      for id in passed_text:gmatch("%S+") do list[#list + 1] = id end
+      list[#list + 1] = e.id
+      reaper.SetProjExtState(proj, band.SECTION, "undo passed", table.concat(list, " ", math.max(1, #list - 19)))
+      took(0)
+      return nil, "The marker or region was taken away by a bandmate since: nothing was taken back. Undo again goes to your change before it."
+    end
+  end
   -- (a tempo or marker change by what it changed, not "now 130 bpm": History's words are the version's, and an Undo of a marker rename said
   -- "now 130 bpm" while a bandmate's 100 stayed. rt-r4, rt-fix9)
   local what = (redo and "redo: " or "undo: ") .. (e.kind == "timeline" and sync.timeline_words(cfg, b.song, b.room, all, tl, band.read_json(band.session_path(cfg, b.song)))

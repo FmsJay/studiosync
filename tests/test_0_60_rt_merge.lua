@@ -320,6 +320,7 @@ do
   tick(); as(A)
   local P = A.F.proj
   A.F.add_marker(true, 0, 8, "Verse", nil, 0) -- (a region with no colour: 0, as REAPER reads it)
+  look(A); tick(); recv(B); tick(); as(A) -- (it goes out as an object of its own, before the try: lib/marks.lua, rt-sync3a)
   local it = item_named(bass, "Bass 3")
   local track_was = reaper.GetMediaTrackInfo_Value(bass, "I_CUSTOMCOLOR")
   tick()

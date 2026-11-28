@@ -425,7 +425,7 @@ end
 -- tall its lane is stay each person's own. A receive names its source track by oid (REAPER's chunk says its
 -- position); receives from a track that isn't mirrored (Real time, live views) stay as they are on each machine.
 mirror.HV = 14 -- how object hashes are made: bump it whenever what goes into one changes (events carry it as hv), and raise sync.LEVEL with it (the studio's version floor). 8: a track's line leaves out its parent (0.59.14). 9: and has its rank, when it has one (rt-sync2c). 10: and its parent again, now the folder it is in for real (rt-sync2d). 11: and no depth when it has a rank (rt-floor). 12: an item's and automation's times in the units their timebase keeps (lib/beats.lua, rt-sync2f). 13: an item's snap offset and fades as quarter notes where they sit, not shares of its length (rt-sync2g). 14: an auto-stretch item's rate as the source its own markers cover, and a take's own stretch markers with one at each end (rt-fixlive2)
-mirror.KIND = { T = "track", F = "fx", E = "env", R = "recv", M = "misc", I = "item" } -- (an oid's first letter)
+mirror.KIND = { T = "track", F = "fx", E = "env", R = "recv", M = "misc", I = "item", K = "marker" } -- (an oid's first letter; K: a marker or region, lib/marks.lua)
 mirror.PART = { fx = "the plug-ins", env = "the automation", recv = "the sends", misc = "the groups, lock, input FX or note names" }
 mirror.PARTS = { "F", "E", "R", "M" } -- (what a track oid T-x carries: F-x, E-x, R-x, M-x)
 local ENV_LOCAL = { EGUID = true, ARM = true, VIS = true, LANEHEIGHT = true, POOLEDENVINST = true }
@@ -717,9 +717,10 @@ for _, k in ipairs({ "merge_item", "side3", "note_changes", "merge_midi", "merge
 mirror.MG = 1 -- (on every change this version sends, as `mg`: 1 = plug-in chains merge by plug-in)
 mirror.MERGE_SINCE = { track = "20261120-194204", env = "20261120-194204" }
 mirror.MERGE_MG = { fx = 1 }
-mirror.MERGES = { item = "merge_item", env = "merge_env", track = "merge_track", fx = "merge_fx" }
+mirror.MERGES = { item = "merge_item", env = "merge_env", track = "merge_track", fx = "merge_fx", marker = "merge_track" } -- (a marker's fields merge as a track's settings: lib/marks.lua)
+mirror.TABLE_STATE = { track = true, marker = true } -- (kinds whose state is a table; every other kind's is text)
 function mirror.mergeable(x)
-  if not (type(x) == "table" and not x.gone and mirror.MERGES[x.obj] ~= nil and type(x.state) == (x.obj == "track" and "table" or "string")) then return false end
+  if not (type(x) == "table" and not x.gone and mirror.MERGES[x.obj] ~= nil and type(x.state) == (mirror.TABLE_STATE[x.obj] and "table" or "string")) then return false end
   local need = mirror.MERGE_MG[x.obj]
   if need and (tonumber(x.mg) or 0) < need then return false end
   local since = mirror.MERGE_SINCE[x.obj]
@@ -730,7 +731,7 @@ function mirror.mergeable(x)
 end
 function mirror.merge_state(kind, base, winner, loser, loser_name)
   local f = mirror.MERGES[kind]
-  if not f or type(base) ~= type(winner) or type(winner) ~= type(loser) or type(winner) ~= (kind == "track" and "table" or "string") then return nil end
+  if not f or type(base) ~= type(winner) or type(winner) ~= type(loser) or type(winner) ~= (mirror.TABLE_STATE[kind] and "table" or "string") then return nil end
   return mirror[f](base, winner, loser, loser_name)
 end
 -- Does a change (`state`, of `kind`, made from `from`, the version its maker's computer held) touch a piece (a note, a point, a setting) that
@@ -1321,13 +1322,6 @@ function mirror.whose(list)
   return table.concat(out, " and ")
 end
 
--- A time under one tempo map, on the same beat under another: a marker's place (sync.undo_timeline). Only where the timebase is beats
--- (`mode` 1 or 2); else the time as it is. Gradual tempos count (lib/beats.lua's maths, as REAPER's TimeMap2). Pure. rt-converge, rt-sync2f
-function mirror.time_on(t, from, to, mode)
-  if (mode ~= 1 and mode ~= 2) or type(t) ~= "number" or not (beats.map_ok(from) and beats.map_ok(to)) then return t end
-  return beats.map_time(to, beats.map_qn(from, t))
-end
-
 -- ---- REAPER side ------------------------------------------------------------------------------------------
 -- Everything below talks to REAPER. Kept per project: SEC "<oid>" = "rev|hash|event id" (the newest revision
 -- this machine holds, and the event it came in, which is what a put-back re-applies).
@@ -1841,7 +1835,7 @@ function mirror.stash_unsent(proj, by_oid)
 end
 -- The file read once per opening (a file opened again in its tab has a new master track, as W.order tells), and each entry put back unless the
 -- project already has it, or holds a newer version than the one it was made on. Tracks first, deletions last. -> how many were put back.
-local RANK = { T = 1, F = 2, E = 2, R = 2, M = 2, I = 3 }
+local RANK = { T = 1, F = 2, E = 2, R = 2, M = 2, I = 3, K = 3 }
 function mirror.restore_unsent(proj, by_oid, media, local_mix)
   local key, master = tostring(proj), reaper.GetMasterTrack(proj) or false
   if stash_read[key] ~= master then
@@ -2158,6 +2152,7 @@ function mirror.scan(proj, user, media_dir, local_mix, rec)
     end
   end
   add_master(proj, objs, by_oid, oid_at)
+  require("marks").objects(proj, user, objs, by_oid) -- (the song's markers and regions, each an object: rt-sync3a)
   local shared, pooled_tr = mirror.shared_pools(pools), {}
   for tr, p in pairs(pools) do pooled_tr[tr] = mirror.in_pool(p, shared) or nil end
   if rec then
@@ -2218,7 +2213,7 @@ function mirror.quick_scan(proj, user, media_dir, local_mix, L, remembered, now)
   for oid in pairs(remembered or {}) do
     local g = L.where[oid]
     if g then want_g[g] = true
-    elseif not oid:find("MASTER", 1, true) and oid:sub(1, 1) ~= "I" then wide = true end -- (a new item changes its track's count)
+    elseif not oid:find("MASTER", 1, true) and oid:sub(1, 1) ~= "I" and oid:sub(1, 1) ~= "K" then wide = true end -- (a new item changes its track's count; a marker is read every look)
   end
   local found = false
   local recs = {}
@@ -2274,6 +2269,9 @@ function mirror.quick_scan(proj, user, media_dir, local_mix, L, remembered, now)
   local mobjs, mby = {}, {}
   add_master(proj, mobjs, mby, oid_at)
   for _, o in ipairs(mobjs) do if L.raw[o.oid] ~= o.hash then found = true end end
+  -- (the song's markers, read whole every look: a song has few. After `found`: a marker changed says nothing of what the hints missed on the
+  -- tracks, and taken for it an item edit made with it waited for the next every-chunk read, a second act. rt-sync3a)
+  require("marks").objects(proj, user, mobjs, mby)
   -- nothing the hints pointed at changed: an edit they can't see, so every chunk is read
   local all = wide
   if not found and not all then
@@ -2347,6 +2345,7 @@ function mirror.quick_scan(proj, user, media_dir, local_mix, L, remembered, now)
   end
   for _, o in ipairs(mobjs) do objs[#objs + 1] = o; fresh[o.oid] = true; check[#check + 1] = o end
   for k, v in pairs(mby) do by_oid[k] = v end
+  for oid in pairs(L.raw or {}) do if oid:sub(1, 2) == "K-" and not mby[oid] then gone[#gone + 1] = oid end end -- (a marker deleted since the last look)
   for _, r in ipairs(recs) do
     local tr, toid, g = r.x.ptr, r.x.oid, r.x.guid
     local ne = N.tracks[g]
@@ -2900,6 +2899,7 @@ function mirror.apply(proj, ev, media_dir, local_mix, no_standin)
   mirror.applied = (mirror.applied or 0) + 1 -- (StudioSync wrote the project: lib/dawview.lua reads every track for the page again. rt-perfcut4)
   if ev.obj == "track" then mirror.order_band[tostring(proj)] = true end
   local kind, oid = ev.obj, ev.oid
+  if kind == "marker" then return require("marks").apply(proj, ev) end -- (lib/marks.lua, rt-sync3a)
   if ev.gone and mirror.PART[kind] then
     -- a part back to "didn't exist" (a track's first plug-in undone, say): an empty one, as put_back does for misc. Gone did nothing to a
     -- part, so the chain stayed everywhere and went out again. 0.59.14, review. (Its track from its oid when the event doesn't name it;
@@ -3230,7 +3230,7 @@ mirror.merge_order = judge.merge_order -- (versions made apart as one merged ver
 -- computer ends on the same answer whatever it held meanwhile.
 mirror.WAIT_MISSING = 120
 mirror.missing_since = {} -- room dir \0 oid -> when its answer was first incomplete here (time_precise)
-local READABLE = { track = "table" }
+local READABLE = { track = "table", marker = "table" }
 -- The judge's answer for object `oid` here: from its versions in the index (lib/evindex.lua), the ones given (`news`: what a receive pass read
 -- for it) and what this computer holds (a merge's sides too; a version held that can't be read here stands in from its record, so nothing
 -- older is put back over it, as `wins` did). Never a change too new for this version (sync.too_new). `proj` nil: nothing held. -> judge.settled's answer, with s.oid and s.held = { rev, h,
@@ -3267,7 +3267,7 @@ function mirror.judge(proj, oid, room_dir, news)
     end
     flat(kev, 0)
   end
-  local opt, rd = { mergeable = mirror.mergeable, days = mirror.MERGE_DAYS }, mirror.reader(room_dir)
+  local opt, rd = { mergeable = mirror.mergeable, days = mirror.MERGE_DAYS, root = require("marks").root }, mirror.reader(room_dir)
   local s
   local function settle()
     for _ = 1, 4 do -- (an answer whose state can't be read as its kind's is left out, and the rest judged again)
@@ -3533,7 +3533,8 @@ function mirror.receive(proj, ev, media_dir, local_mix, me, more, s, force)
       end
       local lost, on = merging.loser, (merging.name or "") ~= "" and merging.name or "an unnamed track"
       -- (what was merged, in words: an item, a track's settings, its automation. rt-merge)
-      local what = merging.obj == "track" and ("track " .. on) or merging.obj == "env" and ("the automation on " .. on) or merging.obj == "fx" and ("the plug-ins on " .. on) or ("an item on " .. on)
+      local what = merging.obj == "track" and ("track " .. on) or merging.obj == "env" and ("the automation on " .. on) or merging.obj == "fx" and ("the plug-ins on " .. on)
+        or merging.obj == "marker" and "a marker or region" or ("an item on " .. on)
       local takes = false
       for _, key in ipairs(merging.clashed or {}) do takes = takes or (key:find("<SOURCE", 1, true) ~= nil and not key:find("\0notes", 1, true)) end
       -- (nothing said where your side was only your tempo change's move, in history from before rt-sync2f: you changed nothing of it. rt-fix9)
@@ -3584,7 +3585,8 @@ function mirror.receive(proj, ev, media_dir, local_mix, me, more, s, force)
     reaper.SetExtState(band.SECTION, "mirror drift last", oid .. " here " .. tostring(h) .. " theirs " .. land.hash, false) -- (for a bug report)
     local where = (land.name or "") ~= "" and land.name or "an unnamed track"
     band.log(string.format("%s's change to %s came out different here than on their machine (the panel's Health shows it)", tostring(land.user),
-      mirror.PART[land.obj] and (mirror.PART[land.obj] .. " on " .. where) or land.obj == "track" and ("track " .. where) or ("an item on " .. where)))
+      mirror.PART[land.obj] and (mirror.PART[land.obj] .. " on " .. where) or land.obj == "track" and ("track " .. where) or land.obj == "marker" and "a marker or region"
+      or ("an item on " .. where)))
   end
   if ok and land.obj == "item" then lanes_back(proj, land, media_dir, local_mix) end
   if ok and land.obj == "fx" and not land.gone then fx_landed(proj, land) end
@@ -3662,7 +3664,9 @@ local function event_file(room_dir, evid, depth)
     if (l.base or 0) < (w.base or 0) or ((l.base or 0) == (w.base or 0) and (l.base_ev or "") < (w.base_ev or "")) then older = l end
     base_id = older.base_ev
   end
-  local b = base_id and event_file(room_dir, base_id, depth)
+  -- (two first versions of a marker converted on two computers at once: merged from nothing, so the same reading is one version. lib/marks.lua)
+  local root = not base_id and require("marks").root(w) and require("marks").root(l) and { state = {}, rev = 0 } or nil
+  local b = root or base_id and event_file(room_dir, base_id, depth)
   if not b and base_id then return nil, true end
   if not (b and type(b.state) == type(w.state)) then return nil end
   local v = {}

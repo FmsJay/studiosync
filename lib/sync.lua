@@ -114,15 +114,17 @@ function sync.chunk_set_block(chunk, tag, block)
   return table.concat(out, "\n")
 end
 
--- ---- the timeline: tempo map and markers/regions ---------------------------------------------------
--- The driver's tempo or marker changes travel as one "timeline" event; every machine applies the same map and
+-- ---- the timeline: the tempo map and the project's settings -----------------------------------------
+-- (markers and regions are objects of their own since rt-sync3a: lib/marks.lua. A timeline change from before still lists them; nothing reads
+-- that list now.)
+-- The driver's tempo changes travel as one "timeline" event; every machine applies the same map and
 -- REAPER moves (and, in its default "beats (position, length, rate)" timebase, stretches) each item exactly as it
 -- would for a local tempo change. Positions also travel in quarter notes, so a take that crosses paths with a
 -- tempo change still lands on its beat.
 -- (the 4th part is the format: a signature noted in another format is a first look, never a change to send or put back. 3: the project's
 -- settings, rt, so the first look after the update isn't taken for an edit of them. James, rt)
-sync.TIMELINE_FORMAT = 6 -- (4: the recording-over-items choice joined the shared project settings: the first look after updating is not taken for an edit. James, rt; 5: the video settings, rt-video2; 6: markers' numbers and the region render matrix, rt-edits)
-local function timeline_sig(proj) return band.json_encode({ band.capture_tempo(proj), band.capture_markers(proj), band.capture_project(proj), sync.TIMELINE_FORMAT }) end
+sync.TIMELINE_FORMAT = 7 -- (4: the recording-over-items choice joined the shared project settings: the first look after updating is not taken for an edit. James, rt; 5: the video settings, rt-video2; 6: markers' numbers and the region render matrix, rt-edits; 7: the markers left it, each an object (its second part stays, empty), rt-sync3a)
+local function timeline_sig(proj) return band.json_encode({ band.capture_tempo(proj), {}, band.capture_project(proj), sync.TIMELINE_FORMAT }) end
 -- The tempo map alone, said one way (round-tripped through JSON), to tell a tempo change from a marker or notes one: only a tempo change
 -- moves parts by itself. Review, 0.58.87.
 local function tempo_sig(tempo) return band.json_encode(band.json_decode(band.json_encode(tempo or {}))) end
@@ -175,7 +177,7 @@ function sync.timeline_old_readers(cfg, song, room)
   end
   return false
 end
--- -> the studio's newest timeline for the room, { tempo, markers, project, timeline_order } (session.json itself when its own is the newest,
+-- -> the studio's newest timeline for the room, { tempo, project, timeline_order } (session.json itself when its own is the newest,
 -- or the only one: it may be unstamped, from before rt), or nil. A file counts only when it's named for the person it says and, where the
 -- studio pins computers, that person's own computer wrote it (trust.own_file_ok, as for session.json's sharer); one not known yet is left out.
 function sync.studio_timeline(cfg, song, room)
@@ -184,10 +186,10 @@ function sync.studio_timeline(cfg, song, room)
   for _, f in ipairs(band.files(dir, ".json")) do
     local t = band.read_json(dir .. "/" .. f)
     if type(t) == "table" and type(t.user) == "string" and user_file(t.user) == f and type(t.order) == "string" and type(t.tempo) == "table" and #t.tempo > 0
-        and type(t.markers) == "table" and (not best or t.order > best.timeline_order) then
+        and (not best or t.order > best.timeline_order) then
       local okt, mine = pcall(require("trust").own_file_ok, cfg.root, song .. "/rooms/" .. room .. "/timeline/" .. f, t.user, tonumber(t.at))
       if not okt or mine == true then
-        best = { tempo = t.tempo, markers = t.markers, project = type(t.project) == "table" and t.project or nil, timeline_order = t.order, by = t.user }
+        best = { tempo = t.tempo, project = type(t.project) == "table" and t.project or nil, timeline_order = t.order, by = t.user }
       end
     end
   end
@@ -204,7 +206,7 @@ function sync.session_timeline(cfg, song, tempo, markers, stamp_order, project, 
   local s = band.read_json(sp)
   if s then
     s.first_timeline = s.first_timeline or { tempo = s.tempo, markers = s.markers } -- history restores before this need it
-    s.tempo, s.markers, s.timeline_order, s.project = tempo, markers, stamp_order, project
+    s.tempo, s.markers, s.timeline_order, s.project = tempo, markers or s.markers, stamp_order, project -- (markers: none since rt-sync3a, the list kept for region claims' spans)
     band.write_json(sp, s)
   end
 end
@@ -826,7 +828,7 @@ local function selection(proj)
   return sel
 end
 
--- The tempo map and markers as they were at entries[upto] (the newest change of them by then, else the session's own), for
+-- The tempo map as it was at entries[upto] (the newest change of them by then, else the session's own), for
 -- the whole song going back: they stayed as they were (laptop, 0.42.5). Only the driver's to change. -> whether it changed them.
 -- `from`: the room `entries` are the history of, when that isn't `room` (a new room made from a moment in another's).
 -- `act`: the Restore's act, on its timeline change too, so "Undo this change" on one of its rows takes the map back (lib/page_restore.lua).
@@ -848,14 +850,14 @@ function sync.restore_timeline(proj, cfg, song, room, entries, upto, session, fr
   if not (t and t.tempo) then return false end
   -- (the signature's first two parts: it holds the project's settings too, so this never matched, and every restore sent a timeline)
   local now = band.json_decode(sync.timeline_sig(proj))
-  if type(now) == "table" and band.json_encode({ t.tempo, t.markers or {} }) == band.json_encode({ now[1], now[2] }) then return false end
+  if type(now) == "table" and band.json_encode({ t.tempo }) == band.json_encode({ now[1] }) then return false end
   sync.audio_follow_tempo(proj)
   -- (what REAPER moves for the map reads the same in beats, so it's nobody's edit and nothing goes out for it: every receiver moves its own.
   -- lib/beats.lua, rt-sync2f)
   band.apply_tempo(proj, t.tempo)
-  band.apply_markers(proj, t.markers or {})
   -- (restored: a Restore, not a change StudioSync's Undo steps back, as a restored object isn't: mirror.last_mine. rt-edits)
-  sync.post(cfg, song, room, { type = "timeline", tempo = t.tempo, markers = t.markers or {}, restored = true, act = act }, proj) -- (proj: ordered after the newest map seen here. Review, 0.58.95)
+  -- (the markers as they were then come back as objects, with the rest of the Restore's plan: lib/marks.lua, rt-sync3a)
+  sync.post(cfg, song, room, { type = "timeline", tempo = t.tempo, restored = true, act = act }, proj) -- (proj: ordered after the newest map seen here. Review, 0.58.95)
   sync.setext(proj, band.SECTION, "timeline", sync.timeline_sig(proj))
   return true
 end
@@ -1255,25 +1257,14 @@ function sync.alters(proj, ev)
   if ev.type == "timeline" or ev.type == "shift" then return true end
   return (ev.type == "note" or ev.type == "like") and sync.note_item(proj, ev) ~= nil
 end
--- A tempo or marker change of yours that hasn't gone out when a newer timeline lands (a marker added in the first seconds after opening, while
--- this project still catches up; or made between two looks). The timeline travels whole, so what landed replaced yours and the log said
--- nothing. Now what you changed since this project's last look is made again on top of what landed, as if you'd made it a moment later, and
--- the next look sends it (or puts it back and says so, if the timeline isn't yours to change). rt-edits, backlog 1.
--- sync.timeline_unsent, before the newer one is put in place: what differs from the last look's note ("seen").
---   markers added and removed, by kind, place, end and name; a moved or renamed one is one of each;
---   the tempo map, if it differs: then markers are told apart by kind, number and name (REAPER moved them all, places say nothing).
---   A note in an older format compares by place only, and not at all if its tempo map reads differently (fields were added since).
--- -> nil when nothing differs; nil, true when something does but it can't be told what (the caller says so in the log).
+-- A tempo change of yours that hasn't gone out when a newer timeline lands (made in the first seconds after opening, while this project still
+-- catches up; or made between two looks). The timeline travels whole, so what landed replaced yours and the log said nothing. Now your map goes
+-- back on top of what landed, as if you'd made it a moment later, and the next look sends it (or puts it back and says so, if the timeline isn't
+-- yours to change). rt-edits, backlog 1. (Markers are objects since rt-sync3a, lib/marks.lua: a marker of yours waits as any object's change.)
+-- sync.timeline_unsent, before the newer one is put in place: { tempo } when the map differs from the last look's note ("seen"). A note in an
+-- older format with another map can't be told from an older file's. -> nil when nothing differs; nil, true when it can't be told.
 do -- (its helpers stay out of the file's own locals)
 local function near(a, b) return math.abs((tonumber(a) or 0) - (tonumber(b) or 0)) < 1e-6 end
-local function mark_at(list, m, by_num)
-  for j, h in ipairs(list) do
-    if (m.region and true or false) == (h.region and true or false) and m.name == h.name then
-      if by_num then if m.num ~= nil and m.num == h.num then return j end
-      elseif near(m.pos, h.pos) and (not m.region or near(m["end"], h["end"])) then return j end
-    end
-  end
-end
 local function tempo_near(a, b)
   if #a ~= #b then return false end
   for i, x in ipairs(a) do
@@ -1289,56 +1280,17 @@ end
 function sync.timeline_unsent(proj)
   local seen = ext(proj, band.SECTION, "timeline")
   local was = seen ~= "" and band.json_decode(seen)
-  if type(was) ~= "table" or type(was[1]) ~= "table" or type(was[2]) ~= "table" then return nil end
-  local tempo, markers = band.capture_tempo(proj), band.capture_markers(proj)
-  local d = { added = {}, at = {}, removed = {}, count = #markers }
-  if not tempo_near(was[1], tempo) then
-    if was[4] ~= sync.TIMELINE_FORMAT then return nil, true end
-    d.tempo = tempo
-  end
-  for _, m in ipairs(was[2]) do d.removed[#d.removed + 1] = m end
-  for i, m in ipairs(markers) do
-    local j = mark_at(d.removed, m, d.tempo ~= nil)
-    if j then table.remove(d.removed, j) else d.added[#d.added + 1], d.at[#d.at + 1] = m, i end
-  end
-  if not d.tempo and #d.added == 0 and #d.removed == 0 then return nil end
-  return d
-end
--- (after the newer tempo map is in place, before its markers are: the markers you added sit where REAPER moved them for it)
-function sync.timeline_carry(proj, d)
-  if d.tempo then return end -- (your own map goes back on: they're placed in it already)
-  local cur = band.capture_markers(proj)
-  if #cur ~= d.count then return end
-  for k, i in ipairs(d.at) do
-    local c, a = cur[i], d.added[k]
-    if c.name == a.name and (c.region and true or false) == (a.region and true or false) then d.added[k] = c end
-  end
+  if type(was) ~= "table" or type(was[1]) ~= "table" then return nil end
+  local tempo = band.capture_tempo(proj)
+  if tempo_near(was[1], tempo) then return nil end
+  if was[4] ~= sync.TIMELINE_FORMAT then return nil, true end
+  return { tempo = tempo }
 end
 -- (after the newer timeline is in place and noted as seen: yours again on top. `who`: whose timeline landed, for the log.)
 function sync.timeline_redo(proj, d, who)
-  if d.tempo then band.apply_tempo(proj, d.tempo) end
-  local cur, added, removed = band.capture_markers(proj), 0, 0
-  for _, m in ipairs(d.removed) do
-    local j = mark_at(cur, m) or mark_at(cur, m, true) -- (by place; else by number, where the two maps differ)
-    if j then table.remove(cur, j); removed = removed + 1 end
-  end
-  for _, m in ipairs(d.added) do
-    if not mark_at(cur, m) then
-      for _, h in ipairs(cur) do -- (its number, unless the newer timeline gave it to another: REAPER then gives the next free one)
-        if h.num == m.num and (h.region and true or false) == (m.region and true or false) then m.num = nil end
-      end
-      cur[#cur + 1] = m
-      added = added + 1
-    end
-  end
-  if added + removed > 0 then band.apply_markers(proj, cur) end
-  if not d.tempo and added + removed == 0 then return false end
-  local what = {}
-  if d.tempo then what[#what + 1] = "your tempo map (theirs is replaced)" end
-  if added > 0 then what[#what + 1] = added .. " marker(s) or region(s) you added" end
-  if removed > 0 then what[#what + 1] = removed .. " you removed or moved" end
-  band.log(tostring(who) .. "'s newer tempo map and markers landed before your own change had gone out. Kept on top of theirs: "
-    .. table.concat(what, ", ") .. ". It goes to the studio next")
+  band.apply_tempo(proj, d.tempo)
+  band.log(tostring(who) .. "'s newer tempo map landed before your own change had gone out. Kept on top of theirs: your tempo map (theirs is "
+    .. "replaced). It goes to the studio next")
   return true
 end
 end
@@ -1350,14 +1302,13 @@ function sync.apply(proj, ev, dir, can, me)
     sync.audio_follow_tempo(proj)
     -- (what REAPER moves for a map that wasn't made here reads the same in beats: never this computer's edit. lib/beats.lua, rt-sync2f)
     band.apply_tempo(proj, ev.tempo or {})
-    if mine then sync.timeline_carry(proj, mine) end
-    band.apply_project(proj, ev.project) -- (title, notes, group names, timebase, ruler lanes: from 0.31.1; before the markers that sit in them)
-    band.apply_markers(proj, ev.markers or {})
+    band.apply_project(proj, ev.project) -- (title, notes, group names, timebase, ruler lanes: from 0.31.1)
+    -- (a change from before rt-sync3a lists the markers too: they're objects now, lib/marks.lua, and that list isn't read)
     setext(proj, band.SECTION, "timeline", timeline_sig(proj))
     -- (noted as seen first: what's made again differs from it, so the next look takes it for the change of yours it is)
     if mine then sync.timeline_redo(proj, mine, ev.user) end
     if untold then
-      band.log(tostring(ev.user) .. "'s newer tempo map and markers replaced this project's, whose own differed from what it last sent in a way "
+      band.log(tostring(ev.user) .. "'s newer tempo map replaced this project's, whose own differed from what it last sent in a way "
         .. "StudioSync can't tell from an older file's (noted by an older version). If a change of yours went with it, REAPER's Undo brings it back")
     end
     sync.timeline_live[proj] = true
@@ -1401,21 +1352,11 @@ end
 sync.timeline_checked = {}
 function sync.timeline_differs(proj, t)
   local function near(a, b) return math.abs((tonumber(a) or 0) - (tonumber(b) or 0)) < 1e-6 end
-  local tempo, markers = band.capture_tempo(proj), band.capture_markers(proj)
-  if type(t.tempo) ~= "table" or type(t.markers) ~= "table" or #t.tempo ~= #tempo or #t.markers ~= #markers then return true end
+  local tempo = band.capture_tempo(proj)
+  if type(t.tempo) ~= "table" or #t.tempo ~= #tempo then return true end
   for i, m in ipairs(t.tempo) do
     local h = tempo[i]
     if not (near(m.time, h.time) and near(m.bpm, h.bpm) and m.num == h.num and m.denom == h.denom) then return true end
-  end
-  local left = {}
-  for _, h in ipairs(markers) do left[#left + 1] = h end
-  for _, m in ipairs(t.markers) do
-    local found
-    for i, h in ipairs(left) do
-      if (m.region and true or false) == (h.region and true or false) and near(m.pos, h.pos) and (not m.region or near(m["end"], h["end"])) and m.name == h.name then found = i; break end
-    end
-    if not found then return true end
-    table.remove(left, found)
   end
   return false
 end
@@ -1433,7 +1374,7 @@ function sync.timeline_heal(proj, cfg, song, room)
     local sj = sync.studio_timeline(cfg, song, room)
     if type(sj) == "table" and tostring(sj.timeline_order) == held then t = sj end
   end
-  if not (type(t) == "table" and type(t.tempo) == "table" and #t.tempo > 0 and type(t.markers) == "table") then return false end
+  if not (type(t) == "table" and type(t.tempo) == "table" and #t.tempo > 0) then return false end
   if not sync.timeline_differs(proj, t) then return false end
   reaper.Undo_BeginBlock2(proj)
   local ok, e = pcall(function()
@@ -1442,18 +1383,16 @@ function sync.timeline_heal(proj, cfg, song, room)
       band.apply_tempo(proj, t.tempo)
     end
     if type(t.project) == "table" then band.apply_project(proj, t.project) end
-    band.apply_markers(proj, t.markers)
   end)
-  reaper.Undo_EndBlock2(proj, "StudioSync: the project's tempo map and markers", -1)
+  reaper.Undo_EndBlock2(proj, "StudioSync: the project's tempo map", -1)
   if not ok then error(e, 0) end
-  band.log("this project's tempo map and markers weren't the studio's newest, which it had counted as here: they're back as the studio has them")
+  band.log("this project's tempo map wasn't the studio's newest, which it had counted as here: it's back as the studio has it")
   return true
 end
 
--- An act's tempo map or marker change, put back with it (Undo and Redo: lib/undo.lua). entries[j] is that change (T); P is the timeline before
--- it. Markers: what T added goes and what it took away comes back, by kind, place, end and name; everything else stays as it is now, a
--- bandmate's markers since among them. Where T changed the tempo map, places can't be compared across the two maps, so the whole of P comes
--- back, and only if what's here is still T. The tempo goes first, so REAPER moves things back before the act's items are restored.
+-- An act's tempo map change, put back with it (Undo and Redo: lib/undo.lua). entries[j] is that change (T); P is the timeline before it. The
+-- whole of P's map comes back, and only if what's here is still T. The tempo goes first, so REAPER moves things back before the act's items
+-- are restored. (Its markers took their own Undo code until they became objects, rt-sync3a: lib/marks.lua.)
 -- `tags`: { undoes = id } or { redoes = id }, on the change it sends; { restored = true }: "Undo this change" on a Restore's row (lib/page_restore.lua),
 -- a Restore like the rows it puts back, so StudioSync's Undo and Redo pass over it. -> true when it changed anything, and whether that was the tempo map.
 -- REAPER check F3, rt-edits.
@@ -1482,122 +1421,39 @@ local function timeline_before(cfg, song, room, entries, j, session)
   end
   return P and type(P.tempo) == "table" and P or nil
 end
-local function mark_key(m)
-  return string.format("%s|%.6f|%.6f|%s", m.region and "r" or "m", tonumber(m.pos) or 0, m.region and (tonumber(m["end"]) or 0) or 0, tostring(m.name))
-end
--- What the timeline change entries[j] changed, in words for Undo and Redo: "changed the tempo map (130 -> 100 bpm) and the markers". History's
--- own words say what the version holds ("now 130 bpm"), which an Undo of a marker rename made under 130 bpm said while a bandmate's 100 stayed
--- (rt-r4). rt-fix9
+-- What the timeline change entries[j] changed, in words for Undo and Redo: "changed the tempo map (130 -> 100 bpm)". History's own words say
+-- what the version holds ("now 130 bpm"). rt-fix9 (markers are objects with words of their own since rt-sync3a)
 function sync.timeline_words(cfg, song, room, entries, j, session)
   local T, P = entries[j], timeline_before(cfg, song, room, entries, j, session)
-  if not (P and type(T.tempo) == "table") then return "changed the tempo map or markers" end
-  local what = {}
-  if tempo_sig(P.tempo) ~= tempo_sig(T.tempo) then
-    local a, z = P.tempo[1], T.tempo[1]
-    what[#what + 1] = "the tempo map" .. ((#P.tempo == 1 and #T.tempo == 1 and a and z and tonumber(a.bpm) and tonumber(z.bpm))
-      and string.format(" (%g -> %g bpm)", a.bpm, z.bpm) or "")
-  end
-  local had, n = {}, 0
-  for _, m in ipairs(type(P.markers) == "table" and P.markers or {}) do had[mark_key(m)] = (had[mark_key(m)] or 0) + 1 end
-  for _, m in ipairs(type(T.markers) == "table" and T.markers or {}) do
-    local k = mark_key(m)
-    if (had[k] or 0) > 0 then had[k] = had[k] - 1 else n = n + 1 end
-  end
-  for _, c in pairs(had) do n = n + c end
-  -- (under another map every marker's seconds move: only the markers' count and names say whether they changed then)
-  if n > 0 and #what > 0 then
-    local names = function(list) local t = {}; for _, m in ipairs(type(list) == "table" and list or {}) do t[#t + 1] = tostring(m.name) end; table.sort(t); return table.concat(t, "\0") end
-    if names(P.markers) == names(T.markers) then n = 0 end
-  end
-  if n > 0 then what[#what + 1] = "the markers" end
-  return #what > 0 and ("changed " .. table.concat(what, " and ")) or "changed the tempo map or markers"
+  if not (P and type(T.tempo) == "table") or tempo_sig(P.tempo) == tempo_sig(T.tempo) then return "changed the tempo map" end
+  local a, z = P.tempo[1], T.tempo[1]
+  return "changed the tempo map" .. ((#P.tempo == 1 and #T.tempo == 1 and a and z and tonumber(a.bpm) and tonumber(z.bpm))
+    and string.format(" (%g -> %g bpm)", a.bpm, z.bpm) or "")
 end
+-- The tempo map before T back, only if what's here is still T's (a bandmate's map since stays). -> true when it changed it, and true (the map).
 function sync.undo_timeline(proj, cfg, song, room, entries, j, tags, session)
   local T = entries[j]
   if not (T and T.kind == "timeline" and type(T.tempo) == "table") then return false end
   local P = timeline_before(cfg, song, room, entries, j, session)
-  if not P then return false end
-  local key = mark_key
-  local function keys(list)
-    local t = {}
-    for _, m in ipairs(type(list) == "table" and list or {}) do t[key(m)] = m end
-    return t
-  end
-  local now_m = band.capture_markers(proj)
-  -- (both versions' markers on the map in place: a marker's seconds are under its own version's map, and REAPER has moved every marker
-  -- for each map since. Compared as written, nothing of the undone change matched a marker here: the one it had changed stayed, and the
-  -- one from before came back beside it at its old seconds; the Redo then took the wrong one away. Where a marker here is the one meant,
-  -- its place as REAPER wrote it (worked out two ways, a place differs past its 9th decimal). The soak's undo probe, seed 3003. rt-converge)
-  local cur_t = band.capture_tempo(proj)
-  local function placed(list)
-    if type(list) ~= "table" or tempo_sig(T.tempo) == tempo_sig(cur_t) then return list end
-    local mode, out = reaper.GetSetProjectInfo(proj, "PROJECT_TIMEBASE", 0, false), {}
-    local on = require("mirror").time_on
-    local function near(a, b) return math.abs((tonumber(a) or 0) - (tonumber(b) or 0)) < 1e-6 end
-    for i, m in ipairs(list) do
-      local c = {}
-      for k, v in pairs(m) do c[k] = v end
-      c.pos = on(tonumber(m.pos) or 0, T.tempo, cur_t, mode)
-      if m.region then c["end"] = on(tonumber(m["end"]) or 0, T.tempo, cur_t, mode) end
-      for _, h in ipairs(now_m) do
-        if (h.region and true or false) == (m.region and true or false) and near(h.pos, c.pos) and (not m.region or near(h["end"], c["end"])) then
-          c.pos = h.pos
-          if m.region then c["end"] = h["end"] end
-          break
-        end
-      end
-      out[i] = c
-    end
-    return out
-  end
-  local p_marks, t_marks = placed(P.markers), placed(T.markers)
-  local in_p, in_t = keys(p_marks), keys(t_marks)
-  local want_t, want_m
-  if tempo_sig(P.tempo) ~= tempo_sig(T.tempo) then
-    if sync.timeline_differs(proj, T) then return false end -- (the map or markers changed since: left as they are)
-    want_t, want_m = P.tempo, type(P.markers) == "table" and P.markers or {}
-  else
-    local out, have, changed = {}, {}, false
-    for _, m in ipairs(now_m) do
-      local k = key(m)
-      if in_t[k] and not in_p[k] then changed = true else out[#out + 1] = m; have[k] = true end
-    end
-    -- (what the undone change took away or changed comes back, unless a marker with its number is still here in another shape: a bandmate
-    -- renamed or moved that one since, and it's theirs as it is. Compared by place and name alone it wasn't found, and the old one came
-    -- back beside it: two markers on one place after an Undo of a rename someone had renamed again. The soak's undo probe, seed 6002. rt-converge)
-    -- shortcut: a marker a bandmate added since under the same number (REAPER gives the lowest free one) also keeps the old one away; go by
-    -- a marker id of StudioSync's own if that ever shows.
-    local taken = {}
-    for _, m in ipairs(out) do if m.num ~= nil then taken[(m.region and "r" or "m") .. tostring(m.num)] = true end end
-    for _, m in ipairs(type(p_marks) == "table" and p_marks or {}) do
-      local k = key(m)
-      if not in_t[k] and not have[k] and not (m.num ~= nil and taken[(m.region and "r" or "m") .. tostring(m.num)]) then
-        out[#out + 1] = m; have[k] = true; changed = true
-      end
-    end
-    if not changed then return false end
-    want_m = out
-  end
+  if not P or tempo_sig(P.tempo) == tempo_sig(T.tempo) then return false end
+  if sync.timeline_differs(proj, T) then return false end -- (the map changed since: left as it is)
   reaper.Undo_BeginBlock2(proj)
   local ok, e = pcall(function()
-    if want_t then
-      sync.audio_follow_tempo(proj)
-      -- (what REAPER moves for it, outside the act being undone, reads the same in beats: nobody's edit. lib/beats.lua, rt-sync2f)
-      band.apply_tempo(proj, want_t)
-    end
-    band.apply_markers(proj, want_m)
+    sync.audio_follow_tempo(proj)
+    -- (what REAPER moves for it, outside the act being undone, reads the same in beats: nobody's edit. lib/beats.lua, rt-sync2f)
+    band.apply_tempo(proj, P.tempo)
   end)
-  reaper.Undo_EndBlock2(proj, "StudioSync: the tempo map and markers of what you undid", -1)
+  reaper.Undo_EndBlock2(proj, "StudioSync: the tempo map of what you undid", -1)
   if not ok then error(e, 0) end
-  local tev = { type = "timeline", tempo = band.capture_tempo(proj), markers = band.capture_markers(proj), project = band.capture_project(proj),
+  local tev = { type = "timeline", tempo = band.capture_tempo(proj), project = band.capture_project(proj),
     undoes = tags and tags.undoes, redoes = tags and tags.redoes, restored = tags and tags.restored, act = tags and tags.act } -- (act: the press it belongs to, lib/undo.lua)
   sync.post(cfg, song, room, tev, proj)
   sync.timeline_live[proj] = true
-  sync.session_timeline(cfg, song, tev.tempo, tev.markers, order(tev), tev.project, room)
+  sync.session_timeline(cfg, song, tev.tempo, nil, order(tev), tev.project, room)
   setext(proj, band.SECTION, "timeline", timeline_sig(proj))
   sync.timeline_checked[proj] = ext(proj, sync.NEWEST, "timeline")
   sync.resnap(proj)
-  return true, want_t ~= nil
+  return true, true
 end
 -- Which of `me`'s timeline changes belongs to the change being undone or redone (entries[i], as lib/undo.lua picked it): undoing, the one sent
 -- under its act; redoing, the one the undo sent (it carries the same `undoes`). The newest such. -> its index, or nil.
@@ -1648,29 +1504,27 @@ function sync.watch_timeline(proj, cfg, song, room, can)
     -- back over the new. Cross test step 1, James, rt)
     local held = ext(proj, sync.NEWEST, "timeline")
     if s and not (s.timeline_order and tostring(s.timeline_order) > held or not s.timeline_order and not sync.timeline_live[proj]) then s = nil end
-    if s and type(s.tempo) == "table" and type(s.markers) == "table" and #s.tempo > 0 then
+    if s and type(s.tempo) == "table" and #s.tempo > 0 then
       local function plain(x) return band.json_encode(band.json_decode(band.json_encode(x))) end
       local tempo_off = plain(s.tempo) ~= plain(band.capture_tempo(proj))
       -- (and its settings, where session.json has them: they're in the map's event, which this project now counts as had. Crash-safe sessions, rt)
       local proj_off = type(s.project) == "table" and plain(s.project) ~= plain(band.capture_project(proj))
       local studio_sig
-      if tempo_off or proj_off or plain(s.markers) ~= plain(band.capture_markers(proj)) then
-        -- (a marker or tempo change of yours since this file's last look, made as it opened: kept on top of the studio's. sync.timeline_unsent)
+      if tempo_off or proj_off then
+        -- (a tempo change of yours since this file's last look, made as it opened: kept on top of the studio's. sync.timeline_unsent)
         local mine = sync.timeline_unsent(proj)
         reaper.Undo_BeginBlock2(proj)
         local ok, e = pcall(function() -- (the undo point closed whatever happens: review, 0.58.92)
           if tempo_off then band.apply_tempo(proj, s.tempo) end
-          if mine then sync.timeline_carry(proj, mine) end
           if proj_off then band.apply_project(proj, s.project) end
-          band.apply_markers(proj, s.markers)
           if mine then
             studio_sig = timeline_sig(proj)
             if not sync.timeline_redo(proj, mine, "the studio") then studio_sig = nil end
           end
         end)
-        reaper.Undo_EndBlock2(proj, "StudioSync: the project's tempo map and markers", -1)
+        reaper.Undo_EndBlock2(proj, "StudioSync: the project's tempo map", -1)
         if not ok then error(e, 0) end
-        band.log("this project was behind the studio's copy: its tempo map and markers are back as the studio has them")
+        band.log("this project was behind the studio's copy: its tempo map is back as the studio has it")
       end
       -- (what it holds now: older maps stay superseded. Only once it does hold it: stamped before an apply that failed, the map's own event
       -- was then taken for already here. rt-edits)
@@ -1704,12 +1558,12 @@ function sync.watch_timeline(proj, cfg, song, room, can)
       veto = okv and veto or nil
       if veto == "quiet" then -- (nothing to send or put back: "seen" takes it below)
       elseif can(me, nil, nil) and not veto then -- the song's timeline is the driver's
-        local tempo, markers = band.capture_tempo(proj), band.capture_markers(proj)
-        -- (act: the id the look after this sends its items under, so one Undo takes the region or markers back with them. rt-edits)
-        local tev = { type = "timeline", tempo = tempo, markers = markers, project = band.capture_project(proj), act = require("mirror").act_for(proj, me) }
+        local tempo = band.capture_tempo(proj)
+        -- (act: the id the look after this sends its items under, so one Undo takes them back with it. rt-edits)
+        local tev = { type = "timeline", tempo = tempo, project = band.capture_project(proj), act = require("mirror").act_for(proj, me) }
         sync.post(cfg, song, room, tev, proj) -- (proj: without it no order was set, 0.58.93's fix never applied. Review, 0.58.95)
         sync.timeline_live[proj] = true
-        sync.session_timeline(cfg, song, tempo, markers, order(tev), tev.project, room)
+        sync.session_timeline(cfg, song, tempo, nil, order(tev), tev.project, room)
         local before = band.json_decode(seen) or {}
         local now, what = band.json_decode(sig) or {}, {} -- (say what changed: it was "tempo map and markers" whatever it was)
         for i, word in ipairs({ "the tempo map", "the markers", "the project settings (notes, title, timebase, lanes, grid, metronome, render format)" }) do
@@ -1739,9 +1593,8 @@ function sync.watch_timeline(proj, cfg, song, room, can)
           local ok, e = pcall(function()
             band.apply_tempo(proj, before[1])
             band.apply_project(proj, before[3])
-            band.apply_markers(proj, before[2] or {})
           end)
-          reaper.Undo_EndBlock2(proj, "StudioSync: put the studio's tempo map and markers back", -1)
+          reaper.Undo_EndBlock2(proj, "StudioSync: put the studio's tempo map back", -1)
           if not ok then error(e, 0) end
           sig = timeline_sig(proj)
           sync.put_back(veto or "Not sent: only the driver changes the tempo, markers and project settings. Take control, or ask them to set Who controls to Claims")
@@ -1846,7 +1699,7 @@ end
 -- new code still finds it. A computer below the floor sends nothing and says "update StudioSync" (Live sync, Health); one at the floor holds,
 -- never applies, a change made below it: one with a lower `lv`, or one with none (a StudioSync from before floors) made since the floor was
 -- first recorded. Held, not dropped: it stays in the room unapplied and unmarked (docs/rt/rt-floor.md says why that loses nothing).
-sync.LEVEL = 14 -- (11: rt-floor, the first floor; mirror.HV 11. 12: times in beats, mirror.HV 12, rt-sync2f. 13: fades and snap offset in beats where they sit, mirror.HV 13, rt-sync2g. 14: stretch markers as REAPER keeps them at a tempo change, mirror.HV 14, rt-fixlive2)
+sync.LEVEL = 15 -- (11: rt-floor, the first floor; mirror.HV 11. 12: times in beats, mirror.HV 12, rt-sync2f. 13: fades and snap offset in beats where they sit, mirror.HV 13, rt-sync2g. 14: stretch markers as REAPER keeps them at a tempo change, mirror.HV 14, rt-fixlive2. 15: markers and regions as objects, band.FORMAT 3 (mirror.HV stays 14: no hash of an older kind changed), rt-sync3a)
 sync.FLOOR_EVERY = 10 -- seconds a read of the floor folder is kept
 sync.floor_now = nil -- { level, since, below, root } as last read (sync.floor), or nil: none read in this Lua state yet (nothing held)
 local floor_read = {} -- root -> { at, f }
@@ -1914,6 +1767,9 @@ sync.version_looked = {} -- proj -> true: its skipped changes were looked at for
 -- newest, marked the readable ones before it superseded, and was then skipped itself. 0.59.14, review) (A JSON null is StudioSync's own json's,
 -- band.json: another script's "json" in Autostart's Lua read null as nil, and every deletion as unreadable. rt-sync2j)
 function sync.readable(ev)
+  if ev.obj == "marker" then -- (a marker or region: its fields checked, as bandmate data, lib/marks.lua. rt-sync3a)
+    return type(ev.oid) == "string" and ev.oid:sub(1, 2) == "K-" and type(ev.rev) == "number" and (ev.gone or require("marks").valid(ev.state))
+  end
   return type(ev.oid) == "string" and (ev.obj == "item" or ev.obj == "track" or require("mirror").PART[ev.obj]) and type(ev.rev) == "number"
     and (ev.gone or type(ev.state) == (ev.obj == "track" and "table" or "string")) and ev.state ~= band.json.null and (ev.name == nil or type(ev.name) == "string") and (ev.pos == nil or type(ev.pos) == "number")
 end

@@ -1,0 +1,36 @@
+{
+ "name": "region-rename-move",
+ "what": "rt-sync3a: James renames the Chorus region Bridge while Bee, apart, moves it to 12-20 s. The timeline, newest wins, kept one of the two. As an object, a region's name and its place are separate fields, merged three-way (mirror_merge.merge_track): the renamed region sits where Bee moved it, everywhere.",
+ "phase": "rt-sync3a",
+ "today": "passes",
+ "seed": 1,
+ "faults": "clean",
+ "mode": "everyone",
+ "undo_probe": true,
+ "net": [
+  {
+   "t": 24,
+   "until": 60,
+   "offline": "Bee"
+  }
+ ],
+ "edits": [
+  {
+   "t": 30.0,
+   "node": "James",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local c = mk('Chorus', true); reaper.SetProjectMarker4(F.proj, c.num, true, c.pos, c.rend, 'Bridge', 0); return 'renamed the Chorus region Bridge'"
+  },
+  {
+   "t": 30.2,
+   "node": "Bee",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local c = mk('Chorus', true); reaper.SetProjectMarker4(F.proj, c.num, true, 12, 20, 'Chorus', 0); return 'moved the Chorus region to 12-20 s'"
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "a region Bridge at 12-20 s, and no Chorus",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local b = mk('Bridge', true); assert(b, 'no Bridge region'); assert(not mk('Chorus', true), 'Chorus is still here'); assert(math.abs(b.pos - 12) < 1e-6 and math.abs(b.rend - 20) < 1e-6, 'Bridge at ' .. b.pos .. '-' .. b.rend)"
+  }
+ ]
+}

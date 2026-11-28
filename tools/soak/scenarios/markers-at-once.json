@@ -1,0 +1,46 @@
+{
+ "name": "markers-at-once",
+ "what": "rt-sync3a: James, Bee and Cee each add a marker in the same second, Bee and Cee apart. Each picks REAPER's next free number (4 here, on all three), and the timeline, newest wins, kept one of the three lists: two markers lost everywhere. As objects each is its own, with an id of its maker's: all three stand, once each, everywhere (their numbers may differ per computer: REAPER refuses a number taken, so a marker's number is each computer's own).",
+ "phase": "rt-sync3a",
+ "today": "passes",
+ "seed": 1,
+ "faults": "clean",
+ "mode": "everyone",
+ "undo_probe": true,
+ "net": [
+  {
+   "t": 24,
+   "until": 60,
+   "offline": "Bee"
+  },
+  {
+   "t": 24,
+   "until": 62,
+   "offline": "Cee"
+  }
+ ],
+ "edits": [
+  {
+   "t": 30.0,
+   "node": "James",
+   "lua": "reaper.AddProjectMarker2(F.proj, false, 20, 20, 'Ja', -1, 0); return 'added Ja at 20 s'"
+  },
+  {
+   "t": 30.1,
+   "node": "Bee",
+   "lua": "reaper.AddProjectMarker2(F.proj, false, 24, 24, 'Be', -1, 0); return 'added Be at 24 s'"
+  },
+  {
+   "t": 30.2,
+   "node": "Cee",
+   "lua": "reaper.AddProjectMarker2(F.proj, true, 28, 30, 'Ce', -1, 0); return 'added the region Ce at 28 s'"
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "Ja, Be and the region Ce, once each, and the song's own three",
+   "lua": "local function count(name) local c = 0; for i = 0, 40 do local n, _, _, _, nm = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name then c = c + 1 end end; return c end; for _, n in ipairs({ 'Ja', 'Be', 'Ce', 'Verse', 'Chorus', 'Cue' }) do assert(count(n) == 1, n .. ' is here ' .. count(n) .. ' times') end; assert(reaper.CountProjectMarkers(F.proj) == 6, reaper.CountProjectMarkers(F.proj) .. ' markers')"
+  }
+ ]
+}

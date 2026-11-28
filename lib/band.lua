@@ -1,7 +1,7 @@
 -- StudioSync shared library: settings, song folders, session.json, stems and take placement.
 -- Pure REAPER API, no extensions required (js_ReaScriptAPI only improves the folder picker).
 local json = require("json")
-local band = { VERSION = "0.65.5", FORMAT = 2, SECTION = "BandSync", json = json } -- (FORMAT 2: items' and automation's times in beats, lib/beats.lua; a StudioSync on 1 holds them as too new. rt-sync2f) (realtime branch builds: 0.59.49.N, above main's 0.59.49 and below its next release, as compare_versions reads every number. James, rt)
+local band = { VERSION = "0.65.5", FORMAT = 3, SECTION = "BandSync", json = json } -- (FORMAT 2: items' and automation's times in beats, lib/beats.lua; a StudioSync on 1 holds them as too new. rt-sync2f. 3: markers and regions as objects, the timeline without them, lib/marks.lua: one on 2 holds them. rt-sync3a) (realtime branch builds: 0.59.49.N, above main's 0.59.49 and below its next release, as compare_versions reads every number. James, rt)
 -- (StudioSync's own json, whatever else this Lua holds: Scripts/__startup.lua runs other scripts in one Lua before Autostart, and the REAPER
 -- Daemon bridge's json was package.loaded.json there. Its null is plain nil, so every deletion failed sync.readable and the desktop's log
 -- said "skipped a change ... that StudioSync can't read" for each at every restart. Everything uses this one (band.json). rt-sync2j)
@@ -1645,31 +1645,37 @@ function band.is_local_mark(name)
   return band.is_claim_mark(name) or name:sub(1, 7) == "[ping] " or name:sub(1, 8) == "[punch] " or name:sub(1, 10) == "[editing: "
 end
 
+-- The song's marker or region at REAPER's index i: -> its reading and REAPER's handle for it (7.62+), false for one only this computer shows,
+-- nil past the last. `try`: band.colour_try's. (lib/marks.lua reads each one so, as an object of its own: rt-sync3a)
+function band.marker_at(proj, i, try)
+  local n, rgn, pos, rend, name, num, color = reaper.EnumProjectMarkers3(proj, i)
+  if n == 0 then return nil end
+  if try and try.marks then color = band.untried(color, try.marks[band.mark_key(rgn, num)]) end
+  if band.is_local_mark(name) then return false end
+  local m = reaper.GetRegionOrMarker and reaper.GetRegionOrMarker(proj, i, "")
+  local lane = m and reaper.GetRegionOrMarkerInfo_Value(proj, m, "I_LANENUMBER") or -1
+  -- (its number, and a region's row in the render matrix (which tracks render it, by their ids; "MASTER" for the master mix): renumbering
+  -- and the matrix stayed each computer's own. Only listed when it has any. rt-edits)
+  local render
+  if rgn and reaper.EnumRegionRenderMatrix then
+    for k = 0, 1023 do
+      local tr = reaper.EnumRegionRenderMatrix(proj, num, k)
+      if not tr then break end
+      local id = tr == reaper.GetMasterTrack(proj) and "MASTER" or select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "", false))
+      if id ~= "" then render = render or {}; render[#render + 1] = id end
+    end
+    if render then table.sort(render) end
+  end
+  return { region = rgn, pos = pos, ["end"] = rend, name = name, color = band.color_out(color), lane = lane >= 0 and math.floor(lane) or nil,
+    num = math.tointeger(num) or num, render = render }, m
+end
 function band.capture_markers(proj)
   local out, i = {}, 0
   local try = band.colour_try(proj) -- (a colour look tried here: its colours aren't the band's yet, lib/colours.lua. rt-nohold)
   while true do
-    local n, rgn, pos, rend, name, num, color = reaper.EnumProjectMarkers3(proj, i)
-    if n == 0 then break end
-    if try and try.marks then color = band.untried(color, try.marks[band.mark_key(rgn, num)]) end
-    if not band.is_local_mark(name) then
-      local m = reaper.GetRegionOrMarker and reaper.GetRegionOrMarker(proj, i, "")
-      local lane = m and reaper.GetRegionOrMarkerInfo_Value(proj, m, "I_LANENUMBER") or -1
-      -- (its number, and a region's row in the render matrix (which tracks render it, by their ids; "MASTER" for the master mix): renumbering
-      -- and the matrix stayed each computer's own. Only listed when it has any. rt-edits)
-      local render
-      if rgn and reaper.EnumRegionRenderMatrix then
-        for k = 0, 1023 do
-          local tr = reaper.EnumRegionRenderMatrix(proj, num, k)
-          if not tr then break end
-          local id = tr == reaper.GetMasterTrack(proj) and "MASTER" or select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "", false))
-          if id ~= "" then render = render or {}; render[#render + 1] = id end
-        end
-        if render then table.sort(render) end
-      end
-      out[#out + 1] = { region = rgn, pos = pos, ["end"] = rend, name = name, color = band.color_out(color), lane = lane >= 0 and math.floor(lane) or nil,
-        num = math.tointeger(num) or num, render = render }
-    end
+    local m = band.marker_at(proj, i, try)
+    if m == nil then break end
+    if m then out[#out + 1] = m end
     i = i + 1
   end
   return out
@@ -1885,93 +1891,30 @@ function band.apply_project(proj, p)
 end
 band.LANE_KEYS = { "DEFAULT", "LOCKED", "COLOR", "TIMEBASE" }
 
--- Which marker here each wanted one is (review, 0.58.91: they were all deleted and added again, so their numbers changed on every
--- update, and a region's place in the render matrix went with it). Same kind, then position and name, then name (moved), then position
--- (renamed). -> { [wanted index] = index into have }. Pure.
-function band.match_markers(have, want)
-  local used, out = {}, {}
-  local tests = {
-    function(h, w) return math.abs(h.pos - w.pos) < 1e-9 and h.name == w.name end,
-    function(h, w) return h.name == w.name and w.name ~= "" end,
-    function(h, w) return math.abs(h.pos - w.pos) < 1e-9 end,
-  }
-  for _, same in ipairs(tests) do
-    for wi, w in ipairs(want) do
-      if not out[wi] then
-        for hi, h in ipairs(have) do
-          if not used[hi] and h.region == w.region and same(h, w) then out[wi], used[hi] = hi, true; break end
-        end
-      end
+-- Region number `num`'s row of the render matrix as `render` lists it (track ids, "MASTER"); a track of your own stays. `by_oid`: the tracks by
+-- id, when read already. -> by_oid
+function band.set_render(proj, num, render, by_oid)
+  if not reaper.SetRegionRenderMatrix then return by_oid end
+  if not by_oid then
+    by_oid = { MASTER = reaper.GetMasterTrack(proj) }
+    for t = 0, reaper.CountTracks(proj) - 1 do
+      local tr = reaper.GetTrack(proj, t)
+      local id = select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "", false))
+      if id ~= "" then by_oid[id] = tr end
     end
   end
-  return out, used
+  local wanted, have_now = {}, {}
+  for _, id in ipairs(type(render) == "table" and render or {}) do if by_oid[id] then wanted[by_oid[id]] = true end end
+  for k = 0, 1023 do local tr = reaper.EnumRegionRenderMatrix(proj, num, k); if not tr then break end; have_now[#have_now + 1] = tr end
+  for _, tr in ipairs(have_now) do
+    if wanted[tr] then wanted[tr] = nil
+    elseif tr == by_oid.MASTER or select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "", false)) ~= "" then
+      reaper.SetRegionRenderMatrix(proj, num, tr, -1)
+    end
+  end
+  for tr in pairs(wanted) do reaper.SetRegionRenderMatrix(proj, num, tr, 1) end
+  return by_oid
 end
-function band.apply_markers(proj, list)
-  local have = {}
-  for i = 0, reaper.CountProjectMarkers(proj) - 1 do
-    local _, rgn, pos, rend, name, num, color = reaper.EnumProjectMarkers3(proj, i)
-    if not band.is_local_mark(name) then have[#have + 1] = { region = rgn, pos = pos, ["end"] = rend, name = name, num = num, color = color } end
-  end
-  local match, used = band.match_markers(have, list)
-  -- (each changed in place by its number, so it keeps it; the ones that went, deleted; the new ones, added with the next free number)
-  for wi, m in ipairs(list) do
-    local h = match[wi] and have[match[wi]]
-    local c = band.color_in(m.color)
-    if h and (math.abs(h.pos - m.pos) > 1e-9 or math.abs(h["end"] - m["end"]) > 1e-9 or h.name ~= m.name or h.color ~= c) then
-      reaper.SetProjectMarker4(proj, h.num, m.region, m.pos, m["end"], m.name, c, m.name == "" and 1 or 0)
-    end
-  end
-  for hi, h in ipairs(have) do if not used[hi] then reaper.DeleteProjectMarker(proj, h.num, h.region) end end
-  for wi, m in ipairs(list) do if not match[wi] then reaper.AddProjectMarker2(proj, m.region, m.pos, m["end"], m.name, -1, band.color_in(m.color)) end end
-  -- (each one's number as the sender has it, and each region's row of the render matrix: from a StudioSync that sends numbers (`num`); an
-  -- older one's list leaves both as they are here. rt-edits)
-  local by_oid
-  for i = 0, reaper.CountProjectMarkers(proj) - 1 do
-    local _, rgn, pos, rend, name, num, color = reaper.EnumProjectMarkers3(proj, i)
-    for _, m in ipairs(list) do
-      local want = math.tointeger(tonumber(m.num))
-      if want and m.region == rgn and math.abs(m.pos - pos) < 1e-9 and m.name == name then
-        if want ~= num then reaper.SetProjectMarkerByIndex2(proj, i, rgn, pos, rend, want, name, color or 0, 0); num = want end
-        if rgn and reaper.SetRegionRenderMatrix then
-          if not by_oid then
-            by_oid = { MASTER = reaper.GetMasterTrack(proj) }
-            for t = 0, reaper.CountTracks(proj) - 1 do
-              local tr = reaper.GetTrack(proj, t)
-              local id = select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "", false))
-              if id ~= "" then by_oid[id] = tr end
-            end
-          end
-          local wanted, have_now = {}, {}
-          for _, id in ipairs(type(m.render) == "table" and m.render or {}) do if by_oid[id] then wanted[by_oid[id]] = true end end
-          for k = 0, 1023 do local tr = reaper.EnumRegionRenderMatrix(proj, num, k); if not tr then break end; have_now[#have_now + 1] = tr end
-          for _, tr in ipairs(have_now) do
-            if wanted[tr] then wanted[tr] = nil
-            elseif tr == by_oid.MASTER or select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "", false)) ~= "" then -- (a track of your own stays)
-              reaper.SetRegionRenderMatrix(proj, num, tr, -1)
-            end
-          end
-          for tr in pairs(wanted) do reaper.SetRegionRenderMatrix(proj, num, tr, 1) end
-        end
-        break
-      end
-    end
-  end
-  if not reaper.GetRegionOrMarker then return end
-  -- each one back in its ruler lane (matched by kind, position and name: AddProjectMarker2 gives no handle), and one put back to the default
-  -- colour given it: SetProjectMarker4's colour 0 means "leave it", so a reset never reached the others (colour parity audit, James, rt)
-  for i = 0, reaper.GetNumRegionsOrMarkers(proj) - 1 do
-    local mk = reaper.GetRegionOrMarker(proj, i, "")
-    local _, rgn, pos, _, name, _, color = reaper.EnumProjectMarkers3(proj, i)
-    for _, m in ipairs(list) do
-      if m.region == rgn and math.abs(m.pos - pos) < 1e-9 and m.name == name then
-        if m.lane then reaper.SetRegionOrMarkerInfo_Value(proj, mk, "I_LANENUMBER", m.lane) end
-        if band.color_in(m.color) == 0 and (color or 0) ~= 0 then reaper.SetRegionOrMarkerInfo_Value(proj, mk, "I_CUSTOMCOLOR", 0) end
-        break
-      end
-    end
-  end
-end
-
 -- ---- rendering ------------------------------------------------------------------------------
 
 local RENDER_N = { "RENDER_TAILMS", "RENDER_SETTINGS", "RENDER_BOUNDSFLAG", "RENDER_STARTPOS", "RENDER_ENDPOS", "RENDER_SRATE",

@@ -251,6 +251,10 @@ function recall.describe(e)
     local where = (e.name or "") ~= "" and e.name or "an unnamed track"
     local part = require("mirror").PART[e.obj]
     local what = part and (part .. " on " .. where) or e.obj == "track" and ((e.name or "") ~= "" and ("track " .. where) or where) or ("an item on " .. where)
+    if e.obj == "marker" then -- (a marker or region, an object of its own: lib/marks.lua, rt-sync3a)
+      local st = type(e.state) == "table" and e.state or {}
+      what = (st.region == 1 and "a region" or st.region == 0 and "a marker" or "a marker or region") .. ((type(st.name) == "string" and st.name ~= "") and (" '" .. st.name .. "'") or "")
+    end
     if e.gone then return "deleted " .. what end
     if e.restored then return "brought back " .. what end
     return ((e.rev or 1) == 1 and "added " or "changed ") .. what .. ((e.obj == "item" and e.pos) and string.format(" at %.2f s", e.pos) or "")

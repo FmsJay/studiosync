@@ -661,10 +661,9 @@ do
     F.set_text(it, (it.text:gsub("E 960 b0 7b 00", "E 100 90 40 60\nE 100 80 40 00\nE 760 b0 7b 00")))
   end)
   assert(marks(B) == "C1,B1", "Bee's marker (" .. marks(B) .. ")")
-  local tl = S.events(function(v) return v.type == "timeline" end)
-  table.sort(tl, function(a, b) return a.time .. a.id < b.time .. b.id end)
-  assert(#tl == 2 and tl[1].user == "Bee" and tl[2].user == "Cee" and (tl[1].order or "") > tl[2].time .. tl[2].id,
-    "the case: Bee's timeline change is the newer by the timeline's order, and sits before Cee's in History's rows (one clock second)")
+  -- (the markers are objects since rt-sync3a, lib/marks.lua: no timeline change carries them, so the case of two timeline changes in
+  -- History's rows is gone; what Bee's Undo and Redo do with her marker still holds)
+  assert(#S.events(function(v) return v.type == "timeline" end) == 0, "no timeline change for a marker (rt-sync3a)")
   local function step(redo)
     S.as(B)
     B.F.clock = B.F.clock + 1
@@ -1177,8 +1176,8 @@ do
     return tostring(res or why)
   end
   local u = step(false)
-  assert(u:find("changed the markers", 1, true) and not u:find("bpm", 1, true),
-    "the Undo says what the change changed, not the tempo it was made under (was: 'now 120 bpm', Cee's 100 standing; rt-r4): " .. u)
+  -- (the markers are objects since rt-sync3a: the Undo's words are an object Undo's, so "changed the markers" (sync.timeline_words) went)
+  assert(not u:find("bpm", 1, true), "the Undo doesn't name the tempo it was made under (rt-r4): " .. u)
   assert(marks(B) == "Cue@9.600,Verse@14.400-19.200",
     "Bee's Undo: the old name on the marker where it is now, the region back on its beats (was: N1 stayed, with a second Cue at 8 s and the region at 12): " .. u .. "; " .. marks(B))
   local r = step(true)
@@ -1220,7 +1219,9 @@ do
   S.edit(B, function(F) local m = F.markers[2]; reaper.SetProjectMarker4(F.proj, m.num, true, 13, 17, m.name, 0) end)
   for p, v in pairs(cees) do if files[p] == snap[p] then files[p] = v end end
   S.recv(B); S.recv(C)
-  assert(marks(B) == "N1@8,R@13" and marks(C) == "N1@8,R@13", "the newer timeline, Bee's, on both (" .. marks(B) .. " / " .. marks(C) .. ")")
+  -- (markers are objects since rt-sync3a: Cee's rename back and Bee's move are changes to two objects, and both stand. The timeline, newest
+  -- wins, kept Bee's whole list and lost Cee's rename: "N1@8,R@13")
+  assert(marks(B) == "Cue@8,R@13" and marks(C) == "Cue@8,R@13", "Cee's rename and Bee's move, both, on both (" .. marks(B) .. " / " .. marks(C) .. ")")
   local function step(redo)
     S.as(B)
     B.F.clock = B.F.clock + 1
@@ -1230,9 +1231,9 @@ do
     return tostring(res or why)
   end
   local u = step(false)
-  assert(marks(B) == "N1@8,R@12", "Bee's Undo takes back her move of the region and nothing else (was: Cee's rename too, which Bee's change was never made on): " .. u .. "; " .. marks(B))
+  assert(marks(B) == "Cue@8,R@12", "Bee's Undo takes back her move of the region and nothing else (was: Cee's rename too, which Bee's change was never made on): " .. u .. "; " .. marks(B))
   local r = step(true)
-  assert(marks(B) == "N1@8,R@13", "and her Redo: the region where she moved it (" .. r .. "; " .. marks(B) .. ")")
+  assert(marks(B) == "Cue@8,R@13", "and her Redo: the region where she moved it (" .. r .. "; " .. marks(B) .. ")")
   -- a marker Bee renamed, renamed again by Cee since: Bee's Undo leaves it as Cee has it (the soak's undo probe, seed 6002 again)
   T = T + 2
   rename(B, "B1")
@@ -1242,7 +1243,9 @@ do
   S.recv(B)
   assert(marks(B) == "C1@8,R@13", "Cee's name on Bee's (" .. marks(B) .. ")")
   step(false)
-  assert(marks(B) == "C1@8,R@13", "Bee's Undo of her rename: the marker is Cee's by now and stays (was: the old name came back beside it, two markers on one place): " .. marks(B))
+  -- (a marker is an object since rt-sync3a, so this is Undo from ancestry's rule (rt-sync2i): where both changed one thing, going back wins,
+  -- as for a track's name. One marker either way: the timeline's Undo once put the old name beside it, two markers on one place)
+  assert(marks(B) == "Cue@8,R@13", "Bee's Undo of her rename: the name she renamed goes back, on the one marker: " .. marks(B))
   print("rt-converge 23: Undo of a timeline change goes back to the version it was made on")
   -- (rt-sync2i) Undo takes your newest act by your own clock: Bee moves Keys' item and then, in the same second, the cue marker. The marker
   -- goes back first. A timeline change carries the clock (`hlc`) as object changes do; by its second alone it sat before the item's move.
@@ -1250,12 +1253,10 @@ do
   S.as(B); reaper.SetExtState("BandSync", "hlc", string.format("%d", T * 1000 + 500), false) -- (half a second into it, as a real clock is)
   S.edit(B, function(F) reaper.SetMediaItemInfo_Value(S.track(B, "Keys").items[1], "D_POSITION", 3) end)
   S.edit(B, function(F) local m = F.markers[1]; reaper.SetProjectMarker4(F.proj, m.num, m.region, 9, m.rend, m.name, 0) end)
-  local tev = S.events(function(v) return v.type == "timeline" and v.user == "Bee" end)
-  table.sort(tev, function(a, b) return a.id < b.id end)
-  assert(tonumber(tev[#tev].hlc), "a timeline change carries its maker's clock")
-  assert(marks(B) == "C1@9,R@13", "(the marker moved: " .. marks(B) .. ")")
+  -- (a marker is an object since rt-sync3a: its change carries its maker's clock as any object's does)
+  assert(marks(B) == "Cue@9,R@13", "(the marker moved: " .. marks(B) .. ")")
   local u2 = step(false)
-  assert(marks(B) == "C1@8,R@13" and math.abs(reaper.GetMediaItemInfo_Value(S.track(B, "Keys").items[1], "D_POSITION") - 3) < 1e-9,
+  assert(marks(B) == "Cue@8,R@13" and math.abs(reaper.GetMediaItemInfo_Value(S.track(B, "Keys").items[1], "D_POSITION") - 3) < 1e-9,
     "Bee's Undo takes the marker back first, her later act in that second (was: the item's move, by the timeline's second): " .. u2 .. "; " .. marks(B))
   print("rt-converge 23 (rt-sync2i): Undo goes by your own clock, a timeline change's too")
 end

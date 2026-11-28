@@ -63,7 +63,8 @@ do
   proxy.listing = function(d) if d == edir then return { id .. ".json" } end; return {} end
   saved("P1", T130, "2026-11-19T17:00:00ZMe-old")
   sync.receive("P1", cfg, "S", "side", can)
-  assert(bpm() == 120 and markers[1] and settings.grid == 0.5, "reopened behind your own map: it lands (bpm " .. tostring(bpm()) .. ")")
+  -- (its markers aren't read: they're objects since rt-sync3a, lib/marks.lua)
+  assert(bpm() == 120 and not markers[1] and settings.grid == 0.5, "reopened behind your own map: it lands (bpm " .. tostring(bpm()) .. ")")
   assert(select(2, reaper.GetProjExtState("P1", sync.APPLIED, id)) == "1", "and is marked done")
   -- the session that made it: stamped with it as it went out, so it's already true here
   saved("P1b", T130, "2026-11-19T18:00:00Z" .. id)
@@ -87,13 +88,7 @@ do
   sync.loading.P2 = nil
   sync.watch_timeline("P2", cfg, "S", "side", can)
   assert(posted == 1, "caught up and still different: yours, it goes out (posted " .. posted .. ")")
-  -- a marker you added before the open is a real change: it isn't held back by the catch-up
-  saved("P2m", T120, "2026-11-19T17:00:00ZMe-old")
-  markers = { { pos = 8, name = "Chorus" } }
-  sync.loading.P2m = true
-  sync.watch_timeline("P2m", cfg, "S", "side", can)
-  assert(posted == 2, "a marker of yours goes out at once")
-  sync.loading.P2m = nil
+  -- (a marker you added before the open went out at once with the timeline: markers are objects since rt-sync3a, sent by the look as any)
   sync.post = real_post
 end
 

@@ -261,7 +261,10 @@ function E.new(path)
     return n
   end
   function F.add_marker(region, pos, rend, name, num, color)
-    local m = { region = region, pos = pos, rend = region and rend or pos, name = name or "", num = num or free_num(region), color = color or 0 }
+    -- (REAPER gives the next free number for one already taken, and every marker a GUID of its own: lib/marks.lua's ids. rt-sync3a)
+    for _, x in ipairs(markers) do if num and x.region == region and x.num == num then num = nil; break end end
+    local m = { region = region, pos = pos, rend = region and rend or pos, name = name or "", num = num or free_num(region), color = color or 0,
+      guid = guid() } -- (unique across every stand-in REAPER of the run, as REAPER's GUIDs are: a reopened file's new marker isn't an old one)
     markers[#markers + 1] = m
     sort_markers(); changed()
     return m
@@ -676,9 +679,37 @@ function E.new(path)
     GetNumRegionsOrMarkers = function() return 0 end, -- (no ruler lanes here: band.apply_markers' lane step ended in an error, after the markers. rt-nohold)
     -- (REAPER 7.62's per-marker calls, by the same index as EnumProjectMarkers3: a colour cleared to none, which SetProjectMarker*'s 0 can't.
     -- Lanes read as none, as before these were here. rt-p1)
-    GetRegionOrMarker = function(_, i) return markers[i + 1] end,
-    GetRegionOrMarkerInfo_Value = function(_, m, key) if key == "I_CUSTOMCOLOR" then return m.color or 0 end; return -1 end,
-    SetRegionOrMarkerInfo_Value = function(_, m, key, v) if key == "I_CUSTOMCOLOR" then m.color = v; changed() end; return true end,
+    -- (and by GUID with a negative index; GUID, name, number, place, lane as REAPER 7.62's calls give them: lib/marks.lua. rt-sync3a)
+    GetRegionOrMarker = function(_, i, g)
+      if i >= 0 then return markers[i + 1] end
+      for _, m in ipairs(markers) do if m.guid == g then return m end end
+    end,
+    GetRegionOrMarkerInfo_Value = function(_, m, key)
+      if key == "I_CUSTOMCOLOR" then return m.color or 0 end
+      if key == "I_NUMBER" then return m.num end
+      if key == "B_ISREGION" then return m.region and 1 or 0 end
+      if key == "D_STARTPOS" then return m.pos end
+      if key == "D_ENDPOS" then return m.rend end
+      if key == "I_LANENUMBER" then return m.lane or -1 end
+      if key == "I_INDEX" then for i, x in ipairs(markers) do if x == m then return i - 1 end end end
+      return -1
+    end,
+    SetRegionOrMarkerInfo_Value = function(_, m, key, v)
+      if key == "I_CUSTOMCOLOR" then m.color = v; changed()
+      elseif key == "I_LANENUMBER" then m.lane = v >= 0 and math.floor(v) or nil; changed()
+      elseif key == "I_NUMBER" then
+        for _, x in ipairs(markers) do if x ~= m and x.region == m.region and x.num == v then return false end end
+        m.num = math.floor(v); changed()
+      end
+      return true
+    end,
+    GetSetRegionOrMarkerInfo_String = function(_, m, key, v, set)
+      if key == "GUID" then return true, m.guid or "" end
+      if key == "P_NAME" then if set then m.name = v; changed() end; return true, m.name end
+      return false, ""
+    end,
+    AddRegionOrMarker = function(_, region, pos, rend, name, want, color) return F.add_marker(region, pos, rend, name, (want and want >= 0) and want or nil, color) end,
+    DeleteProjectMarkerByIndex = function(_, idx) if markers[idx + 1] then table.remove(markers, idx + 1); changed(); return true end; return false end,
     EnumProjectMarkers2 = function(_, i) local m = markers[i + 1]; if not m then return 0 end; return i + 1, m.region, m.pos, m.rend, m.name, m.num end,
     EnumProjectMarkers = function(i) local m = markers[i + 1]; if not m then return 0 end; return i + 1, m.region, m.pos, m.rend, m.name, m.num end,
     AddProjectMarker2 = function(_, region, pos, rend, name, want, color) local m = F.add_marker(region, pos, rend, name, (want and want >= 0) and want or nil, color); return m.num end,
@@ -696,6 +727,7 @@ function E.new(path)
     SetProjectMarkerByIndex2 = function(_, idx, region, pos, rend, num, name, color)
       local m = markers[idx + 1]
       if not m then return false end
+      if num >= 0 then for _, x in ipairs(markers) do if x ~= m and x.region == region and x.num == num then return false end end end -- (no number twice: REAPER refuses it)
       m.region, m.pos, m.rend, m.num, m.name = region, pos, region and rend or pos, num >= 0 and num or m.num, name
       if color and color ~= 0 then m.color = color end
       sort_markers(); changed(); return true

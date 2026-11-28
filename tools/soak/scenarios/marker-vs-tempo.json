@@ -1,0 +1,36 @@
+{
+ "name": "marker-vs-tempo",
+ "what": "rt-sync3a (rt-sync2 Recommendation 3): James adds a marker while Bee, apart, changes the tempo. The timeline travelled as one document, newest wins, so one of the two was lost on every computer: James's marker went with Bee's newer map, or Bee's tempo with James's newer marker list. As objects, the marker is its own change and the tempo map stays the timeline: both stand everywhere, the marker on its beat (quarter note 40, where James put it at 20 s under 120 bpm).",
+ "phase": "rt-sync3a",
+ "today": "passes",
+ "seed": 1,
+ "faults": "clean",
+ "mode": "everyone",
+ "undo_probe": true,
+ "net": [
+  {
+   "t": 24,
+   "until": 60,
+   "offline": "Bee"
+  }
+ ],
+ "edits": [
+  {
+   "t": 30.0,
+   "node": "Bee",
+   "lua": "reaper.SetTempoTimeSigMarker(F.proj, 0, 0, -1, -1, 100, 4, 4, false); return 'first tempo to 100'"
+  },
+  {
+   "t": 30.2,
+   "node": "James",
+   "lua": "reaper.AddProjectMarker2(F.proj, false, 20, 20, 'Hook', -1, 0); return 'added the marker Hook at 20 s'"
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "James's marker Hook and Bee's tempo 100 both stand, Hook on quarter note 40",
+   "lua": "local function mk(name, rgn) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name and (rgn == nil or (r and true or false) == rgn) then return { pos = pos, rend = rend, num = num, region = r } end end end; local h = mk('Hook', false); assert(h, 'no Hook marker'); local _, _, _, _, bpm = reaper.GetTempoTimeSigMarker(F.proj, 0); assert(math.abs(bpm - 100) < 1e-9, 'tempo ' .. tostring(bpm)); local q = reaper.TimeMap2_timeToQN(F.proj, h.pos); assert(math.abs(q - 40) < 1e-5, 'Hook on quarter note ' .. q)"
+  }
+ ]
+}

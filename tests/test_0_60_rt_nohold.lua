@@ -201,10 +201,16 @@ for _, ev in pairs(by) do
 end
 assert(moved, "trying: an item moved elsewhere went out")
 assert(renamed and renamed.color == band.color_out(0), "trying: the tried track's rename went out, with its colour from before (" .. tostring(renamed and renamed.color) .. ")")
-assert(by.timeline, "trying: the marker went out")
-for _, m in ipairs(by.timeline.markers) do
-  if m.region then assert(m.color == band.color_out(0x1000000 | 0x203040), "trying: the region went with its colour from before") end
+-- (each marker is an object of its own since rt-sync3a, lib/marks.lua: the new one goes, and a tried region only with its colour from before)
+local bridge, region
+for _, ev in pairs(by) do
+  if ev.obj == "marker" and type(ev.state) == "table" then
+    if ev.state.name == "Bridge" then bridge = ev end
+    if ev.state.region == 1 then region = ev end
+  end
 end
+assert(bridge, "trying: the marker went out")
+assert(not region or region.state.color == band.color_out(0x1000000 | 0x203040), "trying: a region goes only with its colour from before")
 recv(B)
 same(A, B, "trying, after other edits")
 assert(colours_of(B) == orig, "the laptop never saw the look")
@@ -214,10 +220,12 @@ tick()
 colours.keep(P)
 assert(not colours.trying(P), "kept")
 by = look(A, true)
-assert(by.timeline, "kept: the region's colour went")
+local region_went = false -- (the region an object of its own since rt-sync3a: lib/marks.lua)
+for _, ev in pairs(by) do if ev.obj == "marker" and type(ev.state) == "table" and ev.state.region == 1 and ev.state.color ~= band.color_out(0x1000000 | 0x203040) then region_went = true end end
+assert(region_went, "kept: the region's colour went")
 local track_colours, item_colour = 0, false
 for _, ev in pairs(by) do
-  if type(ev.state) == "table" and (ev.state.color == band.color_out(RED) or ev.state.color == band.color_out(BLUE)) then track_colours = track_colours + 1 end
+  if ev.obj == "track" and type(ev.state) == "table" and (ev.state.color == band.color_out(RED) or ev.state.color == band.color_out(BLUE)) then track_colours = track_colours + 1 end
   if type(ev.state) == "string" and ev.state:find("\nCOLOR " .. RED .. " R", 1, true) then item_colour = true end
 end
 assert(track_colours == 2 and item_colour, "kept: both tracks' colours and the item's went (" .. track_colours .. ", " .. tostring(item_colour) .. ")")

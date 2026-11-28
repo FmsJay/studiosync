@@ -351,6 +351,10 @@ function W.put_back(w, o, rev, evid, why)
     elseif o.kind == "track" and o.ptr then
       reaper.GetSetMediaTrackInfo_String(o.ptr, "P_EXT:band_local", "yours", true)
       why.text = "Not sent: only the driver adds tracks here. Yours stays on this computer (Take control to add tracks)"
+    elseif o.kind == "marker" then -- (a marker or region nobody else has, not this person's to add: taken off again, as the timeline put it back)
+      w.back_point()
+      mirror.apply(w.proj, { obj = "marker", oid = o.oid, gone = true }, w.media, w.opts.local_mix)
+      why.text = why.text or "Not sent: the markers aren't yours to change here. The marker or region is taken off again"
     elseif o.kind == "misc" then
       -- a group or lock put on someone's track: nothing here is worth keeping, and left on, your VCA went on moving their track on
       -- this computer alone (what you hear and render differs from everyone else). If they accept, it lands as theirs.
@@ -632,7 +636,7 @@ function W.refuse(w, o, rk, rev, evid, kord, last, name, ok_before)
   local differed = last and mirror.first_diff(o.state, last.state)
   w.put_back(o, rev, evid, { name = ok_before and name or (last.name or ""), to = to and who or nil, copy = true,
     text = string.format("Not sent: %s. %s%s", how, o.kind == "track" and "The track is back as it was" or o.kind == "item" and "The item is back as it was"
-      or (mirror.PART[o.kind]:gsub("^%l", string.upper)) .. ((o.kind == "env") and " is back as it was" or " are back as they were"),
+      or o.kind == "marker" and "The marker or region is back as it was" or (mirror.PART[o.kind]:gsub("^%l", string.upper)) .. ((o.kind == "env") and " is back as it was" or " are back as they were"),
       differed and (" (what differed: " .. differed .. ")") or "") })
 end
 -- One object of the pass: sent, put back, or nothing to do.
@@ -693,6 +697,9 @@ end
 function W.one(w, o)
   local rev, h, evid, kord = mirror.known(w.proj, o.oid)
   local rk = tostring(w.proj) .. o.oid
+  -- (a marker from before this build, just given its id, that a bandmate's computer converted first and the room holds as it reads here: that
+  -- version is this one, not a second copy of it. lib/marks.lua, rt-sync3a)
+  if o.kind == "marker" and not rev and o.oid:find("^K%-OLD") and require("marks").anchor(w.proj, w.room_dir, o) then w.clean[o.oid] = true; return end
   mirror.asked_of[rk] = nil -- (held for an answer only while this look holds it so again: W.refuse. mirror.apply's track deletion reads it)
   -- (a track whose folder this person didn't change (W.order's refoldered): its parent and depth are the band's version's, whatever REAPER
   -- reads here meanwhile (a folder change landing in pieces, the depths StudioSync works out from the studio's tree, an older StudioSync's
