@@ -1762,8 +1762,8 @@ end
 -- match what this machine last knew (proj .. oid -> true)
 mirror.reopened = {}
 mirror.restored_now = {} -- the keys settle_ids marked since the last look (mirror.watch takes them)
-mirror.auto = {} -- proj .. oid -> its next send is a print StudioSync refreshed (Undo skips those)
-mirror.print_quiet = {} -- proj .. oid -> { key, at }: nothing to print for it as of then (W.prints)
+mirror.auto = recs.view("auto") -- proj .. oid -> its next send is a print StudioSync refreshed (Undo skips those)
+mirror.print_quiet = recs.view("print_quiet") -- proj .. oid -> { key, at }: nothing to print for it as of then (W.prints)
 mirror.tracks_back = mirror.tracks_back or {} -- tostring(proj) -> { oid = event }: tracks put back by a look, settings again after their items (mirror.watch)
 mirror.unsent = recs.view("unsent") -- proj .. oid -> changed here, not sent yet (settling, playing, a burst's rest): mirror.receive waits
 mirror.drift_seen, mirror.drift_put = recs.view("drift_seen"), recs.view("drift_put") -- proj .. oid -> the record looked at for drift; the version put back (W.one, rt-sync2j)
