@@ -5,6 +5,8 @@ local merges = require("mirror_merge") -- (pure: the three-way merges, rt-sync2 
 local judge = require("judge") -- (pure: what each object is, from its own versions: rt-sync2 phase 2)
 local rank = require("rank") -- (pure: a track's place as a code that sorts, rt-sync2 phase 4)
 local beats = require("beats") -- (items' and automation's times in the units their timebase keeps: rt-sync2 phase 5, rt-sync2f)
+local recs = require("objrec").new() -- (one record per project and object: the per-object tables below are its views. rt-sync2 phase 9, rt-sync2k)
+mirror.objrec = recs
 mirror.byte_less = rank.less -- (ids compared byte by byte where an order decides anything: lib/judge.lua says why. rt-sync2e)
 
 -- Lines in an item chunk that are this machine's business only: selection, REAPER's own ids (regenerated on
@@ -1763,7 +1765,7 @@ mirror.restored_now = {} -- the keys settle_ids marked since the last look (mirr
 mirror.auto = {} -- proj .. oid -> its next send is a print StudioSync refreshed (Undo skips those)
 mirror.print_quiet = {} -- proj .. oid -> { key, at }: nothing to print for it as of then (W.prints)
 mirror.tracks_back = mirror.tracks_back or {} -- tostring(proj) -> { oid = event }: tracks put back by a look, settings again after their items (mirror.watch)
-mirror.unsent = {} -- proj .. oid -> changed here, not sent yet (settling, playing, a burst's rest): mirror.receive waits
+mirror.unsent = recs.view("unsent") -- proj .. oid -> changed here, not sent yet (settling, playing, a burst's rest): mirror.receive waits
 mirror.drift_seen, mirror.drift_put, mirror.drifts = {}, {}, {} -- proj .. oid -> the record looked at for drift; the version put back; proj -> how many (W.one, rt-sync2j)
 mirror.asked_of = {} -- proj .. oid -> { who }: an edit held here for that bandmate's answer by the last look of it (W.refuse; W.one clears it)
 -- Items that can't go out (their audio couldn't be copied into the studio's folder or isn't on this computer, or their send threw), per
@@ -5879,13 +5881,14 @@ end
 -- At the end of a whole pass: this project's unsent and held-back flags on an object neither here nor known to the band (flagged before it ever
 -- went out, then deleted) go. Nothing else cleared them, and Sync and exit waited on them until Live sync restarted. Cost: one walk of the
 -- flags per pass. Round 1 review, 0.59.45
+-- (the object left: its whole record goes, not only the unsent flag: lib/objrec.lua, rt-sync2k)
 function mirror.sweep_unsent(proj, seen)
   local key = tostring(proj)
   for k in pairs(mirror.unsent) do
     if k:sub(1, #key) == key then
       local oid = k:sub(#key + 1)
       -- (an oid, not another project's key that merely starts the same: "userdata: 0x12" is the start of "userdata: 0x123...")
-      if oid:match("^%a%-") and not seen[oid] and not mirror.known(proj, oid) then mirror.unsent[k] = nil end
+      if oid:match("^%a%-") and not seen[oid] and not mirror.known(proj, oid) then recs.drop(proj, oid) end
     end
   end
   for oid in pairs(mirror.held_back[key] or {}) do
