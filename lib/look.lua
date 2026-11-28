@@ -29,6 +29,16 @@ local plugin_keys = P.plugin_keys
 local remember = P.remember
 local trk_oid = P.trk_oid
 
+-- ---- The sender-side timers (docs/rt/rt-sync2.md 5b; section 12, item 10) ----
+-- The rule: a timer may decide when something happens, or whether this computer sends. It never decides which version anyone holds.
+-- These are this computer's own decisions about what it sends and how it groups it; nothing received is judged by them, and what they
+-- settle (the rev, the act, the knobs) travels in the change itself.
+mirror.SESSION_SECS = 30 -- changes to one thing this close together are one edit: W.send keeps its rev (the rev is in the change)
+mirror.EDIT_SECS = 30 -- an edit of this person's this recent lets a look auto-claim (mirror.user_edited: auto-claims only)
+mirror.ACT_SECS = 2.5 -- a look this soon after the last one that sent takes its act (one act, one id: W.send, mirror.watch)
+mirror.ACT_KEEP = 70 -- seconds a look's act still takes what later looks find, while you haven't edited (a full look runs every QUICK_FULL_SECS)
+mirror.FX_LOAD_SECS = 60 -- how long after landing or opening a chain's data may change by itself, with its knobs still: not sent as an edit
+
 -- mirror.watch's parts (split, 0.59.40): each takes the pass's shared state `w` (made in mirror.watch) and does what its
 -- inline code did. w.sent and w.back count what went out and what was put back.
 local W = {}
@@ -1632,7 +1642,7 @@ end
 -- LinuxBox2 read XT Rec A's lane names its own way at open; that went out 21 s later and auto-claimed the track with nobody editing (rt-r1).
 -- shortcut: one answer for the whole look, so a read-back sent in the EDIT_SECS after a real edit elsewhere still claims; per object would need
 -- REAPER to say what an edit touched. rt-fix6a
-mirror.EDIT_SECS = 30
+-- (EDIT_SECS: with the sender-side timers, at the top of this file)
 mirror.edit_seen = mirror.edit_seen or {} -- tostring(proj) -> { base = the first look's edited_at, top = the undo point on top at the last look }
 function mirror.user_point(top) -- an undo point that's someone's edit (a web page's or the phone's too), not StudioSync syncing or recolouring
   return type(top) == "string" and top ~= "" and not top:find("^StudioSync: ") and not top:find("^BandSync") and not require("compat").OWN[top]

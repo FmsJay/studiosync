@@ -682,7 +682,7 @@ end
 -- times someone else changed it while apart, and every computer agrees without being told who owned what. Whoever has seen it follows it with a higher number still.
 mirror.OWNER_STEP = 1000
 function mirror.next_rev(rev, owned) return (rev or 0) + 1 + (owned and mirror.OWNER_STEP or 0) end
-mirror.SESSION_SECS = 30 -- changes to one thing this close together are one edit (watch)
+-- (mirror.SESSION_SECS: with the other sender-side timers, lib/look.lua)
 mirror.sessions = recs.view("sessions") -- proj .. oid -> { rev, at }: our last change to it
 -- What equal revisions are settled by, an "order": "<ms>|<user>" since 0.58.43, a hybrid logical clock (milliseconds, never behind any change
 -- this computer has seen, so a clock that's minutes off can't win ties it shouldn't: docs/clashes.md), or "<YYYY-MM-DDTHH:MM:SSZ><user>" from
@@ -3732,7 +3732,7 @@ mirror.fx_seen = recs.view("fx_seen") -- proj .. oid -> { hash, since }: a plug-
 mirror.fx_knobs = recs.view("fx_knobs") -- proj .. oid -> its knobs when it last went out or landed (chains with a restless plug-in)
 mirror.fx_alias = mirror.fx_alias or {} -- chain hash and event id -> the event's hash, if the two are the same bytes (else false)
 mirror.track_alias = mirror.track_alias or {} -- track hash and event id -> the event's hash, if only the place differs (else false)
-mirror.FX_LOAD_SECS = 60 -- how long after landing or opening a chain's data may change by itself, with its knobs still
+-- (mirror.FX_LOAD_SECS, how long a chain's data may change by itself after it landed or opened: with the sender-side timers, lib/look.lua)
 -- A chain's knobs when this machine last agreed with the band about it (sent, landed and loaded, or read back), kept in the
 -- project: a change made while StudioSync wasn't running read as the plug-in loading at the next open, and never went out
 -- (Linux stress test, 0.58.77). Knobs not as they were left mean someone turned them.
@@ -3802,8 +3802,7 @@ mirror.holds = mirror.holds or {} -- project -> track oid -> { what runs through
 mirror.bus_said = mirror.bus_said or {} -- track oid -> when "that changes how X sounds" was last said
 -- One act, one id (rt-edits): every change a look sends carries it, and a tempo map or marker change sent just before that look
 -- (sync.watch_timeline runs first) takes the id the look will use, so Undo puts the act's region or markers back with its items.
-mirror.ACT_SECS = 2.5
-mirror.ACT_KEEP = 70 -- seconds a look's act still takes what later looks find, while you haven't edited (a full look runs every QUICK_FULL_SECS)
+-- (mirror.ACT_SECS, mirror.ACT_KEEP: with the sender-side timers, lib/look.lua)
 -- (and past the next timed full look however far apart they are: a heavy song's are up to QUICK_FULL_MAX apart, and a part of an act only the
 -- full look found came after ACT_KEEP, a second Undo step. L: the tab's look record. Backlog 1.10, rt-p1)
 function mirror.act_keep(L)
