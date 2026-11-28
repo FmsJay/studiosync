@@ -35,14 +35,10 @@ local W = {}
 mirror.W = W -- (tests drive a part on its own: tests/test_0_59_46_engine.lua)
 -- { owner, name } for the tracks in `oids` (by name, as of `names`) that someone else has claimed, out of this person's reach
 function W.others_claims(w, oids, names)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   local list = {}
   for _, oid in ipairs(oids) do
     local name = names(oid)
-    if name and name ~= "" and w.is_claimed and w.is_claimed(name) and not opts.can(me, name) then
+    if name and name ~= "" and w.is_claimed and w.is_claimed(name) and not w.opts.can(w.me, name) then
       list[#list + 1] = { w.owner_of(name), name }
     end
   end
@@ -50,38 +46,34 @@ function W.others_claims(w, oids, names)
 end
 -- -> true when the pass stops here (a chain only comes back in front, stopped)
 function W.keep_held(w)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   -- A folder or bus holding a bandmate's claimed part isn't deleted (James, 2026-11-02): their part would lose its routing
   -- with no say of theirs. Before anything else is looked at: its folder's tracks read as changed now, and would go out.
-  for oid, held in pairs(holds) do
-    local rev, h = mirror.known(proj, oid)
-    if not by_oid[oid] and rev and h ~= "" then
-      local theirs = others_claims(held.oids, function(x) return held.names[x] end)
+  for oid, held in pairs(w.holds) do
+    local rev, h = mirror.known(w.proj, oid)
+    if not w.by_oid[oid] and rev and h ~= "" then
+      local theirs = w.others_claims(held.oids, function(x) return held.names[x] end)
       if #theirs > 0 then
-        if reaper.EnumProjects(-1) ~= proj or reaper.GetPlayStateEx(proj) ~= 0 then return true end -- (a chain only comes back in front, stopped)
+        if reaper.EnumProjects(-1) ~= w.proj or reaper.GetPlayStateEx(w.proj) ~= 0 then return true end -- (a chain only comes back in front, stopped)
         -- (REAPER's Remove tracks takes a folder's tracks with it, so they come back too, parts and all. One still here only
         -- needs its folder setting back)
         local function bring(x)
-          local _, _, evid, order = mirror.known(proj, x)
-          local ev = event_file(room_dir, evid)
+          local _, _, evid, order = mirror.known(w.proj, x)
+          local ev = event_file(w.room_dir, evid)
           if ev and not ev.gone then
-            local ok, hash = mirror.apply(proj, ev, media, opts.local_mix)
-            if ok then remember(proj, x, ev.rev, hash, ev.id, order) end
+            local ok, hash = mirror.apply(w.proj, ev, w.media, w.opts.local_mix)
+            if ok then remember(w.proj, x, ev.rev, hash, ev.id, order) end
           end
         end
         local tracks = { oid, table.unpack(held.oids) }
         for _, x in ipairs(tracks) do
-          local was_gone = not by_oid[x]
+          local was_gone = not w.by_oid[x]
           bring(x)
           if was_gone then
-            kept_back[x] = true
+            w.kept_back[x] = true
             for _, p in ipairs(mirror.PARTS) do bring(p .. x:sub(2)) end
           end
         end
-        sync.put_back(string.format("%s holds %s: it's back, as deleting it would take them out of it. Ask them to move out of it first",
+        w.sync.put_back(string.format("%s holds %s: it's back, as deleting it would take them out of it. Ask them to move out of it first",
           held.name ~= "" and held.name or "That track", mirror.whose(theirs)))
         w.back = w.back + 1
       end
@@ -89,28 +81,24 @@ function W.keep_held(w)
   end
 end
 function W.credit(w)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   -- A copy of a part someone else has claimed goes out as yours, under a name of its own, and says whose it was: claims go by
   -- name, so as a second "Keys" it would be theirs, and refused.
-  for _, o in ipairs(objs) do
+  for _, o in ipairs(w.objs) do
     local from = o.kind == "track" and select(2, reaper.GetSetMediaTrackInfo_String(o.ptr, "P_EXT:band_copy_of", "", false)) or ""
     if from ~= "" then
       reaper.GetSetMediaTrackInfo_String(o.ptr, "P_EXT:band_copy_of", "", true)
       local name = o.state.name
-      if opts.mode ~= "driver" and w.is_claimed and w.is_claimed(name) and not opts.can(me, name) then
-        local who, label, n = w.owner_of(name), name .. " (" .. me .. "'s copy)", 1
+      if w.opts.mode ~= "driver" and w.is_claimed and w.is_claimed(name) and not w.opts.can(w.me, name) then
+        local who, label, n = w.owner_of(name), name .. " (" .. w.me .. "'s copy)", 1
         local function taken(x)
-          for _, t in ipairs(objs) do if t.kind == "track" and t ~= o and t.state.name == x then return true end end
+          for _, t in ipairs(w.objs) do if t.kind == "track" and t ~= o and t.state.name == x then return true end end
         end
-        while taken(label) do n = n + 1; label = string.format("%s (%s's copy %d)", name, me, n) end
+        while taken(label) do n = n + 1; label = string.format("%s (%s's copy %d)", name, w.me, n) end
         reaper.GetSetMediaTrackInfo_String(o.ptr, "P_NAME", label, true)
         o.state.name = label
-        o.hash = mirror.track_hash(o.state, opts.local_mix)
-        credit[o.oid] = string.format("%s copied %s's %s as '%s'. The original isn't touched", me, who, name, label)
-        band.log(credit[o.oid])
+        o.hash = mirror.track_hash(o.state, w.opts.local_mix)
+        w.credit[o.oid] = string.format("%s copied %s's %s as '%s'. The original isn't touched", w.me, who, name, label)
+        w.band.log(w.credit[o.oid])
       end
     end
   end
@@ -118,15 +106,11 @@ end
 -- Says so when what changes on a bus, a folder or the master changes how a bandmate's claimed part sounds. Nothing's
 -- refused for that: the part itself isn't touched. Once a minute per track at most, or a fader dragged about says it each time.
 function W.bus_note(w, o, name, last)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   local at = o.kind == "track" and o.oid or o.track
   local what = o.kind == "fx" and "the plug-ins on" or o.kind == "env" and "the automation on"
   if o.kind == "track" and last and type(last.state) == "table" then
     -- (with Local mixing on, faders, pan and width here are your own and don't go out: not said. 0.59.14)
-    for _, f in ipairs(opts.local_mix and { "mute", "fxen", "phase" } or { "vol", "pan", "mute", "fxen", "phase", "width" }) do
+    for _, f in ipairs(w.opts.local_mix and { "mute", "fxen", "phase" } or { "vol", "pan", "mute", "fxen", "phase", "width" }) do
       if tostring(o.state[f]) ~= tostring(last.state[f]) then what = "the fader, pan or mute of" end
     end
   end
@@ -134,24 +118,20 @@ function W.bus_note(w, o, name, last)
   local oids
   if at == mirror.MASTER then
     oids = {}
-    for _, t in ipairs(objs) do if t.kind == "track" then oids[#oids + 1] = t.oid end end
-  else oids = (holds[at] or {}).oids or {} end
-  local theirs = others_claims(oids, function(x) return by_oid[x] and by_oid[x].state.name end)
+    for _, t in ipairs(w.objs) do if t.kind == "track" then oids[#oids + 1] = t.oid end end
+  else oids = (w.holds[at] or {}).oids or {} end
+  local theirs = w.others_claims(oids, function(x) return w.by_oid[x] and w.by_oid[x].state.name end)
   if #theirs == 0 then return nil end
   mirror.bus_said[at] = reaper.time_precise()
-  return string.format("%s changed %s %s: that changes how %s sound", me, what, at == mirror.MASTER and "the master" or name, mirror.whose(theirs))
+  return string.format("%s changed %s %s: that changes how %s sound", w.me, what, at == mirror.MASTER and "the master" or name, mirror.whose(theirs))
 end
 -- -> w.moved_set (tracks this person moved), w.first_here
 function W.order(w)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   -- Did this person move a track? A track's place is the track above it, so anything that lands above it reads as a change
   -- of it. Sent, that came back round: a bandmate's track put back moved this one, it went out, and they moved in turn,
   -- every 2 s for good (laptop, undoing bandmates' new tracks, 0.42.3). So a track that differs only by its place is a
   -- change only on the look where the list has changed and nothing from the band landed since the last look.
-  local order_key, order = tostring(proj), {}
+  local order_key, order = tostring(w.proj), {}
   do -- (a file opened again in the same tab keeps the tab's address, and Live sync runs on through it: its tracks are all new. Then it's a first
     -- look: mirror.watch forgets order_seen on a new opening, told by the master track (mirror.on_open). It was told by the first track's
     -- pointer going, so deleting track 1 read as a reopen too: every chain's knobs were noted afresh as "loading", and a knob turned in that
@@ -159,13 +139,13 @@ function W.order(w)
     -- (the timeline's "opened behind the song" look only for a file opened again, told by its new master track, as sync.settled_for does. On a
     -- deleted first track it ran too, and the band's delete-all with a tempo change, landed over the link before session.json had come through
     -- Syncthing, had its new tempo put back to the old one on every other computer. Cross test step 1, James, rt)
-    local mhad, master = mirror.master_seen[order_key], reaper.GetMasterTrack(proj)
+    local mhad, master = mirror.master_seen[order_key], reaper.GetMasterTrack(w.proj)
     -- (not on a reopen only the load guard tells, rt-fixlive1's: run then, the soak's reopen-older-file and empty-then-load lost Cee's markers
     -- to a session.json behind the room's. Left for a round that checks the timeline look against an older file in the same tab)
-    if mhad and not (mhad == master and reaper.ValidatePtr2(proj, mhad, "MediaTrack*")) then sync.timeline_looked[proj], sync.timeline_live[proj] = nil, nil end
+    if mhad and not (mhad == master and reaper.ValidatePtr2(w.proj, mhad, "MediaTrack*")) then w.sync.timeline_looked[w.proj], w.sync.timeline_live[w.proj] = nil, nil end
     mirror.master_seen[order_key] = master
   end
-  for _, o in ipairs(objs) do if o.kind == "track" then order[#order + 1] = o.oid end end
+  for _, o in ipairs(w.objs) do if o.kind == "track" then order[#order + 1] = o.oid end end
   order = table.concat(order, ",")
   local moved_here = mirror.order_seen[order_key] ~= nil and mirror.order_seen[order_key] ~= order and not mirror.order_band[order_key]
   -- (by track, not "the list changed": a track added at the end sent or put back every track whose place differs here: Mac, 0.42.9)
@@ -173,7 +153,7 @@ function W.order(w)
   if moved_here then
     local function split(text) local t = {}; for x in text:gmatch("[^,]+") do t[#t + 1] = x end; return t end
     local selected = {}
-    for _, o in ipairs(objs) do if o.kind == "track" and o.ptr and reaper.IsTrackSelected(o.ptr) then selected[o.oid] = true end end
+    for _, o in ipairs(w.objs) do if o.kind == "track" and o.ptr and reaper.IsTrackSelected(o.ptr) then selected[o.oid] = true end end
     moved_set = mirror.moved_tracks(split(mirror.order_seen[order_key]), split(order), selected)
     -- (and the track each sat under before: its change says so, `moved`, so Undo and Restore put it back there. mirror.moved_since)
     w.moved_from = {}
@@ -186,7 +166,7 @@ function W.order(w)
   if first_here then
     mirror.first_look[order_key] = reaper.time_precise() + mirror.FX_LOAD_SECS
     local prints = require("prints")
-    for _, o in ipairs(objs) do
+    for _, o in ipairs(w.objs) do
       if o.kind == "item" and o.ptr then pcall(prints.choose, o.ptr)
       -- (not a chain the band's version landed on in the last FX_LOAD_SECS: its knobs as it landed stand, so a knob turned since, then the
       -- file saved and opened again, is still an edit. Noted afresh, it read as the plug-in loading and never went out: the soak's 5010. rt-sync2c)
@@ -200,7 +180,7 @@ function W.order(w)
   -- folder as REAPER has it; any other track's parent and depth are the band's (W.one), so a folder change arriving in pieces, or the depths
   -- StudioSync works out from the studio's tree (rank.tree), are nobody's edit. rt-sync2d)
   local tree_was, tree, refoldered = mirror.tree_seen[order_key], {}, {}
-  for _, o in ipairs(objs) do
+  for _, o in ipairs(w.objs) do
     if o.kind == "track" and type(o.state) == "table" then tree[o.oid] = tostring(o.state.parent or "") .. "|" .. tostring(tonumber(o.state.depth) or 0) end
   end
   if tree_was and not first_here and not mirror.order_band[order_key] then
@@ -210,16 +190,16 @@ function W.order(w)
   -- (a track this person moved, or made here, gets a rank between its neighbours' as REAPER has them now, so every computer sorts it there:
   -- lib/rank.lua. Only in a room with ranks (the first look of an opening is the file's order, nobody's move). rt-sync2c)
   local ranked = false -- (mirror.ranked, from the states this look already read: not two REAPER calls a track every look. rt-sync2c)
-  for _, o in ipairs(objs) do if o.kind == "track" and type(o.state) == "table" and o.state.rank then ranked = true; break end end
+  for _, o in ipairs(w.objs) do if o.kind == "track" and type(o.state) == "table" and o.state.rank then ranked = true; break end end
   -- (an empty room's first tracks, all made here and none sent yet, nothing of the band's waiting: ranked now by place (rank.spread, as
   -- rank_room's switch-over ranks a room), so they go out with their rank and folder the first time. Left to rank_room, each new batch got a
   -- second version up to a minute later, then a third for its folder, each logged as the one-time switch-over. rt-live bug 6, sync2c c5, d1)
   -- (what's waiting asked last: it lists the room's events, a cost every look of an unranked song paid. tests/test_0_60_rt_bigproj)
   if not first_here and not ranked and w.pending then
     local fresh = {}
-    for _, o in ipairs(objs) do
+    for _, o in ipairs(w.objs) do
       if o.kind == "track" and o.ptr and type(o.state) == "table" then
-        if mirror.known(proj, o.oid) ~= nil then fresh = nil; break end
+        if mirror.known(w.proj, o.oid) ~= nil then fresh = nil; break end
         fresh[#fresh + 1] = o
       end
     end
@@ -227,7 +207,7 @@ function W.order(w)
       local sp = rank.spread(#fresh)
       for i, o in ipairs(fresh) do
         reaper.GetSetMediaTrackInfo_String(o.ptr, "P_EXT:band_rank", sp[i], true)
-        o.state.rank, o.hash = sp[i], mirror.track_hash(o.state, opts.local_mix)
+        o.state.rank, o.hash = sp[i], mirror.track_hash(o.state, w.opts.local_mix)
       end
       ranked = true
     end
@@ -235,10 +215,10 @@ function W.order(w)
   w.ranked = ranked
   if not first_here and ranked then
     local list, need = {}, {}
-    for _, o in ipairs(objs) do
+    for _, o in ipairs(w.objs) do
       if o.kind == "track" and o.ptr and type(o.state) == "table" then
         list[#list + 1] = o
-        if moved_set[o.oid] or (o.state.rank == nil and mirror.known(proj, o.oid) == nil) then need[o.oid] = true end
+        if moved_set[o.oid] or (o.state.rank == nil and mirror.known(w.proj, o.oid) == nil) then need[o.oid] = true end
         -- (put in another folder: a rank among its new siblings. rt-sync2d)
         if refoldered[o.oid] and refoldered[o.oid] ~= tostring(o.state.parent or "") then need[o.oid] = true end
       end
@@ -257,7 +237,7 @@ function W.order(w)
         if r and (sa and not rank.less(sa, r) or sb and not rank.less(r, sb)) then r = rank.between(sa, sb) or r end
         if r then
           reaper.GetSetMediaTrackInfo_String(o.ptr, "P_EXT:band_rank", r, true)
-          o.state.rank, o.hash = r, mirror.track_hash(o.state, opts.local_mix)
+          o.state.rank, o.hash = r, mirror.track_hash(o.state, w.opts.local_mix)
           a = r
         end
       elseif o.state.rank then a = o.state.rank end
@@ -268,15 +248,11 @@ function W.order(w)
   w.moved_set, w.first_here = moved_set, first_here
 end
 function W.put_back(w, o, rev, evid, why)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
-  mirror.unsent[tostring(proj) .. o.oid] = nil -- (the band's version is back: nothing of ours waits)
-  held_back_clear(proj, o.oid)
+  mirror.unsent[tostring(w.proj) .. o.oid] = nil -- (the band's version is back: nothing of ours waits)
+  held_back_clear(w.proj, o.oid)
   local said_text = why.text
-  local ev = event_file(room_dir, evid)
-  local copy_key = tostring(proj) .. o.oid .. tostring(evid) .. "\0" .. tostring(o.hash)
+  local ev = event_file(w.room_dir, evid)
+  local copy_key = tostring(w.proj) .. o.oid .. tostring(evid) .. "\0" .. tostring(o.hash)
   local function keep_part_copy()
     -- (your plug-in settings, refused, saved first as an FX chain to load back: a song's knob work made while playing went for good when the
     -- driver changed hands before the stop. Review, 0.59.18. Once for that edit, as the item copy above)
@@ -300,14 +276,14 @@ function W.put_back(w, o, rev, evid, why)
     -- where it goes out as your change if it may by then. Automation drawn while playing was lost when the driver changed hands before the
     -- stop. James, 0.59.39)
     if o.kind == "env" and why.text and not why.to and not mirror.copied[copy_key] and type(o.state) == "string" and o.state ~= "" then
-      if keep_automation(o.oid, o.track, why.name, o.state, room_dir) then
+      if keep_automation(o.oid, o.track, why.name, o.state, w.room_dir) then
         mirror.copied[copy_key] = true
         why.text = why.text .. ". Your automation is kept: Restore > Kept automation puts it back"
       end
     end
   end
   if ev and not ev.gone then
-    if o.kind == "fx" and playing then return end -- (reloading plug-ins mid-song: after the stop)
+    if o.kind == "fx" and w.playing then return end -- (reloading plug-ins mid-song: after the stop)
     w.back_point(ev)
     -- (your edit to someone else's item, refused: a copy of yours first goes to a track of your own, as a new item would. Not when it went to
     -- them as a suggestion: that holds it, and accepted, a copy would be a second part. Only a selected one: what you just edited, not every
@@ -316,11 +292,11 @@ function W.put_back(w, o, rev, evid, why)
     -- (and per refused version: the band's event doesn't change when you're refused, so a second refused edit in the session got no copy and
     -- no word, and was gone. Full review, 0.59.44)
     -- (the copied flag only once the copy is made: set before, a copy that failed was never tried again and the edit went. Round 1 review, 0.59.45)
-    if o.kind == "item" and why.copy and not why.to and why.text and not mirror.copied[copy_key] and o.ptr and reaper.ValidatePtr2(proj, o.ptr, "MediaItem*") and reaper.IsMediaItemSelected(o.ptr) then
+    if o.kind == "item" and why.copy and not why.to and why.text and not mirror.copied[copy_key] and o.ptr and reaper.ValidatePtr2(w.proj, o.ptr, "MediaItem*") and reaper.IsMediaItemSelected(o.ptr) then
       local got, ch = reaper.GetItemStateChunk(o.ptr, "", false)
       if got then
         local on = select(2, reaper.GetTrackName(reaper.GetMediaItem_Track(o.ptr)))
-        local copy = reaper.AddMediaItemToTrack(keep_track(proj, on))
+        local copy = reaper.AddMediaItemToTrack(keep_track(w.proj, on))
         -- (new ids, and out of any pool: plain MIDI, as a pooled copy travels. A pool entry left behind is what REAPER's MIDI code crashed on)
         if copy and reaper.SetItemStateChunk(copy, (ch:gsub("\n%s*POOLEDEVTS[^\n]*", ""):gsub("\n%s*I?GUID[^\n]*", ""):gsub("<SOURCE MIDIPOOL", "<SOURCE MIDI")), false) then
           reaper.GetSetMediaItemInfo_String(copy, "P_EXT:band_oid", "", true)
@@ -330,18 +306,18 @@ function W.put_back(w, o, rev, evid, why)
       end
     end
     keep_part_copy()
-    local ok, h = mirror.apply(proj, ev, media, opts.local_mix)
+    local ok, h = mirror.apply(w.proj, ev, w.media, w.opts.local_mix)
     if ok then
-      remember(proj, o.oid, ev.rev, h, ev.id, mirror.order_of(ev))
-      if o.kind == "track" and type(ev.state) == "table" then local tb = mirror.tracks_back[tostring(proj)] or {}; tb[o.oid] = ev; mirror.tracks_back[tostring(proj)] = tb end
+      remember(w.proj, o.oid, ev.rev, h, ev.id, mirror.order_of(ev))
+      if o.kind == "track" and type(ev.state) == "table" then local tb = mirror.tracks_back[tostring(w.proj)] or {}; tb[o.oid] = ev; mirror.tracks_back[tostring(w.proj)] = tb end
     elseif mirror.PART[o.kind] then return -- (waits for this tab to come to the front)
     elseif o.kind == "item" and mirror.in_editor == o.oid then return -- (open in the MIDI editor: once it's closed)
-    elseif o.kind == "item" and ev.track and mirror.find(proj, "track", ev.track) then
+    elseif o.kind == "item" and ev.track and mirror.find(w.proj, "track", ev.track) then
       -- (its track is here, so its recording is still on its way: deleted, your item was gone until the next change. Review, 0.58.92)
-      return say_once("arriving" .. o.oid, "an item's put-back waits: the band's version of it needs a recording that hasn't reached this computer yet")
+      return w.say_once("arriving" .. o.oid, "an item's put-back waits: the band's version of it needs a recording that hasn't reached this computer yet")
     else -- it can't land here (its track is gone): the band's state wins, and that has no such item
-      if o.kind == "item" and o.ptr and reaper.ValidatePtr2(proj, o.ptr, "MediaItem*") then reaper.DeleteTrackMediaItem(reaper.GetMediaItem_Track(o.ptr), o.ptr) end
-      remember(proj, o.oid, rev or 0, "", evid, mirror.order_of(ev))
+      if o.kind == "item" and o.ptr and reaper.ValidatePtr2(w.proj, o.ptr, "MediaItem*") then reaper.DeleteTrackMediaItem(reaper.GetMediaItem_Track(o.ptr), o.ptr) end
+      remember(w.proj, o.oid, rev or 0, "", evid, mirror.order_of(ev))
     end
   elseif not rev or (ev and ev.gone) then
     -- never the band's: something new this person may not add. Kept here, on a track of their own (never deleted)
@@ -351,7 +327,7 @@ function W.put_back(w, o, rev, evid, why)
     local where = (why.name or "") ~= "" and why.name or "an unnamed track"
     if (o.kind == "item" or o.kind == "track") and o.ptr or o.kind == "misc" then w.back_point() end
     if o.kind == "item" and o.ptr then
-      reaper.MoveMediaItemToTrack(o.ptr, keep_track(proj, why.name or ""))
+      reaper.MoveMediaItemToTrack(o.ptr, keep_track(w.proj, why.name or ""))
       if rev then reaper.GetSetMediaItemInfo_String(o.ptr, "P_EXT:band_oid", "", true) end
       -- (out of the pool it shares with the part it was copied from, which is then put back from its event: REAPER's MIDI code crashed on a
       -- later tab close with a freed entry in its list, about 1 run in 5 after this step, and never without it: PC, 2026-11-03)
@@ -368,91 +344,83 @@ function W.put_back(w, o, rev, evid, why)
     elseif o.kind == "misc" then
       -- a group or lock put on someone's track: nothing here is worth keeping, and left on, your VCA went on moving their track on
       -- this computer alone (what you hear and render differs from everyone else). If they accept, it lands as theirs.
-      if not mirror.apply(proj, { obj = "misc", oid = o.oid, track = o.track, state = "" }, media, opts.local_mix) then return end -- (waits for this tab to come to the front)
+      if not mirror.apply(w.proj, { obj = "misc", oid = o.oid, track = o.track, state = "" }, w.media, w.opts.local_mix) then return end -- (waits for this tab to come to the front)
     elseif (o.kind == "fx" or o.kind == "env" or o.kind == "recv") and why.text and o.track then
       -- (plug-ins, automation or sends put on a track that had none, and not this person's to add: taken off again, the plug-ins or the
       -- automation kept as any refused edit's are. Left on ("it stays on this computer"), this computer played the bandmate's part through a
       -- plug-in nobody else had, for good, and asked them for the track again every 90 s for as long as the session ran: the soak never
       -- went quiet. What you see is what the band has. rt-converge)
-      if o.kind == "fx" and playing then return end -- (plug-ins change only while stopped)
-      if mirror.will_wait(proj, { obj = o.kind, oid = o.oid, track = o.track }, true) then return end -- (its tab behind, or recording: next look)
+      if o.kind == "fx" and w.playing then return end -- (plug-ins change only while stopped)
+      if mirror.will_wait(w.proj, { obj = o.kind, oid = o.oid, track = o.track }, true) then return end -- (its tab behind, or recording: next look)
       w.back_point()
       keep_part_copy()
-      if not mirror.apply(proj, { obj = o.kind, oid = o.oid, track = o.track, name = why.name, state = "" }, media, opts.local_mix) then return end
+      if not mirror.apply(w.proj, { obj = o.kind, oid = o.oid, track = o.track, name = why.name, state = "" }, w.media, w.opts.local_mix) then return end
     elseif why.text then -- (a part that never went out: said once. Every pass, it pushed all else out of the log: laptop, 0.42.4)
-      say_once("never" .. o.oid, why.text .. " (it stays on this computer)")
+      w.say_once("never" .. o.oid, why.text .. " (it stays on this computer)")
       return
     end
   else
     -- known, but its last change can't be read here (still arriving, or from another room): left as it is
-    return say_once("noev" .. o.oid, "couldn't put back a change on " .. ((why.name or "") ~= "" and why.name or "an unnamed track") ..
+    return w.say_once("noev" .. o.oid, "couldn't put back a change on " .. ((why.name or "") ~= "" and why.name or "an unnamed track") ..
       " (the studio's version hasn't arrived here yet): it stays as it is for now")
   end
   w.back = w.back + 1
   -- (why.quiet: these words were just said for the same answer (claimask.hold); a copy's own words, added above, still are. rt-edits round 6)
-  if why.text and not (why.quiet and why.text == said_text) then sync.put_back(why.text) end
+  if why.text and not (why.quiet and why.text == said_text) then w.sync.put_back(why.text) end
 end
 -- What was refused goes to whoever claimed it, as a suggestion, if it's a claim that refused it. -> true when it went.
 function W.propose(w, o, rev, who, claim_name, pos, name, gone)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
-  if o.kind == "fx" or not who or who == me or opts.mode == "driver" or not (w.is_claimed and w.is_claimed(claim_name, pos)) then return false end
-  local _, _, kev = mirror.known(proj, o.oid)
+  if o.kind == "fx" or not who or who == w.me or w.opts.mode == "driver" or not (w.is_claimed and w.is_claimed(claim_name, pos)) then return false end
+  local _, _, kev = mirror.known(w.proj, o.oid)
   local c = { obj = o.kind, oid = o.oid, rev = rev or 0, ev = kev ~= "" and kev or nil, track = o.track, name = name, pos = pos, gone = gone or nil } -- (ev: one edit's nudges share a rev)
   if o.kind == "track" and o.ptr and not gone then -- (a normal group's fader moves the owner's track too: that's why this is a suggestion, and there's a better way)
     for _, g in ipairs({ "VOLUME_LEAD", "VOLUME_FOLLOW" }) do c.grouped = c.grouped or reaper.GetSetTrackGroupMembership(o.ptr, g, 0, 0) ~= 0 end
   end
   if not gone then
     c.state = o.state
-    if o.kind == "track" and opts.local_mix then -- (the band's faders, not your own: see band_faders)
-      local last = kev ~= "" and event_file(room_dir, kev) or nil
+    if o.kind == "track" and w.opts.local_mix then -- (the band's faders, not your own: see band_faders)
+      local last = kev ~= "" and event_file(w.room_dir, kev) or nil
       c.state = mirror.band_faders(o.state, last and not last.gone and last.state)
     end
     if o.kind == "item" then
       mirror.copy_failed, mirror.copy_pending = nil, nil
-      local last = kev ~= "" and event_file(room_dir, kev) or nil
+      local last = kev ~= "" and event_file(w.room_dir, kev) or nil
       if (kev or "") ~= "" and not last then return false end -- (its last version unreadable: see W.send. Round 1 review, 0.59.45)
-      c.state = mirror.share_media(o.state, media, o.ptr, last and last.state)
+      c.state = mirror.share_media(o.state, w.media, o.ptr, last and last.state)
       if mirror.copy_failed or mirror.copy_pending then return false end
     end
   end
-  return suggest.add(room_dir, me, who, c)
+  return w.suggest.add(w.room_dir, w.me, who, c)
 end
 -- It may go: out it goes, as this person's change.
 function W.send(w, o, rk, rev, evid, kord, last, name, knobs)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   local state = o.state
   -- (below the studio's version floor: kept as a change of yours not sent yet, so the band's change to it waits, and it goes once StudioSync
   -- is updated. lib/sync.lua sync.floor, docs/rt/rt-floor.md)
-  if sync.below_floor() then
+  if w.sync.below_floor() then
     mirror.unsent[rk] = true
-    return say_once("floor", sync.floor_words())
+    return w.say_once("floor", w.sync.floor_words())
   end
   -- (known to the band, but its last version can't be read here (removed, still arriving): nothing can say which of its paths a bandmate put
   -- there, so it waits rather than copy any. Security stopgap, Round 1 review, 0.59.45)
   if (o.kind == "item" or o.kind == "fx") and rev and (evid or "") ~= "" and not last then
-    held_back_set(proj, o.oid)
+    held_back_set(w.proj, o.oid)
     mirror.auto[rk] = nil
-    return say_once("unread" .. o.oid, string.format("a change on %s waits: the studio's last version of it isn't readable on this computer (still arriving, or removed)",
+    return w.say_once("unread" .. o.oid, string.format("a change on %s waits: the studio's last version of it isn't readable on this computer (still arriving, or removed)",
       name ~= "" and name or "an unnamed track"))
   end
   if o.kind == "item" then
     mirror.copy_failed, mirror.copy_pending = nil, nil
-    local shared = mirror.share_media(state, media, o.ptr, last and last.state)
+    local shared = mirror.share_media(state, w.media, o.ptr, last and last.state)
     if mirror.copy_pending then -- (a big file still on its way into the studio's folder: it goes once it's there. 0.59.18)
-      mirror.unsent[tostring(proj) .. o.oid] = true
-      return say_once("copying" .. o.oid, string.format("copying a big file on %s into the studio's folder: it goes out to everyone once it's there",
+      mirror.unsent[tostring(w.proj) .. o.oid] = true
+      return w.say_once("copying" .. o.oid, string.format("copying a big file on %s into the studio's folder: it goes out to everyone once it's there",
         name ~= "" and name or "an unnamed track"))
     end
     if mirror.copy_failed then -- (its audio didn't reach the band's folder: sent, it'd point at a file only we have)
-      held_back_set(proj, o.oid) -- (counted by Sync and exit: it said "safe" over a take only this computer had. Round 1 review, 0.59.45)
+      held_back_set(w.proj, o.oid) -- (counted by Sync and exit: it said "safe" over a take only this computer had. Round 1 review, 0.59.45)
       mirror.auto[rk] = nil -- (a print's flag doesn't wait with it: see W.one)
-      return say_once("copy" .. o.oid, string.format("couldn't copy the audio of an item on %s into the studio's folder (%s): it goes out once it can",
+      return w.say_once("copy" .. o.oid, string.format("couldn't copy the audio of an item on %s into the studio's folder (%s): it goes out once it can",
         name ~= "" and name or "an unnamed track", mirror.copy_failed))
     end
     if shared ~= state then -- it now plays the shared copy here too, so the next look sees the same thing
@@ -461,19 +429,19 @@ function W.send(w, o, rk, rev, evid, kord, last, name, knobs)
       local cur, sel, grp = reaper.GetMediaItemInfo_Value(o.ptr, "I_CURTAKE"), reaper.IsMediaItemSelected(o.ptr), reaper.GetMediaItemInfo_Value(o.ptr, "I_GROUPID")
       local theirs = select(2, reaper.GetSetMediaItemInfo_String(o.ptr, mirror.THEIRS, "", false)) -- (the chunk set below has no such P_EXT: kept)
       -- (in seconds for REAPER: what travels is in beats where the item's timebase keeps them, lib/beats.lua. rt-sync2f)
-      local secs = mirror.resolve_media((beats.write(proj, "item", shared):gsub("BANDLANE %d+\n?", ""):gsub("BANDTAKE %d+\n?", "")), media)
+      local secs = mirror.resolve_media((beats.write(w.proj, "item", shared):gsub("BANDLANE %d+\n?", ""):gsub("BANDTAKE %d+\n?", "")), w.media)
       reaper.SetItemStateChunk(o.ptr, secs, false)
       beats.rewarp(o.ptr, secs)
       if cur < reaper.CountTakes(o.ptr) then reaper.SetMediaItemInfo_Value(o.ptr, "I_CURTAKE", cur) end
       if theirs ~= "" then reaper.GetSetMediaItemInfo_String(o.ptr, mirror.THEIRS, theirs, true) end
       reaper.SetMediaItemSelected(o.ptr, sel)
       if grp > 0 then reaper.SetMediaItemInfo_Value(o.ptr, "I_GROUPID", grp) end
-      state = mirror.item_state(o.ptr, media)
+      state = mirror.item_state(o.ptr, w.media)
       o.hash = mirror.item_hash(o.track, state)
     end
   end
   -- (by the studio's rules, not "alone": two edits made alone outvoted the claimant's own. Sync engine review, 0.58.76)
-  local owned = mirror.owned(opts, me, name, o.pos, w.is_claimed)
+  local owned = mirror.owned(w.opts, w.me, name, o.pos, w.is_claimed)
   -- (one edit, however many nudges: a change within SESSION_SECS of our own last one to it, nobody's in between, keeps its number, and its
   -- later order makes it the newer. Ten nudges outvoted one careful edit: docs/clashes.md)
   local s = mirror.sessions[rk]
@@ -496,21 +464,21 @@ function W.send(w, o, rk, rev, evid, kord, last, name, knobs)
     local was = (w.refoldered or {})[o.oid]
     if was ~= nil and was ~= tostring(state.parent or "") then ev.unfolder = was end
     if was == nil and last and not last.gone then
-      if not w.tree_par then w.tree_par = select(2, mirror.rank_order(proj, room_dir)) end
+      if not w.tree_par then w.tree_par = select(2, mirror.rank_order(w.proj, w.room_dir)) end
       local p = w.tree_par[o.oid]
-      if p ~= nil and p ~= tostring(state.parent or "") then state.parent = p; o.hash = mirror.track_hash(state, opts.local_mix); ev.hash = o.hash end
+      if p ~= nil and p ~= tostring(state.parent or "") then state.parent = p; o.hash = mirror.track_hash(state, w.opts.local_mix); ev.hash = o.hash end
     end
   end
-  if o.kind == "track" and opts.local_mix then ev.state, ev.local_mix = mirror.band_faders(state, last and not last.gone and last.state), true end
+  if o.kind == "track" and w.opts.local_mix then ev.state, ev.local_mix = mirror.band_faders(state, last and not last.gone and last.state), true end
   if o.kind == "track" and w.moved_from then ev.moved = w.moved_from[o.oid] end -- (the track it sat under before you moved it: mirror.moved_since)
   if o.kind == "track" then ev.rk = 1 end -- (its rank is meant: mirror.rank_in. rt-sync2c)
   if w.unasked[o.oid] then ev.unasked = true end -- (sent past an auto-claim whose claimer couldn't be asked: W.refuse; the claimer's log says so, sync.receive)
   if ev.moved ~= nil then w.order_out = true end -- (a move of yours goes out: the studio's order list follows, after this look's sends)
   if o.kind == "item" and type(state) == "string" and state:find("BANDLANE", 1, true) then -- (a comp piece's source lane: mirror.comp_from)
-    local others, t = {}, by_oid[o.track]
+    local others, t = {}, w.by_oid[o.track]
     -- (in seconds: a piece's place against its source's, and a beats item's text is in quarter notes. rt-sync2f)
-    for _, x in ipairs(objs or {}) do if x.kind == "item" and x.track == o.track and x.oid ~= o.oid then others[#others + 1] = beats.write(proj, "item", x.state) end end
-    ev.from_lane = mirror.comp_from(beats.write(proj, "item", state), t and type(t.state) == "table" and t.state.plays, others)
+    for _, x in ipairs(w.objs or {}) do if x.kind == "item" and x.track == o.track and x.oid ~= o.oid then others[#others + 1] = beats.write(w.proj, "item", x.state) end end
+    ev.from_lane = mirror.comp_from(beats.write(w.proj, "item", state), t and type(t.state) == "table" and t.state.plays, others)
   end
   if o.kind == "track" and o.ptr and (tonumber(o.state.lanes) or 0) > 1 then
     -- (the first comp area: REAPER's new lane holds only that piece, and the rest of the part goes silent, with no word: Mac, 0.42.10)
@@ -522,59 +490,59 @@ function W.send(w, o, rk, rev, evid, kord, last, name, knobs)
     end
     local playing, holds = mirror.lane_cover(items)
     if holds > 0 and playing < holds / 2 then
-      say_once("cover " .. o.oid .. tostring(o.state.plays), string.format("%s: the lane that plays holds %.0f s of the %.0f s on this track. The rest is silent until it's comped in, or another lane plays",
+      w.say_once("cover " .. o.oid .. tostring(o.state.plays), string.format("%s: the lane that plays holds %.0f s of the %.0f s on this track. The rest is silent until it's comped in, or another lane plays",
         name ~= "" and name or "a track", playing, holds))
     end
   end
-  if mirror.auto[tostring(proj) .. o.oid] then ev.auto, mirror.auto[tostring(proj) .. o.oid] = true, nil end
-  ev.note = credit[o.oid] or bus_note(o, name, last) -- (said on every machine as it lands: sync.receive)
-  if ev.note and not credit[o.oid] then band.log(ev.note) end
+  if mirror.auto[tostring(w.proj) .. o.oid] then ev.auto, mirror.auto[tostring(w.proj) .. o.oid] = true, nil end
+  ev.note = w.credit[o.oid] or w.bus_note(o, name, last) -- (said on every machine as it lands: sync.receive)
+  if ev.note and not w.credit[o.oid] then w.band.log(ev.note) end
   if o.kind == "fx" then
     -- (samples, IRs, models it loads; and the presets REAPER shows on it from your own preset folder, looked through, never in the event:
     -- lib/content.lua. rt)
-    ev.files = require("fxfiles").share(state .. require("content").preset_text(o.ptr, media), media, last and last.state, last and last.files, o.ptr and mirror.theirs(o.ptr, true) or nil)
+    ev.files = require("fxfiles").share(state .. require("content").preset_text(o.ptr, w.media), w.media, last and last.state, last and last.files, o.ptr and mirror.theirs(o.ptr, true) or nil)
     -- (the master's record too: a template's master chain is noted as theirs, lib/extras.lua. Security, Round 4 review, 0.59.49)
     ev.restless = mirror.restless_in(state)
     if ev.restless or mirror.modulated(state) then mirror.fx_knobs[rk] = knobs or mirror.fx_params(o.ptr) end
   elseif o.kind == "item" and state:find("<TAKEFX", 1, true) then
     -- (and a take plug-in's: a sampler, RS5k or a convolution reverb as take FX played silent on everyone else's. 0.59.14)
-    local files = require("fxfiles").share(mirror.take_fx(state), media, last and type(last.state) == "string" and mirror.take_fx(last.state) or nil, last and last.files, mirror.theirs(o.ptr))
+    local files = require("fxfiles").share(mirror.take_fx(state), w.media, last and type(last.state) == "string" and mirror.take_fx(last.state) or nil, last and last.files, mirror.theirs(o.ptr))
     if #files > 0 then ev.files = files end
   end
   -- (a tempo change never comes here: what REAPER moves for it reads the same in beats, so nothing is sent and nothing claimed for it (rt-r4's
   -- bug B, the desktop's 90 bpm marker that sent 11 items and claimed three tracks). lib/beats.lua, rt-sync2f)
-  local id = sync.post(cfg, song, room, ev)
+  local id = w.sync.post(w.cfg, w.song, w.room, ev)
   -- (and only from an edit of yours: mirror.user_edited. rt-fix6a)
-  if opts.sent and w.edited ~= false then pcall(opts.sent, o, name, ev) end -- (Claims: what you edit becomes yours. lib/claimask.lua, rt-claims)
-  pcall(require("compat").sent, proj, o.oid, name, o.kind, o.ptr, ev.auto) -- (changed again right after a bandmate's change, or by itself: lib/compat.lua)
-  require("streams").offer_media(cfg, song, room, media, ev, last) -- (the media it newly names, to whoever's here over the direct link too. James, rt)
-  if o.kind == "fx" and o.ptr then mirror.fx_quiet[rk], mirror.fx_quiet_presets[rk] = mirror.fx_params(o.ptr), mirror.fx_presets(o.ptr); knobs_agreed(proj, o, rk) end -- (what it's changed from, next time)
+  if w.opts.sent and w.edited ~= false then pcall(w.opts.sent, o, name, ev) end -- (Claims: what you edit becomes yours. lib/claimask.lua, rt-claims)
+  pcall(require("compat").sent, w.proj, o.oid, name, o.kind, o.ptr, ev.auto) -- (changed again right after a bandmate's change, or by itself: lib/compat.lua)
+  require("streams").offer_media(w.cfg, w.song, w.room, w.media, ev, last) -- (the media it newly names, to whoever's here over the direct link too. James, rt)
+  if o.kind == "fx" and o.ptr then mirror.fx_quiet[rk], mirror.fx_quiet_presets[rk] = mirror.fx_params(o.ptr), mirror.fx_presets(o.ptr); knobs_agreed(w.proj, o, rk) end -- (what it's changed from, next time)
   if o.kind == "fx" and o.ptr then mirror.fx_last[rk], mirror.fx_doubt[rk] = mirror.fx_quiet[rk], nil end -- (its knobs as it went out: mirror.receive)
   -- (and what an earlier version of the band's read back as here no longer stands for anything: the chain is this one now. Kept, a chain
   -- changed back to exactly what that earlier version was (a plug-in added and taken off again, a knob turned and turned back) hashed as the
   -- old read-back, was taken for "the band's, as it reads here", and never went out: it stayed on this computer alone, with no line. The
   -- soak's "plug-ins differ" at 150 edits. rt-converge)
   if o.kind == "fx" then mirror.fx_readback[rk] = nil end
-  remember(proj, o.oid, ev.rev, o.hash, id, mirror.order_of(ev))
+  remember(w.proj, o.oid, ev.rev, o.hash, id, mirror.order_of(ev))
   -- (your claimed track renamed: the claim goes with it. 0.59.14)
   if o.kind == "track" and last and not last.gone and type(last.name) == "string" and last.name ~= "" and name ~= "" and last.name ~= name then
-    pcall(sync.claim_renamed, cfg, song, room, last.name, name)
+    pcall(w.sync.claim_renamed, w.cfg, w.song, w.room, last.name, name)
   end
   mirror.sessions[rk] = { rev = ev.rev, at = reaper.time_precise(), id = id }
   if o.kind == "track" then mirror.track_seen[rk] = o.state end -- (what went out is the band's now: mirror.receive's keep_unsent. rt-fix9)
   -- (in ExtState, as last_at: a ProjExtState write counts as a project change, and held the band's changes until another look. Round 1
   -- review, 0.59.45)
-  if name ~= "" and not ev.auto and reaper.GetExtState(band.SECTION, "last_track " .. tostring(proj)) ~= name then
-    reaper.SetExtState(band.SECTION, "last_track " .. tostring(proj), name, false) -- (what they're working in: Who's here)
+  if name ~= "" and not ev.auto and reaper.GetExtState(w.band.SECTION, "last_track " .. tostring(w.proj)) ~= name then
+    reaper.SetExtState(w.band.SECTION, "last_track " .. tostring(w.proj), name, false) -- (what they're working in: Who's here)
   end
   -- (and where in the song: clicking "Working in" goes there. An item's own place, or the edit cursor's. James, 0.59.32)
   if name ~= "" and not ev.auto then
-    reaper.SetExtState(band.SECTION, "last_at " .. tostring(proj), string.format("%.3f", tonumber(ev.pos) or reaper.GetCursorPositionEx(proj)), false) -- (not in the project: a ProjExtState write counts as a project change, and the race guard read it as an edit not yet seen. merge_items, 0.59.37)
+    reaper.SetExtState(w.band.SECTION, "last_at " .. tostring(w.proj), string.format("%.3f", tonumber(ev.pos) or reaper.GetCursorPositionEx(w.proj)), false) -- (not in the project: a ProjExtState write counts as a project change, and the race guard read it as an edit not yet seen. merge_items, 0.59.37)
   end
-  mirror.unsent[tostring(proj) .. o.oid] = nil -- (gone out: the band's next change to it may land)
-  held_back_clear(proj, o.oid)
+  mirror.unsent[tostring(w.proj) .. o.oid] = nil -- (gone out: the band's next change to it may land)
+  held_back_clear(w.proj, o.oid)
   if o.kind == "env" then pcall(drop_kept_automation, o.oid, o.state) end
-  require("presence").touch(proj, o.oid)
+  require("presence").touch(w.proj, o.oid)
   w.sent = w.sent + 1
 end
 -- It may not: put back, or sent to whoever claimed it as a suggestion (unless it isn't a change at all).
@@ -597,14 +565,10 @@ function mirror.refusal_words(mode, where, me, driver, claimer, to)
   return "it isn't yours to change right now"
 end
 function W.refuse(w, o, rk, rev, evid, kord, last, name, ok_before)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   -- only its place in the list differs: a track above it went (a bandmate's, say, joining late, or one that's coming
   -- back), and nobody changed this one, so it isn't news ("Track Mac Audio ... put back": laptop, 0.42.2)
-  if o.kind == "track" and last and type(last.state) == "table" and mirror.same_line(o.state, last.state, opts.local_mix) then
-    return put_back(o, rev, evid, { name = name })
+  if o.kind == "track" and last and type(last.state) == "table" and mirror.same_line(o.state, last.state, w.opts.local_mix) then
+    return w.put_back(o, rev, evid, { name = name })
   end
   -- (a tempo change's move never reaches here: it reads the same in beats, lib/beats.lua. rt-sync2f)
   -- only how its folder closes differs, in the same folder: a track added or copied after it did that, and nobody changed
@@ -612,16 +576,16 @@ function W.refuse(w, o, rk, rev, evid, kord, last, name, ok_before)
   if o.kind == "track" and last and type(last.state) == "table" then
     local x, y = band_json(o.state), band_json(last.state)
     x.depth, y.depth = 0, 0
-    if mirror.same_line(x, y, opts.local_mix) then return put_back(o, rev, evid, { name = name }) end
+    if mirror.same_line(x, y, w.opts.local_mix) then return w.put_back(o, rev, evid, { name = name }) end
   end
   -- a chain that only just landed or opened, none of its windows open, the same plug-ins: it reads back its own way here as it loads
   -- (James, 0.59.8: TONEX and Pro-L 2 on the laptop, "2 edits not sent" on opening Nostalgia, and put back, which loads it again).
   -- Nobody's edit: what it reads as here stands for the band's, as the readback above has it.
-  if o.kind == "fx" and o.ptr and last and type(last.state) == "string" and not mirror.fx_was_open(o.ptr) and not loaded(proj, rk) then
+  if o.kind == "fx" and o.ptr and last and type(last.state) == "string" and not mirror.fx_was_open(o.ptr) and not loaded(w.proj, rk) then
     -- (and its knobs and presets as they were: a knob turned from the mixer, a control surface or a preset action in that minute
     -- is someone's edit, and stays one. Review, 0.59.9)
     local lk = mirror.fx_load_knobs[rk]
-    if plugin_keys(last.state) == plugin_keys(o.state) and (lk == nil or lk == mirror.fx_params(o.ptr)) and knobs_as_left(proj, o, rk)
+    if plugin_keys(last.state) == plugin_keys(o.state) and (lk == nil or lk == mirror.fx_params(o.ptr)) and knobs_as_left(w.proj, o, rk)
         and (mirror.fx_quiet_presets[rk] == nil or mirror.fx_quiet_presets[rk] == mirror.fx_presets(o.ptr)) then
       mirror.fx_readback[rk], mirror.unsent[rk] = o.hash, nil
       return
@@ -635,7 +599,7 @@ function W.refuse(w, o, rk, rev, evid, kord, last, name, ok_before)
   local who = owner_of and owner_of(ok_before and name or (last.name or ""), pos)
   -- (Claims: someone else's claim is asked for, the edit held here meanwhile, or put back with why. lib/claimask.lua, rt-claims)
   local asked, quiet = nil, nil
-  if opts.ask then asked, quiet = opts.ask(ok_before and name or (last and last.name or ""), pos) end
+  if w.opts.ask then asked, quiet = w.opts.ask(ok_before and name or (last and last.name or ""), pos) end
   if asked == true then
     mirror.unsent[rk] = true
     mirror.asked_of[rk] = { who = who } -- (held for their answer, as of this look: mirror.apply, a track deleted)
@@ -647,16 +611,16 @@ function W.refuse(w, o, rk, rev, evid, kord, last, name, ok_before)
     w.unasked[o.oid] = true
     return W.send(w, o, rk, rev, evid, kord, last, name)
   end
-  if type(asked) == "string" then return put_back(o, rev, evid, { name = ok_before and name or (last and last.name or ""), copy = true, text = asked, quiet = quiet }) end
+  if type(asked) == "string" then return w.put_back(o, rev, evid, { name = ok_before and name or (last and last.name or ""), copy = true, text = asked, quiet = quiet }) end
   -- (someone's claim: what was done to it goes to them to accept. lib/suggest.lua)
-  local to = propose(o, rev, who, ok_before and name or (last and last.name or ""), pos, name)
+  local to = w.propose(o, rev, who, ok_before and name or (last and last.name or ""), pos, name)
   -- (plain words, whose it is first: "Undone: ... put back (claim it, or take control)" read as your own Undo. UX review, 0.58.47)
   -- (by the room's mode, as lib/dawedit.lua's item_refusal: "James is driving and X is nobody's: claim it to edit it" was Driver + claims'
   -- words, said in Driver only, where a claim doesn't count. Cross Test, 0.59.49.72. rt-merge)
-  local how = mirror.refusal_words(opts.mode or sync.room_mode, where, me, sync.driver_name,
+  local how = mirror.refusal_words(w.opts.mode or w.sync.room_mode, where, w.me, w.sync.driver_name,
     w.is_claimed and w.is_claimed(ok_before and name or (last and last.name or ""), pos) and who or nil, to)
   local differed = last and mirror.first_diff(o.state, last.state)
-  put_back(o, rev, evid, { name = ok_before and name or (last.name or ""), to = to and who or nil, copy = true,
+  w.put_back(o, rev, evid, { name = ok_before and name or (last.name or ""), to = to and who or nil, copy = true,
     text = string.format("Not sent: %s. %s%s", how, o.kind == "track" and "The track is back as it was" or o.kind == "item" and "The item is back as it was"
       or (mirror.PART[o.kind]:gsub("^%l", string.upper)) .. ((o.kind == "env") and " is back as it was" or " are back as they were"),
       differed and (" (what differed: " .. differed .. ")") or "") })
@@ -717,22 +681,18 @@ function W.reads_as(proj, o, ev)
     or ev_norm and (tonumber(ev.hv) == 12 or tonumber(ev.hv) == 13) and beats.near(beats.ends_off(ev_norm), beats.ends_off(o.state)) or false
 end
 function W.one(w, o)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
-  local rev, h, evid, kord = mirror.known(proj, o.oid)
-  local rk = tostring(proj) .. o.oid
+  local rev, h, evid, kord = mirror.known(w.proj, o.oid)
+  local rk = tostring(w.proj) .. o.oid
   mirror.asked_of[rk] = nil -- (held for an answer only while this look holds it so again: W.refuse. mirror.apply's track deletion reads it)
   -- (a track whose folder this person didn't change (W.order's refoldered): its parent and depth are the band's version's, whatever REAPER
   -- reads here meanwhile (a folder change landing in pieces, the depths StudioSync works out from the studio's tree, an older StudioSync's
   -- stale parent). Read as this person's, they went out and moved tracks for everyone. rt-sync2d)
   if o.kind == "track" and rev and (h or "") ~= "" and o.hash ~= h and not (w.refoldered or {})[o.oid] then
-    local ev = event_file(room_dir, evid)
+    local ev = event_file(w.room_dir, evid)
     local st = ev and not ev.gone and type(ev.state) == "table" and ev.state
     if st and (tostring(st.parent or "") ~= tostring(o.state.parent or "") or (tonumber(st.depth) or 0) ~= (tonumber(o.state.depth) or 0)) then
       o.state.parent, o.state.depth = st.parent or "", st.depth or 0
-      o.hash = mirror.track_hash(o.state, opts.local_mix)
+      o.hash = mirror.track_hash(o.state, w.opts.local_mix)
     end
   end
   -- the colour has just started or stopped counting here (before 0.36 it never did; SWS auto-colouring switched on
@@ -740,37 +700,37 @@ function W.one(w, o)
   -- counting, the band's last change to the track says what it is, so every machine ends up with the same (0.36
   -- and 0.37 kept each machine's own: Bass I differed PC/laptop for good). One sent from a machine whose SWS chose
   -- its colours says nothing: ours stays.
-  if rescheme and o.kind == "track" and rev and h ~= "" then
-    local ev = event_file(room_dir, evid)
+  if w.rescheme and o.kind == "track" and rev and h ~= "" then
+    local ev = event_file(w.room_dir, evid)
     local function sans_colour(t) -- (through JSON both, as the event's was: REAPER's 0.0 reads back as 0)
-      return mirror.track_line(band.json_decode(band.json_encode(t)), opts.local_mix, false)
+      return mirror.track_line(w.band.json_decode(w.band.json_encode(t)), w.opts.local_mix, false)
     end
     if ev and type(ev.state) == "table" and sans_colour(ev.state) == sans_colour(o.state) then
-      if scheme ~= "own" and tonumber(ev.state.color) and not ev.state.autocolour and o.ptr and not mirror.tried_track(proj, o.ptr) -- (a colour look tried here stays: rt-nohold)
-          and mirror.colour_key(band.color_in(ev.state.color)) ~= mirror.colour_key(band.track_colour(o.ptr)) then
-        band.set_track_colour(o.ptr, band.color_in(ev.state.color))
-        o.state = mirror.track_state(proj, o.ptr, opts.local_mix)
-        o.hash = mirror.track_hash(o.state, opts.local_mix)
+      if w.scheme ~= "own" and tonumber(ev.state.color) and not ev.state.autocolour and o.ptr and not mirror.tried_track(w.proj, o.ptr) -- (a colour look tried here stays: rt-nohold)
+          and mirror.colour_key(w.band.color_in(ev.state.color)) ~= mirror.colour_key(w.band.track_colour(o.ptr)) then
+        w.band.set_track_colour(o.ptr, w.band.color_in(ev.state.color))
+        o.state = mirror.track_state(w.proj, o.ptr, w.opts.local_mix)
+        o.hash = mirror.track_hash(o.state, w.opts.local_mix)
       end
       -- (somewhere else in the list too: that's for the look below, now the colour's out of it)
-      if (ev.state.after or "") == (o.state.after or "") then remember(proj, o.oid, rev, o.hash, evid, kord); return end
+      if (ev.state.after or "") == (o.state.after or "") then remember(w.proj, o.oid, rev, o.hash, evid, kord); return end
     end
   end
   -- only its place differs from the band's, and not by this person's doing: not a change, and the band's hash is
   -- what's recorded, so everyone's fingerprint agrees whatever order their list has ended up in (once per state and event)
-  if o.kind == "track" and rev and h ~= "" and not moved_set[o.oid] and not mirror.reopened[rk] then
+  if o.kind == "track" and rev and h ~= "" and not w.moved_set[o.oid] and not mirror.reopened[rk] then
     local key = o.hash .. "\0" .. tostring(evid)
     local a = mirror.track_alias[key]
     if a == nil then
-      local ev = event_file(room_dir, evid)
+      local ev = event_file(w.room_dir, evid)
       -- (a track Back restored has no hash on its event: it went out on every machine whose list differs: PC, 0.42.11)
       a = ev and type(ev.state) == "table"
-        and mirror.same_line(ev.state, o.state, opts.local_mix) and (ev.hash or h) or false
+        and mirror.same_line(ev.state, o.state, w.opts.local_mix) and (ev.hash or h) or false
       mirror.track_alias[key] = a
     end
     if a then
       o.hash = a
-      if h ~= a then remember(proj, o.oid, rev, a, evid, kord); h = a end
+      if h ~= a then remember(w.proj, o.oid, rev, a, evid, kord); h = a end
     end
   end
   -- a chain whose hash differs from its event's only as this machine re-encoded it: the band's hash stands (once per
@@ -779,25 +739,25 @@ function W.one(w, o)
     local key = o.hash .. "\0" .. evid
     local a = mirror.fx_alias[key]
     if a == nil then
-      local ev = event_file(room_dir, evid)
+      local ev = event_file(w.room_dir, evid)
       a = ev and ev.hash and ev.hash ~= o.hash and type(ev.state) == "string" and mirror.fx_same(o.state, ev.state) and ev.hash or false
       mirror.fx_alias[key] = a
     end
     if a then
       o.hash = a
-      if h ~= a then remember(proj, o.oid, rev, a, evid, kord); h = a end
+      if h ~= a then remember(w.proj, o.oid, rev, a, evid, kord); h = a end
     end
   end
   -- this chain reads differently here from what the band has, as a plug-in saves its data its own way, or is still
   -- loading (knobs still, and only just landed or opened): not a change of ours
   if o.kind == "fx" and rev and h ~= "" and h ~= o.hash then
     if mirror.fx_readback[rk] == o.hash then o.hash = h
-    elseif reaper.time_precise() < math.max(mirror.fx_loading[rk] or 0, mirror.first_look[tostring(proj)] or 0) then
+    elseif reaper.time_precise() < math.max(mirror.fx_loading[rk] or 0, mirror.first_look[tostring(w.proj)] or 0) then
       -- (knobs as they were when it opened or landed, and the band's plug-ins: one added, removed or moved changes those,
       -- as freezing and unfreezing a track do)
-      local ev = event_file(room_dir, evid)
-      if ev and type(ev.state) == "string" and plugin_keys(ev.state) == plugin_keys(o.state) and mirror.fx_load_knobs[rk] == mirror.fx_params(o.ptr) and knobs_as_left(proj, o, rk) then
-        mirror.fx_readback[rk] = o.hash; o.hash = h; knobs_agreed(proj, o, rk)
+      local ev = event_file(w.room_dir, evid)
+      if ev and type(ev.state) == "string" and plugin_keys(ev.state) == plugin_keys(o.state) and mirror.fx_load_knobs[rk] == mirror.fx_params(o.ptr) and knobs_as_left(w.proj, o, rk) then
+        mirror.fx_readback[rk] = o.hash; o.hash = h; knobs_agreed(w.proj, o, rk)
       end
     end
   end
@@ -805,7 +765,7 @@ function W.one(w, o)
   -- different data after every playthrough, which claimed the Drums, went to everyone and re-printed every item, each pass (PC, 0.57.5)
   -- (its knobs as they landed or were first seen, or as of the last change that went out or landed. Not the knobs of every pass while it
   -- loads: a knob turned from a control surface in that minute then read as quiet, and never went out. Linux stress test, 0.58.77)
-  if o.kind == "fx" and o.ptr and (mirror.fx_quiet[rk] == nil or reaper.time_precise() < math.max(mirror.fx_loading[rk] or 0, mirror.first_look[tostring(proj)] or 0)) then
+  if o.kind == "fx" and o.ptr and (mirror.fx_quiet[rk] == nil or reaper.time_precise() < math.max(mirror.fx_loading[rk] or 0, mirror.first_look[tostring(w.proj)] or 0)) then
     mirror.fx_quiet[rk] = mirror.fx_load_knobs[rk] or mirror.fx_params(o.ptr)
     mirror.fx_quiet_presets[rk] = mirror.fx_presets(o.ptr)
   end
@@ -813,9 +773,9 @@ function W.one(w, o)
   if o.kind == "fx" and o.ptr and mirror.fx_quiet_presets[rk] == nil then mirror.fx_quiet_presets[rk] = mirror.fx_presets(o.ptr) end
   if o.kind == "fx" and rev and h ~= "" and h ~= o.hash and o.ptr and not mirror.fx_was_open(o.ptr) and mirror.fx_quiet[rk] == mirror.fx_params(o.ptr)
       and mirror.fx_quiet_presets[rk] == mirror.fx_presets(o.ptr) then
-    local ev = event_file(room_dir, evid)
-    if ev and type(ev.state) == "string" and plugin_keys(ev.state) == plugin_keys(o.state) and knobs_as_left(proj, o, rk) then
-      mirror.fx_readback[rk] = o.hash; o.hash = h; knobs_agreed(proj, o, rk)
+    local ev = event_file(w.room_dir, evid)
+    if ev and type(ev.state) == "string" and plugin_keys(ev.state) == plugin_keys(o.state) and knobs_as_left(w.proj, o, rk) then
+      mirror.fx_readback[rk] = o.hash; o.hash = h; knobs_agreed(w.proj, o, rk)
     end
   end
   -- a chain with a restless plug-in: the hash can't see its knobs move, so they're looked at here
@@ -824,7 +784,7 @@ function W.one(w, o)
     knobs = mirror.fx_params(o.ptr)
     if mirror.fx_knobs[rk] == nil then mirror.fx_knobs[rk] = knobs end
     -- (loaded, still as first seen, but not as left last time: turned while StudioSync wasn't running)
-    if not mirror.fxk_ok[rk] and loaded(proj, rk) and mirror.fx_knobs[rk] == knobs and not knobs_as_left(proj, o, rk) then mirror.fx_knobs[rk] = "" end
+    if not mirror.fxk_ok[rk] and loaded(w.proj, rk) and mirror.fx_knobs[rk] == knobs and not knobs_as_left(w.proj, o, rk) then mirror.fx_knobs[rk] = "" end
     knobs_moved = mirror.fx_knobs[rk] ~= knobs
     -- (a patch or IR loaded in a modulated or restless plug-in moves no knob, and its data is out of the hash: when its window closes
     -- with the chain's text changed, the chain goes out. With an LFO running the text always differs, so closing it sends once. 0.58.91)
@@ -841,21 +801,21 @@ function W.one(w, o)
     -- chains read back their own way on each computer. rt-sync2j
     if rev and h ~= "" and (o.kind == "item" or o.kind == "env" or o.kind == "recv") and mirror.drift_seen[rk] ~= tostring(evid) .. "\0" .. h then
       mirror.drift_seen[rk] = tostring(evid) .. "\0" .. h
-      local ev = (evid or "") ~= "" and event_file(room_dir, evid)
-      if ev and not ev.gone and mirror.drift_put[rk] ~= evid and not W.reads_as(proj, o, ev) and not (o.kind == "item" and (mirror.is_standin(o.ptr)
+      local ev = (evid or "") ~= "" and event_file(w.room_dir, evid)
+      if ev and not ev.gone and mirror.drift_put[rk] ~= evid and not W.reads_as(w.proj, o, ev) and not (o.kind == "item" and (mirror.is_standin(o.ptr)
           or mirror.only_pick_new(o.track, o.state, ev.state) or mirror.same_but_labels(o.state, ev.state))) then
         mirror.drift_put[rk] = evid
-        local where = perm_name(o, by_oid)
-        put_back(o, rev, evid, { name = where })
-        if select(2, mirror.known(proj, o.oid)) ~= h then
-          mirror.drifts[tostring(proj)] = (mirror.drifts[tostring(proj)] or 0) + 1
-          sync.put_back(string.format("%s on %s here wasn't the studio's version of it (nothing you did): it's put back as the studio has it",
+        local where = perm_name(o, w.by_oid)
+        w.put_back(o, rev, evid, { name = where })
+        if select(2, mirror.known(w.proj, o.oid)) ~= h then
+          mirror.drifts[tostring(w.proj)] = (mirror.drifts[tostring(w.proj)] or 0) + 1
+          w.sync.put_back(string.format("%s on %s here wasn't the studio's version of it (nothing you did): it's put back as the studio has it",
             o.kind == "item" and "An item" or "Automation", where ~= "" and where or "an unnamed track"))
         end
         return
       end
     end
-    if o.kind == "fx" and o.ptr and not mirror.fxk_ok[rk] and loaded(proj, rk) then knobs_agreed(proj, o, rk) end
+    if o.kind == "fx" and o.ptr and not mirror.fxk_ok[rk] and loaded(w.proj, rk) then knobs_agreed(w.proj, o, rk) end
     -- (mirror.receive doubted this chain, its knobs not as they last landed or went out, and this look finds it unchanged (a plug-in settling
     -- as it loads): the knobs as they are now are what it compares with from here, or the band's chain would wait on it for good)
     if o.kind == "fx" and o.ptr and mirror.fx_doubt[rk] then mirror.fx_last[rk], mirror.fx_doubt[rk] = mirror.fx_params(o.ptr), nil end
@@ -863,37 +823,37 @@ function W.one(w, o)
     -- it was is the band's. Round 1 review, 0.59.45)
     mirror.reopened[rk], mirror.unsent[rk], mirror.auto[rk] = nil, nil, nil
     if o.kind == "track" then mirror.track_seen[rk] = o.state end -- (the band's, as it reads here: mirror.receive's keep_unsent. rt-fix9)
-    held_back_clear(proj, o.oid)
+    held_back_clear(w.proj, o.oid)
     w.clean[o.oid] = true -- (nothing to do again until it or its record changes: a quick look leaves it out. rt-look)
     return
   end
   -- (put-backs count too: each rewrites an item or chain, and hundreds refused at once held REAPER up as sends did. 0.59.14, review)
-  if w.sent + w.back > 0 and reaper.time_precise() - t_send > 0.25 then mirror.unsent[rk], mirror.more = true, true; return end
+  if w.sent + w.back > 0 and reaper.time_precise() - w.t_send > 0.25 then mirror.unsent[rk], mirror.more = true, true; return end
   -- recorded under a hash this machine no longer makes (before 0.34.4 a Mac hashed plug-in files and colours its
   -- own way): what's here IS the band's version, so it's re-anchored, not sent as a change of ours. Once per record.
   if rev and h ~= "" and not knobs_moved and not mirror.anchor_seen[rk .. "\0" .. h] then
     mirror.anchor_seen[rk .. "\0" .. h] = true
-    local ev = event_file(room_dir, evid)
+    local ev = event_file(w.room_dir, evid)
     local on_its_track = ev and (ev.track == nil or ev.track == o.track)
-    if ev and W.reads_as(proj, o, ev) then remember(proj, o.oid, rev, o.hash, evid, kord); return end
+    if ev and W.reads_as(w.proj, o, ev) then remember(w.proj, o.oid, rev, o.hash, evid, kord); return end
     -- (an item with takes, the band's version from before which take plays travelled: its own author sends the pick it plays, so
     -- their comp reaches everyone; anyone else keeps theirs till it comes, and isn't sending or putting back a "change". 0.58.85)
-    if on_its_track and o.kind == "item" and mirror.only_pick_new(o.track, o.state, ev.state) and not mine(evid) then
-      remember(proj, o.oid, rev, o.hash, evid, kord); return
+    if on_its_track and o.kind == "item" and mirror.only_pick_new(o.track, o.state, ev.state) and not w.mine(evid) then
+      remember(w.proj, o.oid, rev, o.hash, evid, kord); return
     end
   end
   if mirror.reopened[rk] and rev then -- opened without its last save: the band's version, not this older one
-    say_once("reopened" .. tostring(proj), "this project was opened without its last save: what changed since is back as the studio has it")
+    w.say_once("reopened" .. tostring(w.proj), "this project was opened without its last save: what changed since is back as the studio has it")
     if h == "" then -- the band deleted it since: gone here too (2026-10-31: three deleted tracks came back on a reopen)
       mirror.reopened[rk] = nil
-      if o.kind == "track" or o.kind == "item" then mirror.apply(proj, { obj = o.kind, oid = o.oid, gone = true }, media, opts.local_mix) end
+      if o.kind == "track" or o.kind == "item" then mirror.apply(w.proj, { obj = o.kind, oid = o.oid, gone = true }, w.media, w.opts.local_mix) end
       -- (its plug-ins, automation and items were read before it went: W.each passes over them, or each threw on the dead track,
       -- "bad argument #1 to 'TrackFX_GetCount' (MediaTrack expected)". P1-6, rt-r2)
       if o.kind == "track" then w.gone_now = w.gone_now or {}; w.gone_now[o.oid] = true end
       w.back = w.back + 1
       return
     end
-    return put_back(o, rev, evid, { name = perm_name(o, by_oid) })
+    return w.put_back(o, rev, evid, { name = perm_name(o, w.by_oid) })
   end
   -- (an empty part nobody has sent. Nor one gone from the band and just back with its track: its plug-ins were still on
   -- their way, and "none" went out as this machine's change, taking the Neve from everyone: Mac, 0.42.6)
@@ -907,10 +867,10 @@ function W.one(w, o)
       -- (and brought now, if its last change isn't a deletion: a part that couldn't land when its track came back (playing, the tab behind)
       -- was retried only when fingerprints differed, so with every computer playing all stayed bare. One cached read a look per bare part.
       -- Round 2 review, 0.59.46)
-      local ev = (evid or "") ~= "" and event_file(room_dir, evid)
+      local ev = (evid or "") ~= "" and event_file(w.room_dir, evid)
       if ev and not ev.gone and type(ev.state) == "string" and ev.state ~= "" then
-        local ok, applied, hash = pcall(mirror.apply, proj, ev, media, opts.local_mix)
-        if ok and applied then remember(proj, o.oid, ev.rev, hash or "", ev.id, mirror.order_of(ev)) end
+        local ok, applied, hash = pcall(mirror.apply, w.proj, ev, w.media, w.opts.local_mix)
+        if ok and applied then remember(w.proj, o.oid, ev.rev, hash or "", ev.id, mirror.order_of(ev)) end
       else w.clean[o.oid] = true end -- (nothing to bring: done until it changes. A bring that didn't land is tried every look)
       return
     end
@@ -918,13 +878,13 @@ function W.one(w, o)
   -- plug-ins and automation: only while stopped, once settled (not a whole chain per knob turn, or an envelope per
   -- point drawn)
   if o.kind == "fx" or o.kind == "env" then
-    local key = tostring(proj) .. o.oid -- (per tab: a side room's copy shares the oid)
+    local key = tostring(w.proj) .. o.oid -- (per tab: a side room's copy shares the oid)
     local f = mirror.fx_seen[key]
     mirror.unsent[rk] = true -- (until it goes: the band's change to it waits)
-    if playing then return end
+    if w.playing then return end
     mirror.unsettled = true -- (Live sync looks again soon)
     if not f or f.hash ~= o.hash or f.knobs ~= knobs then
-      local now, cc = reaper.time_precise(), reaper.GetProjectStateChangeCount(proj)
+      local now, cc = reaper.time_precise(), reaper.GetProjectStateChangeCount(w.proj)
       local n = { hash = o.hash, knobs = knobs, since = now, text = o.state, cc = cc, flips = 0, began = now }
       if o.kind == "fx" then
         n.params = mirror.fx_params(o.ptr)
@@ -933,15 +893,15 @@ function W.one(w, o)
         if n.flips >= mirror.RESTLESS_FLIPS and now - n.began >= mirror.RESTLESS_SECS then
           local names = mirror.fx_differing(f.text, o.state)
           if mirror.restless_add(names) then
-            band.log(table.concat(names, ", ") .. " keeps changing its saved data by itself: StudioSync goes by its knobs from now on")
+            w.band.log(table.concat(names, ", ") .. " keeps changing its saved data by itself: StudioSync goes by its knobs from now on")
             o.hash = mirror.fx_hash(o.state)
             knobs = mirror.fx_params(o.ptr)
             mirror.fx_knobs[rk] = knobs
             -- (its knobs didn't move: what it reads as now stands for the band's. Going by its knobs isn't a change, and it went out
             -- to everyone as one, at every open where it was found again. 0.59.8. Only if the band's chain has the same plug-ins and
             -- its knobs are as left: a plug-in just added, restless from the start, never went out. Review, 0.59.9)
-            local ev = rev and h ~= "" and event_file(room_dir, evid)
-            if ev and type(ev.state) == "string" and plugin_keys(ev.state) == plugin_keys(o.state) and knobs_as_left(proj, o, rk) then
+            local ev = rev and h ~= "" and event_file(w.room_dir, evid)
+            if ev and type(ev.state) == "string" and plugin_keys(ev.state) == plugin_keys(o.state) and knobs_as_left(w.proj, o, rk) then
               mirror.fx_readback[rk] = o.hash
             end
             n = { hash = o.hash, knobs = nil, since = now }
@@ -952,27 +912,27 @@ function W.one(w, o)
       -- (an undo point since the last look: the edit is finished (a drop, a script's undo block, a typed value), so it goes now. A drag isn't
       -- looked at until the drop, and a knob turned from a control surface makes no undo point, so that settles. Not on a project's first look,
       -- while its plug-ins load. An envelope point set from a script took 4.2 s to go: 3 s of settling, then the next 2 s pass. rt-look)
-      local last_cc = mirror.look_cc[tostring(proj)]
+      local last_cc = mirror.look_cc[tostring(w.proj)]
       if not (n.text and n.flips == 0 and last_cc and cc ~= last_cc) then settle_at(now + mirror.SETTLE_SECS); return end
     elseif reaper.time_precise() - f.since < mirror.SETTLE_SECS then settle_at(f.since + mirror.SETTLE_SECS); return end
   end
-  local name = perm_name(o, by_oid)
+  local name = perm_name(o, w.by_oid)
   -- someone else is working on it right now (lib/presence.lua): said, never put back. Both changes go out and are merged everywhere (items by
   -- line and note, tracks by setting, automation by point: mirror.MERGES); where both changed the same thing the later stands, and the other
   -- gets "Use mine". The 15 s hold put your edit back, which outlasted the conflict once changes came in 0.25 s. (James, 2026-11-20: rt-merge)
-  local holder = rev and opts.held and opts.held(o.oid)
+  local holder = rev and w.opts.held and w.opts.held(o.oid)
   if holder then
-    local k, now = "editing " .. tostring(proj) .. o.oid .. "\0" .. tostring(holder), reaper.time_precise()
+    local k, now = "editing " .. tostring(w.proj) .. o.oid .. "\0" .. tostring(holder), reaper.time_precise()
     if not mirror.said[k] or now - mirror.said[k] > 30 then
       mirror.said[k] = now
-      band.log(string.format("%s is editing %s too: both changes go in, and where you both change the same thing the later one stands", holder,
+      w.band.log(string.format("%s is editing %s too: both changes go in, and where you both change the same thing the later one stands", holder,
         o.kind == "track" and ("track " .. (name ~= "" and name or "(unnamed)")) or ((o.kind == "item" and "that item" or mirror.PART[o.kind]) .. " on " .. (name ~= "" and name or "an unnamed track"))))
     end
   end
-  local last = rev and event_file(room_dir, evid) or nil
+  local last = rev and event_file(w.room_dir, evid) or nil
   -- (an item's or part's track by the name it has now, not the one its last change was made under: a claimed Keys renamed Piano let anyone
   -- delete its older items, and refused its claimant on the rest. A view: the read event isn't changed. Full review, 0.59.44)
-  local now_name = last and o.kind ~= "track" and last.track and by_oid[last.track] and by_oid[last.track].state.name
+  local now_name = last and o.kind ~= "track" and last.track and w.by_oid[last.track] and w.by_oid[last.track].state.name
   if now_name and now_name ~= last.name then last = setmetatable({ name = now_name }, { __index = last }) end
   -- (a track whose lanes alone read differently from the band's version here (their names, which play), on a look with no edit of this
   -- person's behind it, after the project's first: REAPER's own reading, not a change. A fresh REAPER read XT Rec A's lane names as 1 to 8 and
@@ -981,32 +941,32 @@ function W.one(w, o)
   -- a comp or a lane renamed by hand has an edit behind it and goes out as before, as does what a project's first look finds changed while
   -- Live sync was off. Only with Live sync's edit time (opts.edited_at). rt-converge)
   if o.kind == "track" and last and not last.gone and type(last.state) == "table" and w.edited == false and not w.first_here
-      and mirror.same_but_lanes(o.state, last.state, opts.local_mix) then
-    say_once("lanes" .. rk, string.format("%s: its lanes read differently here than the studio has them, with no edit of yours: left as they are, and not sent",
+      and mirror.same_but_lanes(o.state, last.state, w.opts.local_mix) then
+    w.say_once("lanes" .. rk, string.format("%s: its lanes read differently here than the studio has them, with no edit of yours: left as they are, and not sent",
       (o.state.name or "") ~= "" and o.state.name or "a track"))
     mirror.unsent[rk] = nil
-    return remember(proj, o.oid, rev, o.hash, evid, kord)
+    return remember(w.proj, o.oid, rev, o.hash, evid, kord)
   end
   -- (on the track the band has it on: moved to another track with nothing else changed, it's a change. REAPER check, rt-edits)
   if o.kind == "item" and last and (last.track == nil or last.track == o.track) and type(last.state) == "string" and type(o.state) == "string"
       and mirror.same_but_labels(o.state, last.state) then
-    return remember(proj, o.oid, rev, last.hash or o.hash, evid, kord) -- (the event's hash: fingerprints stay the same as everyone's)
+    return remember(w.proj, o.oid, rev, last.hash or o.hash, evid, kord) -- (the event's hash: fingerprints stay the same as everyone's)
   end
   -- (a track renamed to a name someone else has claimed: refused. Claims go by name, so it took their claim over, or lost yours, by whose date
   -- was newer. Not in Everyone, where claims don't hold. James: refuse. Round 1 review, 0.59.45)
   if o.kind == "track" and last and not last.gone and type(last.name) == "string" and name ~= "" and last.name:lower() ~= name:lower()
-      and opts.mode ~= "everyone" and w.is_claimed and w.is_claimed(name) then
+      and w.opts.mode ~= "everyone" and w.is_claimed and w.is_claimed(name) then
     local who = w.owner_of and w.owner_of(name)
-    if who and who ~= me then
-      return put_back(o, rev, evid, { name = last.name, text = string.format("%s has claimed %s: pick another name", tostring(who), name) })
+    if who and who ~= w.me then
+      return w.put_back(o, rev, evid, { name = last.name, text = string.format("%s has claimed %s: pick another name", tostring(who), name) })
     end
   end
   -- allowed where it is now, and where it was (moving an item off a claimed track, or renaming a claimed track,
   -- mustn't slip past the claim)
   -- (a wet take StudioSync just made: whoever is to print it may send it, whatever the claims: prints.printer)
-  local auto = o.kind == "item" and mirror.auto[tostring(proj) .. o.oid]
-  local ok_now = auto or allowed(o, name, o.pos) or (o.kind == "track" and last ~= nil and allowed(o, last.name or "", last.pos))
-  local ok_before = auto or not last or last.gone or allowed(o, last.name or "", last.pos)
+  local auto = o.kind == "item" and mirror.auto[tostring(w.proj) .. o.oid]
+  local ok_now = auto or w.allowed(o, name, o.pos) or (o.kind == "track" and last ~= nil and w.allowed(o, last.name or "", last.pos))
+  local ok_before = auto or not last or last.gone or w.allowed(o, last.name or "", last.pos)
   if ok_now and ok_before then return W.send(w, o, rk, rev, evid, kord, last, name, knobs) end
   -- (held back only by a bandmate's auto-claim, Claims mode: an item, automation or track settings that merge with their change go out, and
   -- only an edit to the same note, point or setting asks them. Asked, two people adding notes to one part waited 30 s and were put back:
@@ -1015,13 +975,13 @@ function W.one(w, o)
   -- went out as a setting they hadn't touched, their claim stayed on the old name and the renamer auto-claimed the new one. REAPER check,
   -- 0.59.49.73: asked for, as any edit to a lasting claim. rt-claims)
   local renamed = o.kind == "track" and last ~= nil and not last.gone and type(last.name) == "string" and last.name:lower() ~= name:lower()
-  if opts.soft and not renamed and mirror.MERGES[o.kind] and type(o.state) == (o.kind == "track" and "table" or "string") then
-    local by_now = not ok_now and opts.soft(name, o.pos)
-    local by_before = not ok_before and last and opts.soft(last.name or "", last.pos)
+  if w.opts.soft and not renamed and mirror.MERGES[o.kind] and type(o.state) == (o.kind == "track" and "table" or "string") then
+    local by_now = not ok_now and w.opts.soft(name, o.pos)
+    local by_before = not ok_before and last and w.opts.soft(last.name or "", last.pos)
     if (ok_now or by_now) and (ok_before or by_before) then
       local clash = false
       for _, by in ipairs({ by_now or by_before, (by_now and by_before and by_before ~= by_now) and by_before or nil }) do -- (moved from one's to another's: both)
-        clash = clash or (last ~= nil and mirror.clashes(room_dir, o.kind, o.state, last, by))
+        clash = clash or (last ~= nil and mirror.clashes(w.room_dir, o.kind, o.state, last, by))
       end
       if not clash then return W.send(w, o, rk, rev, evid, kord, last, name, knobs) end
     end
@@ -1029,29 +989,25 @@ function W.one(w, o)
   return W.refuse(w, o, rk, rev, evid, kord, last, name, ok_before)
 end
 function W.prints(w)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   -- MIDI prints: an item whose newest change is this person's gets a fresh print once its notes, length or the
   -- band's plug-in chain on its track changed (it goes out on the next pass). Only theirs, so two machines never take
   -- turns re-printing one item. Rendering needs this tab in front and the transport stopped; two per pass at most.
-  if reaper.EnumProjects(-1) == proj and not playing and not mirror.more then -- (prints wait until a burst has gone)
+  if reaper.EnumProjects(-1) == w.proj and not w.playing and not mirror.more then -- (prints wait until a burst has gone)
     local prints, made = require("prints"), 0
     prints.begin_look() -- (each track's routing and plug-ins worked out once for all its items, not once each: 0.59.19)
-    w.ara = prints.watch_ara(proj, w.ara_tracks) -- (a Melodyne window closed: that take gets a new print below)
-    pcall(prints.release_held, proj) -- (FX held off for a part that's gone)
-    pcall(require("libraries").tick, proj, cfg) -- (which of the song's sounds and small files this computer has, once a minute: lib/libraries.lua. rt)
+    w.ara = prints.watch_ara(w.proj, w.ara_tracks) -- (a Melodyne window closed: that take gets a new print below)
+    pcall(prints.release_held, w.proj) -- (FX held off for a part that's gone)
+    pcall(require("libraries").tick, w.proj, w.cfg) -- (which of the song's sounds and small files this computer has, once a minute: lib/libraries.lua. rt)
     -- takes become lanes, by whoever owns them (their newest change, or not sent yet). Once caught up: an old file reopened
     -- split its old comps and sent them before the band's newer versions had landed (laptop, 0.42.9)
     if mirror.has_takes(w.print_tracks) and w.pending() == 0 then
-      prints.takes_to_lanes(proj, function(it)
-        local _, _, k = mirror.known(proj, itm_oid(it))
-        return not k or k == "" or mine(k)
-      end, cfg.root, w.print_tracks) -- (only while the studio's setting is on: Settings > Studio. James, rt)
+      prints.takes_to_lanes(w.proj, function(it)
+        local _, _, k = mirror.known(w.proj, itm_oid(it))
+        return not k or k == "" or w.mine(k)
+      end, w.cfg.root, w.print_tracks) -- (only while the studio's setting is on: Settings > Studio. James, rt)
     end
-    local here = { [me] = true } -- (bandmates in the song now: who may print in place of whoever changed an item)
-    for u in pairs(opts.here or {}) do here[u] = true end
+    local here = { [w.me] = true } -- (bandmates in the song now: who may print in place of whoever changed an item)
+    for u in pairs(w.opts.here or {}) do here[u] = true end
     local keys_of = {} -- track -> the plug-in keys its prints go through
     -- (a restless plug-in's knobs aren't in its chain's hash, but they change the sound: Disperser's Amount moved
     -- and went out, and the print stayed as it was: Mac, 0.42.1. Once per chain a pass)
@@ -1069,28 +1025,28 @@ function W.prints(w)
     who_here = table.concat(who_here, "\0")
     local now = reaper.time_precise()
     -- (the alert bar's Try again forgets "nothing to print": a silent print waited up to a minute for it. Round 2 review, 0.59.46)
-    local retry = reaper.GetExtState(band.SECTION, "prints retry")
+    local retry = reaper.GetExtState(w.band.SECTION, "prints retry")
     if retry ~= mirror.print_retry_seen then mirror.print_retry_seen, mirror.print_quiet = retry, {} end
     -- (quiet_min: the oldest "nothing to print" an item has, quiet_missing: one has none or wasn't looked at; a quick look goes by them to look
     -- at only the changed items until one comes due. rt-look)
     local quiet_min, quiet_missing = math.huge, false
     local function note_quiet(o, key) -- (not while any print waits its turn or renders: one picked up later reads as nothing to do until then)
-      if not (prints.waiting() or require("bgrender").waiting()) then mirror.print_quiet[tostring(proj) .. o.oid] = { key = key, at = now }
+      if not (prints.waiting() or require("bgrender").waiting()) then mirror.print_quiet[tostring(w.proj) .. o.oid] = { key = key, at = now }
       else quiet_missing = true end
     end
     -- (a quick look: only an item that changed, whose track or its plug-ins did, a restless chain's, or one not found quiet in the last minute.
     -- Anything that changes every item's answer (who's here, any chain or routing, the last look not getting here) looks at them all. rt-look)
     local want = mirror.print_want(w, who_here, now)
     w.prints_who = who_here
-    for _, o in ipairs(objs) do
+    for _, o in ipairs(w.objs) do
       local kh, kev, fx, dfx, qkey
-      if made < 2 and o.kind == "item" and (not want or want(o)) and reaper.ValidatePtr2(proj, o.ptr, "MediaItem*") then
-        kh, kev = select(2, mirror.known(proj, o.oid))
-        fx = by_oid["F" .. o.track:sub(2)]
+      if made < 2 and o.kind == "item" and (not want or want(o)) and reaper.ValidatePtr2(w.proj, o.ptr, "MediaItem*") then
+        kh, kev = select(2, mirror.known(w.proj, o.oid))
+        fx = w.by_oid["F" .. o.track:sub(2)]
         local dest = prints.route(reaper.GetMediaItem_Track(o.ptr)) -- (an instrument on another track: its chain is part of the print)
-        dfx = dest and by_oid["F" .. mirror.track_oid(dest):sub(2)]
+        dfx = dest and w.by_oid["F" .. mirror.track_oid(dest):sub(2)]
         qkey = tostring(o.hash) .. "\0" .. tostring(kev) .. "\0" .. tostring(sounds(fx)) .. "\0" .. tostring(sounds(dfx)) .. "\0" .. who_here
-        local q = mirror.print_quiet[tostring(proj) .. o.oid]
+        local q = mirror.print_quiet[tostring(w.proj) .. o.oid]
         if q and q.key == qkey and now - q.at < 60 then qkey, quiet_min = nil, math.min(quiet_min, q.at) end -- (else it's noted again now, below)
       elseif made >= 2 and o.kind == "item" then quiet_missing = true -- (not looked at this time: all of them next time)
       end
@@ -1099,36 +1055,36 @@ function W.prints(w)
         -- it last if they can, else the first one here who can. Whoever changed it last but may not change it now
         -- (someone claimed the track since) is stood in for by the one who may (laptop, 2026-10-31: its re-print of a
         -- claimed track's item was put back three times).
-        local name = perm_name(o, by_oid)
+        local name = perm_name(o, w.by_oid)
         local may = false
         -- (a side room starts as a copy: what hasn't changed in it keeps the print it came with. Another machine's reading of the
         -- same chain differs, so whoever opened the room rendered the Drums again: laptop, 0.42.5)
         local same_as_parent = false
-        if room ~= "main" and fx then
-          local _, _, fev = mirror.known(proj, fx.oid)
+        if w.room ~= "main" and fx then
+          local _, _, fev = mirror.known(w.proj, fx.oid)
           local direct = require("direct") -- (a change that came over the direct link is this room's too: James, 0.60.0-rt)
-          same_as_parent = not reaper.file_exists(direct.path(nil, room_dir .. "/events", tostring(kev) .. ".json")) and not reaper.file_exists(direct.path(nil, room_dir .. "/events", tostring(fev) .. ".json"))
+          same_as_parent = not reaper.file_exists(direct.path(nil, w.room_dir .. "/events", tostring(kev) .. ".json")) and not reaper.file_exists(direct.path(nil, w.room_dir .. "/events", tostring(fev) .. ".json"))
         end
         -- (not an item that differs from the band's and isn't yours to change: its put-back waits (MIDI editor open, a recording on its way),
         -- and a print of the refused notes went out with them past the claim. Cost: one compare an item. Round 1 review, 0.59.45)
-        local refused_here = kh ~= o.hash and not allowed(o, name, o.pos)
+        local refused_here = kh ~= o.hash and not w.allowed(o, name, o.pos)
         local relay
         if fx and kev and not same_as_parent and not refused_here then
           local tr = reaper.GetMediaItem_Track(o.ptr)
-          local author = mine(kev) and me or (event_file(room_dir, kev) or {}).user
+          local author = w.mine(kev) and w.me or (event_file(w.room_dir, kev) or {}).user
           if type(author) ~= "string" then author = nil end
-          if author and author ~= me and not opts.can(author, name, o.pos) and allowed(o, name, o.pos) then author = me end
+          if author and author ~= w.me and not w.opts.can(author, name, o.pos) and w.allowed(o, name, o.pos) then author = w.me end
           keys_of[tr] = keys_of[tr] or prints.track_keys(tr)
-          local function can(u) if u == me then return prints.track_plays(tr, true) end return prints.has(cfg, u, keys_of[tr]) end
-          local printer = prints.printer(name, author, here, opts.printers or {}, can)
-          may = printer == me
+          local function can(u) if u == w.me then return prints.track_plays(tr, true) end return prints.has(w.cfg, u, keys_of[tr]) end
+          local printer = prints.printer(name, author, here, w.opts.printers or {}, can)
+          may = printer == w.me
           -- (nobody here has the whole chain: it may print in stages, each on a computer that has its part. lib/prints.lua relay_stage,
           -- James 0.59.49. The chains' text for linked knobs, which keep a part out)
-          if not printer then relay = { author = author, here = here, me = me, chains = { fx.state, dfx and dfx.state } } end
+          if not printer then relay = { author = author, here = here, me = w.me, chains = { fx.state, dfx and dfx.state } } end
         end
         if may or relay then
-          local ok, did, waiting = pcall(prints.refresh, proj, o.ptr, media, sounds(fx), sounds(dfx), cfg, relay)
-          if ok and did then made = made + 1; mirror.auto[tostring(proj) .. o.oid] = true -- (its next send is StudioSync's, not theirs)
+          local ok, did, waiting = pcall(prints.refresh, w.proj, o.ptr, w.media, sounds(fx), sounds(dfx), w.cfg, relay)
+          if ok and did then made = made + 1; mirror.auto[tostring(w.proj) .. o.oid] = true -- (its next send is StudioSync's, not theirs)
           elseif ok and not waiting then note_quiet(o, qkey) else quiet_missing = true end -- (a stage waiting on a computer that's here: looked at again next pass)
         else note_quiet(o, qkey) end
       end
@@ -1152,10 +1108,6 @@ function mirror.guard_say(pk, now, text) -- (once a minute a project at most: a 
   if now - (mirror.guard_said[pk] or -math.huge) >= 60 then mirror.guard_said[pk] = now; require("band").log(text) end
 end
 function W.gone(w)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   local undeleted = {}
   -- gone here: deleted (sent, if allowed) or put back
   local i, gone = 0, {}
@@ -1165,20 +1117,20 @@ function W.gone(w)
   while true do
     local ok, oid
     if cand then ci = ci + 1; oid = cand[ci]; ok = oid ~= nil
-    else ok, oid = reaper.EnumProjExtState(proj, mirror.SEC, i) end
+    else ok, oid = reaper.EnumProjExtState(w.proj, mirror.SEC, i) end
     if not ok then break end
     i = i + 1
-    local rev, h, evid, kord = mirror.known(proj, oid)
+    local rev, h, evid, kord = mirror.known(w.proj, oid)
     -- (object records only, "rev|hash|event|order": the section also keeps "fxk <oid>" and "master fxen held", which read as gone and were
     -- overwritten with "0|||" every pass: knob checks failed after the first minute and the band's master FX switch went back on. Review, 0.58.92)
-    if not seen[oid] and rev and h ~= "" then
+    if not w.seen[oid] and rev and h ~= "" then
       w.gone_seen[#w.gone_seen + 1] = oid
       local is_it, stray, standin
-      if oid:sub(1, 1) == "I" then is_it, stray, standin = mirror.local_copy_is_it(proj, oid) end
+      if oid:sub(1, 1) == "I" then is_it, stray, standin = mirror.local_copy_is_it(w.proj, oid) end
       if is_it then
         -- still here, on a track of this machine's own (Real time, "yours, not sent"): not deleted. Sent as gone, it
         -- went for everyone (review, 2026-10-31); the band keeps it where it was
-        say_once("local" .. oid, "an item of the studio's is on a track of your own: it isn't sent from there, and the others keep it where it was (move it back to a studio track to change it)")
+        w.say_once("local" .. oid, "an item of the studio's is on a track of your own: it isn't sent from there, and the others keep it where it was (move it back to a studio track to change it)")
       else
         -- (a copy that kept the deleted original's id is yours alone from now: left with it, the band's next change or a restore of the
         -- original landed on it. Round 1 review, 0.59.45)
@@ -1196,7 +1148,7 @@ function W.gone(w)
   local in_order = {}
   for _, g in ipairs(gone) do
     if g.oid:sub(1, 1) == "T" then
-      local best = mirror.read_order(room_dir)
+      local best = mirror.read_order(w.room_dir)
       for k, x in ipairs(best and best.list or {}) do in_order[x] = k end
       break
     end
@@ -1213,14 +1165,14 @@ function W.gone(w)
   -- first misses it (mirror.gone_why), so a burst's rest and a deletion held for a claimer's answer go as judged. Without it the band's last
   -- version is put back and nothing is sent; an emptied project is left alone for EMPTY_SECS first. On 11-23 a look sent deletions of
   -- Cross Test's 3 tracks and 10 items for a project it read with its records and none of its objects: docs/rt/rt-reopen.md)
-  local pk, now = tostring(proj), reaper.time_precise()
-  for k in pairs(mirror.gone_why) do if k:sub(1, #pk) == pk and seen[k:sub(#pk + 1)] then mirror.gone_why[k] = nil end end
+  local pk, now = tostring(w.proj), reaper.time_precise()
+  for k in pairs(mirror.gone_why) do if k:sub(1, #pk) == pk and w.seen[k:sub(#pk + 1)] then mirror.gone_why[k] = nil end end
   -- (what each deleted track held: its items, missing with it, named on the track's deletion (`items`), so each receiver keeps only work of
   -- its own the deleter never saw. rt-sync2 section 1, rt-sync2b)
   local held_items = {}
   for _, g in ipairs(gone) do
     if g.oid:sub(1, 1) == "I" and (g.evid or "") ~= "" then
-      local e = event_file(room_dir, g.evid)
+      local e = event_file(w.room_dir, g.evid)
       local t = e and e.track
       if type(t) == "string" then held_items[t] = held_items[t] or {}; table.insert(held_items[t], g.oid) end
     end
@@ -1229,7 +1181,7 @@ function W.gone(w)
   if #gone == 0 then mirror.empty_since[pk] = nil
   else
     local tracks_here = false
-    for t = 0, reaper.CountTracks(proj) - 1 do if not local_track(reaper.GetTrack(proj, t)) then tracks_here = true; break end end
+    for t = 0, reaper.CountTracks(w.proj) - 1 do if not local_track(reaper.GetTrack(w.proj, t)) then tracks_here = true; break end end
     local evidence = not w.opened_now and w.edited ~= false and (tracks_here or w.new_point == true)
     if tracks_here or evidence then mirror.empty_since[pk] = nil
     else
@@ -1250,13 +1202,13 @@ function W.gone(w)
   -- back with what's on them. rt-sync2 section 6 (4), rt-sync2c. Only from 2 tracks deleted: one track never asks, even in a song of one or
   -- two (James, 2026-11-27 15:57: "From 2 tracks deleted"; rt-sync2c Recommendation 4))
   local big_held, big_kept = {}, {}
-  if opts.big_delete then
+  if w.opts.big_delete then
     local del, here = {}, 0
     for _, g in ipairs(gone) do if g.oid:sub(1, 1) == "T" and mirror.gone_why[pk .. g.oid] == "user" then del[#del + 1] = g.oid end end
     if #del > 0 then
-      for t = 0, reaper.CountTracks(proj) - 1 do if not local_track(reaper.GetTrack(proj, t)) then here = here + 1 end end
+      for t = 0, reaper.CountTracks(w.proj) - 1 do if not local_track(reaper.GetTrack(w.proj, t)) then here = here + 1 end end
       if #del >= 2 and 2 * #del >= here + #del then
-        local yes = opts.big_delete(#del, here + #del, table.concat(del, ","))
+        local yes = w.opts.big_delete(#del, here + #del, table.concat(del, ","))
         for _, oid in ipairs(del) do if yes == nil then big_held[oid] = true elseif yes == false then big_kept[oid] = true end end
       end
     end
@@ -1264,71 +1216,71 @@ function W.gone(w)
   for _, g in ipairs(gone) do
     local gk = pk .. g.oid
     if hold_empty and mirror.gone_why[gk] == nil then goto next_gone end -- (an emptied project, waiting: nothing judged or changed)
-    if w.sent + w.back > 0 and reaper.time_precise() - t_send > 0.25 then mirror.more = true; break end -- (the rest next pass, as above)
+    if w.sent + w.back > 0 and reaper.time_precise() - w.t_send > 0.25 then mirror.more = true; break end -- (the rest next pass, as above)
     -- (gone here, whatever happens to it below: nothing of ours waits on it. A flag left on a deleted track's plug-ins held a bandmate's
     -- restored chain back for good, and an empty chain won. 0.59.14, review)
-    mirror.unsent[tostring(proj) .. g.oid] = nil
-    held_back_clear(proj, g.oid)
+    mirror.unsent[tostring(w.proj) .. g.oid] = nil
+    held_back_clear(w.proj, g.oid)
     local ok, err = pcall(function()
-      local last = event_file(room_dir, g.evid)
+      local last = event_file(w.room_dir, g.evid)
       -- (its last change is named but isn't here, so the deletion can't say what it was or check who may make it. Taken for gone, it was deleted
       -- here only, never sent and never healed: the projects differed for good. Left as it was instead, said once: the band's next change to it
       -- brings it back here. Review, 0.58.53)
       if not last and (g.evid or "") ~= "" then
-        return say_once("gone" .. g.oid, "a deleted " .. (g.oid:sub(1, 1) == "T" and "track" or "item") ..
+        return w.say_once("gone" .. g.oid, "a deleted " .. (g.oid:sub(1, 1) == "T" and "track" or "item") ..
           " couldn't go to the others (its history isn't on this computer yet), so it may come back: delete it again once Live sync has caught up")
       end
       if not last then -- nothing ever sent: forgotten, not resurrected or repeated
-        return remember(proj, g.oid, g.rev or 0, "", g.evid)
+        return remember(w.proj, g.oid, g.rev or 0, "", g.evid)
       end
       local o = { kind = last.obj or (g.oid:sub(1, 1) == "T" and "track" or "item"), oid = g.oid, track = last.track, state = last.state }
       local name = last.name or ""
-      if o.kind ~= "track" and o.track and by_oid[o.track] then name = by_oid[o.track].state.name or name end -- (its track's name now, as W.one. 0.59.44)
-      local _, th, tev = mirror.known(proj, o.track or "")
+      if o.kind ~= "track" and o.track and w.by_oid[o.track] then name = w.by_oid[o.track].state.name or name end -- (its track's name now, as W.one. 0.59.44)
+      local _, th, tev = mirror.known(w.proj, o.track or "")
       local asked_memo -- (Claims: the ask, made once, below; false lets the deletion go: an auto-claimer the link can't reach. rt-fix6a)
       local function ask_once()
-        if not asked_memo then asked_memo = { nil, nil }; if opts.ask then asked_memo = { opts.ask(name, last.pos) } end end
+        if not asked_memo then asked_memo = { nil, nil }; if w.opts.ask then asked_memo = { w.opts.ask(name, last.pos) } end end
         return asked_memo[1], asked_memo[2]
       end
       local bt = o.kind == "track" and g.oid or o.track or ""
       if big_held[bt] then -- (the big deletion's ask waits: so does everything on its tracks)
-        mirror.unsent[tostring(proj) .. g.oid] = true
+        mirror.unsent[tostring(w.proj) .. g.oid] = true
         if o.kind == "track" then w.held_tracks[g.oid] = true end
         return
       elseif big_kept[bt] then -- (No, or no answer: back, with what was on them)
         if o.kind == "track" then w.back_tracks[g.oid] = true end
         mirror.gone_why[gk] = nil
-        return put_back(o, g.rev, g.evid, { name = name })
+        return w.put_back(o, g.rev, g.evid, { name = name })
       end
-      if kept_back[o.track or ""] then -- (on a folder or bus that was refused above: it comes back with it)
-        put_back(o, g.rev, g.evid, { name = name })
+      if w.kept_back[o.track or ""] then -- (on a folder or bus that was refused above: it comes back with it)
+        w.put_back(o, g.rev, g.evid, { name = name })
       elseif mirror.PART[o.kind] and w.back_tracks[o.track or ""] then -- (its track's deletion was refused just now: it comes back whole, not
         -- bare with its plug-ins, automation and sends marked gone. Full review, 0.59.44)
-        put_back(o, g.rev, g.evid, { name = name })
+        w.put_back(o, g.rev, g.evid, { name = name })
       elseif mirror.PART[o.kind] and w.held_tracks[o.track or ""] then -- (its track's deletion waits for an answer, below: so do they)
-        mirror.unsent[tostring(proj) .. g.oid] = true
+        mirror.unsent[tostring(w.proj) .. g.oid] = true
       elseif mirror.PART[o.kind] then -- (its track went: the track's own deletion covers it)
-        remember(proj, g.oid, (g.rev or 0) + 1, "", g.evid)
-      elseif o.kind == "item" and th == "" and not mine(tev)
-          and not mirror.find(proj, "track", o.track) then
+        remember(w.proj, g.oid, (g.rev or 0) + 1, "", g.evid)
+      elseif o.kind == "item" and th == "" and not w.mine(tev)
+          and not mirror.find(w.proj, "track", o.track) then
         -- the band deleted its track, and the item went with it here before the item's own delete arrived: theirs,
         -- not ours (the Mac put back 226 of a deleted track's items one by one: laptop's restore, 0.34.4). Same rev,
         -- so the item's delete still lands when it comes.
         -- (and the same order: recorded without it, an earlier version of the same rev that arrived after (one session's first change, a
         -- bandmate's made at once) beat the record and brought the item back, on this computer alone. rt-converge)
-        remember(proj, g.oid, g.rev or 0, "", g.evid, g.order)
+        remember(w.proj, g.oid, g.rev or 0, "", g.evid, g.order)
       elseif mirror.gone_why[gk] ~= "user" then -- (no deletion of this person's behind it: the band's version back, nothing sent. rt-guard, above)
         -- (its items and parts come back with it, and it goes to its place in the studio's order: it landed wherever apply put it, which the
         -- order list didn't say, and a late joiner had another order. The soak's reopen, seed 37)
         if o.kind == "track" then w.back_tracks[g.oid] = true; mirror.order_owed[pk] = true end
         guarded = guarded + 1
         local was_back = w.back
-        put_back(o, g.rev, g.evid, { name = name })
+        w.put_back(o, g.rev, g.evid, { name = name })
         if w.back > was_back then mirror.gone_why[gk] = nil end -- (it's back: if it goes again, that's judged afresh)
-      elseif sync.below_floor() then -- (below the studio's version floor: your deletion waits unsent, as W.send keeps an edit. docs/rt/rt-floor.md)
-        mirror.unsent[tostring(proj) .. g.oid] = true
-        say_once("floor", sync.floor_words())
-      elseif allowed(o, name, last.pos) or ask_once() == false then
+      elseif w.sync.below_floor() then -- (below the studio's version floor: your deletion waits unsent, as W.send keeps an edit. docs/rt/rt-floor.md)
+        mirror.unsent[tostring(w.proj) .. g.oid] = true
+        w.say_once("floor", w.sync.floor_words())
+      elseif w.allowed(o, name, last.pos) or ask_once() == false then
         -- (the clock past what it deletes, and an owner's step, as W.send does: a restart behind the version's clock read as made apart, and
         -- a non-owner's later edit brought an owner's deletion back. Round 1 review, 0.59.45)
         mirror.hlc_seen(last.hlc)
@@ -1339,16 +1291,16 @@ function W.gone(w)
           table.sort(items)
           if #items > mirror.ITEMS_MAX then items = nil end
         end
-        local ev = { type = "obj", obj = o.kind, oid = g.oid, rev = mirror.next_rev(g.rev, mirror.owned(opts, me, name, last.pos, w.is_claimed)), base = g.rev or 0, base_ev = (g.evid or "") ~= "" and g.evid or nil, gone = true, track = o.track, name = name, pos = last.pos, act = w.act, unasked = unasked, items = items }
-        local id = sync.post(cfg, song, room, ev)
-        if o.kind == "track" and opts.sent then pcall(opts.sent, o, name, ev) end -- (Claims: your auto-claim on a track you deleted goes with it. rt-converge)
-        remember(proj, g.oid, ev.rev, "", id, mirror.order_of(ev)) -- (with its order: a racing edit is settled alike everywhere)
-        mirror.unsent[tostring(proj) .. g.oid] = nil
+        local ev = { type = "obj", obj = o.kind, oid = g.oid, rev = mirror.next_rev(g.rev, mirror.owned(w.opts, w.me, name, last.pos, w.is_claimed)), base = g.rev or 0, base_ev = (g.evid or "") ~= "" and g.evid or nil, gone = true, track = o.track, name = name, pos = last.pos, act = w.act, unasked = unasked, items = items }
+        local id = w.sync.post(w.cfg, w.song, w.room, ev)
+        if o.kind == "track" and w.opts.sent then pcall(w.opts.sent, o, name, ev) end -- (Claims: your auto-claim on a track you deleted goes with it. rt-converge)
+        remember(w.proj, g.oid, ev.rev, "", id, mirror.order_of(ev)) -- (with its order: a racing edit is settled alike everywhere)
+        mirror.unsent[tostring(w.proj) .. g.oid] = nil
         w.sent = w.sent + 1
-        if o.kind == "track" and holds[g.oid] then -- (nobody else's: it goes, and is said)
+        if o.kind == "track" and w.holds[g.oid] then -- (nobody else's: it goes, and is said)
           local names = {}
-          for _, x in ipairs(holds[g.oid].oids) do if holds[g.oid].names[x] then names[#names + 1] = holds[g.oid].names[x] end end
-          band.log(string.format("you deleted %s, which held %s: they aren't in it any more", name ~= "" and name or "a track", table.concat(names, ", ")))
+          for _, x in ipairs(w.holds[g.oid].oids) do if w.holds[g.oid].names[x] then names[#names + 1] = w.holds[g.oid].names[x] end end
+          w.band.log(string.format("you deleted %s, which held %s: they aren't in it any more", name ~= "" and name or "a track", table.concat(names, ", ")))
         end
       else
         -- (Claims: someone else's claim is asked for first, as an edit to it is (W.refuse): deleting several of their items or tracks at once
@@ -1356,28 +1308,28 @@ function W.gone(w)
         -- deletion on a later look, Keep or no answer puts it back with the words. One ask per claim, however many it covers. rt-edits)
         local asked, quiet = ask_once()
         if asked == true then
-          mirror.unsent[tostring(proj) .. g.oid] = true
+          mirror.unsent[tostring(w.proj) .. g.oid] = true
           if o.kind == "track" then w.held_tracks[g.oid] = true end
           return
         end
         if type(asked) == "string" then
           if o.kind == "track" then w.back_tracks[g.oid] = true end
-          return put_back(o, g.rev, g.evid, { name = name, text = asked, quiet = quiet })
+          return w.put_back(o, g.rev, g.evid, { name = name, text = asked, quiet = quiet })
         end
         local who = w.owner_of and w.owner_of(name, last.pos)
-        local to = propose(o, g.rev, who, name, last.pos, name, true)
+        local to = w.propose(o, g.rev, who, name, last.pos, name, true)
         if o.kind == "track" then w.back_tracks[g.oid] = true end
         if o.kind == "item" and not to then -- (one line for all of a track's: a deleted track's items each said so)
           undeleted[name] = (undeleted[name] or 0) + 1
-          put_back(o, g.rev, g.evid, { name = name })
+          w.put_back(o, g.rev, g.evid, { name = name })
         else
-          put_back(o, g.rev, g.evid, { name = name, text = string.format("%s on %s isn't yours to delete: it's back%s",
+          w.put_back(o, g.rev, g.evid, { name = name, text = string.format("%s on %s isn't yours to delete: it's back%s",
             o.kind == "track" and "that track" or "that item", name ~= "" and name or "an unnamed track", to and (", and suggested to " .. who) or "") })
         end
       end
     end)
-    if not ok then held_back_set(proj, g.oid); say_once("err" .. g.oid, "mirror sync skipped " .. g.oid .. ": " .. tostring(err)) end
-    if select(2, mirror.known(proj, g.oid)) == "" then mirror.gone_why[gk] = nil end -- (settled gone: sent, or the band's already)
+    if not ok then held_back_set(w.proj, g.oid); w.say_once("err" .. g.oid, "mirror sync skipped " .. g.oid .. ": " .. tostring(err)) end
+    if select(2, mirror.known(w.proj, g.oid)) == "" then mirror.gone_why[gk] = nil end -- (settled gone: sent, or the band's already)
     ::next_gone::
   end
   if guarded > 0 then
@@ -1385,23 +1337,19 @@ function W.gone(w)
       "than the studio, or a project read while closing or loading): they're back as the studio has them, and nothing was sent to the others", guarded))
   end
   for name, n in pairs(undeleted) do
-    sync.put_back(string.format("%s on %s %s yours to delete: %s back", n == 1 and "that item" or (n .. " items"), name ~= "" and name or "an unnamed track", n == 1 and "isn't" or "aren't", n == 1 and "it's" or "they're"))
+    w.sync.put_back(string.format("%s on %s %s yours to delete: %s back", n == 1 and "that item" or (n .. " items"), name ~= "" and name or "an unnamed track", n == 1 and "isn't" or "aren't", n == 1 and "it's" or "they're"))
   end
 end
 function W.remember_holds(w)
-  local band, sync, proj, cfg, song, room, opts, me = w.band, w.sync, w.proj, w.cfg, w.song, w.room, w.opts, w.me
-  local room_dir, media, objs, by_oid, holds, playing = w.room_dir, w.media, w.objs, w.by_oid, w.holds, w.playing
-  local mine, allowed, say_once, others_claims, put_back, propose, bus_note = w.mine, w.allowed, w.say_once, w.others_claims, w.put_back, w.propose, w.bus_note
-  local suggest, kept_back, credit, moved_set, seen, t_send, scheme, rescheme = w.suggest, w.kept_back, w.credit, w.moved_set, w.seen, w.t_send, w.scheme, w.rescheme
   do -- (what each track holds, for the next look: a deleted track's can't be read any more)
     local list, names, silent = {}, {}, {}
-    for _, o in ipairs(objs) do
+    for _, o in ipairs(w.objs) do
       if o.kind == "track" then
         names[o.oid] = o.state.name
-        if tostring(o.state.mainsend) == "0" and not mirror.said["hwout" .. tostring(proj) .. o.oid]
+        if tostring(o.state.mainsend) == "0" and not mirror.said["hwout" .. tostring(w.proj) .. o.oid]
             and reaper.GetTrackNumSends(o.ptr, 0) == 0 and reaper.GetTrackNumSends(o.ptr, 1) == 0 then silent[#silent + 1] = o end
         -- shortcut: VCA groups 1 to 32 only (the rest are a second pair of calls): a VCA in 33 to 64 isn't seen as holding anything.
-        list[#list + 1] = { oid = o.oid, parent = o.state.parent, recv = by_oid["R" .. o.oid:sub(2)] and by_oid["R" .. o.oid:sub(2)].state,
+        list[#list + 1] = { oid = o.oid, parent = o.state.parent, recv = w.by_oid["R" .. o.oid:sub(2)] and w.by_oid["R" .. o.oid:sub(2)].state,
           lead = reaper.GetSetTrackGroupMembership(o.ptr, "VOLUME_VCA_LEAD", 0, 0), follow = reaper.GetSetTrackGroupMembership(o.ptr, "VOLUME_VCA_FOLLOW", 0, 0) }
       end
     end
@@ -1411,15 +1359,15 @@ function W.remember_holds(w)
       for _, x in ipairs(oids) do held[x] = names[x] end
       now[oid] = { oids = oids, names = held, name = names[oid] or "" }
     end
-    mirror.holds[tostring(proj)] = now
+    mirror.holds[tostring(w.proj)] = now
     -- A bandmate's track with its master send off and no send here plays silent: hardware outputs never travel. Said once, once caught up
     -- (its sends may still be on their way before). 0.59.14
     if #silent > 0 and w.pending() == 0 then
       for _, o in ipairs(silent) do
-        local _, _, evid = mirror.known(proj, o.oid)
-        local ev = evid and evid ~= "" and not mine(evid) and event_file(room_dir, evid)
+        local _, _, evid = mirror.known(w.proj, o.oid)
+        local ev = evid and evid ~= "" and not w.mine(evid) and event_file(w.room_dir, evid)
         if ev and type(ev.user) == "string" then
-          say_once("hwout" .. tostring(proj) .. o.oid, string.format("%s goes only to a hardware output on %s's computer: it's silent here",
+          w.say_once("hwout" .. tostring(w.proj) .. o.oid, string.format("%s goes only to a hardware output on %s's computer: it's silent here",
             (o.state.name or "") ~= "" and o.state.name or "A track", ev.user))
         end
       end
