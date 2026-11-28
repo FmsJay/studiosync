@@ -1790,6 +1790,7 @@ function mirror.watch(proj, cfg, song, room, opts)
   -- it's the rest of that act. A script's edit to unselected items on two tracks is found one track now and the other up to 10 s later
   -- (the quick look's hints), and a plug-in chain goes once it has held still: each was a second Undo step. `opts.edited_at`: when you last
   -- edited, by Live sync's count (its own writes left out); without it, as before. Not past ACT_KEEP since that look. rt-edits)
+  mirror.take_owed(proj) -- (an Undo's, Redo's or Restore's notes, from their own Lua state: mirror.owe. rt-fixlive4)
   local kept = mirror.last_act[pk]
   kept = kept and opts.edited_at and opts.edited_at <= kept.at and now - kept.at <= mirror.act_keep(mirror.looks[pk]) and kept.act or nil
   w.act = mirror.more_act[pk] or (la and math.abs(now - la.at) <= mirror.ACT_SECS and la.act) or kept or new_act(me, now)

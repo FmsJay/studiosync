@@ -2999,7 +2999,7 @@ function mirror.apply(proj, ev, media_dir, local_mix, no_standin)
     if not ev[mirror.STAY] and mirror.track_state(proj, tr, local_mix).after ~= place and reaper.EnumProjects(-1) == proj then
       local above = place ~= "" and mirror.find(proj, "track", place)
       -- (never under someone playing or recording: at the next stop, by mirror.watch's keep_order. rt-sync2c check 11; rt-live bug 4, c11)
-      if (above or place == "") and reaper.GetPlayStateEx(proj) & 5 ~= 0 then mirror.order_owed[tostring(proj)] = true
+      if (above or place == "") and reaper.GetPlayStateEx(proj) & 5 ~= 0 then mirror.owe(proj, "order")
       elseif above or place == "" then
         local sel = {}
         for i = 0, reaper.CountSelectedTracks(proj) - 1 do sel[#sel + 1] = reaper.GetSelectedTrack(proj, i) end
@@ -3812,6 +3812,25 @@ function mirror.act_keep(L)
   return math.max(mirror.ACT_KEEP, (L and mirror.full_every(L.full_took) or 0) + mirror.ACT_KEEP - mirror.QUICK_FULL_SECS)
 end
 mirror.last_act = mirror.last_act or {} -- tostring(proj) -> { act, at }: the act of the last look that sent anything, and when it looked
+-- What Live sync's next look owes this tab: "order" (the studio's track order, mirror.keep_order at its end: mirror.order_owed) and "act" (what
+-- it finds is no rest of the act before: mirror.last_act cleared). mirror.revert and mirror.apply note them, and those run in StudioSync's Undo
+-- and Redo scripts and the panel too, each in a Lua state of its own, where Live sync's tables never were: an Undo that brought a folder's track
+-- back left its child out of the folder on that computer (the soak's 9018, once its Undo ran apart). A non-persisted ExtState per tab, two
+-- words at most, taken in by the look as it starts (mirror.take_owed). rt-fixlive4
+local function owed_key(proj) return "look owes " .. tostring(proj) end
+function mirror.owe(proj, what)
+  local SECTION = require("band").SECTION
+  local was = reaper.GetExtState(SECTION, owed_key(proj))
+  if not (" " .. was .. " "):find(" " .. what .. " ", 1, true) then reaper.SetExtState(SECTION, owed_key(proj), was == "" and what or (was .. " " .. what), false) end
+end
+function mirror.take_owed(proj)
+  local SECTION, pk = require("band").SECTION, tostring(proj)
+  local v = reaper.GetExtState(SECTION, owed_key(proj))
+  if v == "" then return end
+  reaper.DeleteExtState(SECTION, owed_key(proj), false)
+  if (" " .. v .. " "):find(" order ", 1, true) then mirror.order_owed[pk] = true end
+  if (" " .. v .. " "):find(" act ", 1, true) then mirror.last_act[pk] = nil end
+end
 mirror.look_act = mirror.look_act or {} -- tostring(proj) -> { act, at }: the id a timeline change just took
 local function new_act(me, now) return string.format("%s-%s-%d", require("sync").id_user(me), os.date("!%Y%m%d%H%M%S"), math.floor(now * 1000) % 1000000) end
 function mirror.act_for(proj, me)
@@ -4176,7 +4195,7 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
   -- whole. docs/rt/rt-floor.md)
   local fl = sync.floor_read(cfg)
   if fl.below then return "Not done: " .. sync.floor_words(fl), 0 end
-  mirror.last_act[tostring(proj)] = nil -- (what a look finds after this isn't the rest of the act before it: mirror.watch. rt-edits)
+  mirror.owe(proj, "act") -- (what a look finds after this isn't the rest of the act before it: mirror.watch. rt-edits; through ExtState, rt-fixlive4)
   local function band_log(text) require("band").log(text) end
   local room_dir = sync.room_dir(cfg, song, room)
   local media = room_dir .. "/media"
@@ -4354,7 +4373,7 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
         -- (a track put back in a room with ranks: the whole order sorted by them at the end of the next look, as a receiver sorts it when a
         -- track lands (sync.receive). mirror.apply placed this one alone: a folder's own track moved without the tracks in it, and its child
         -- sat out of the folder on the undoing computer only. The long soak's 9018, rt-sync2f)
-        if p.t.obj == "track" and mirror.ranked(proj) then mirror.order_owed[tostring(proj)] = true end
+        if p.t.obj == "track" and mirror.ranked(proj) then mirror.owe(proj, "order") end
       else waiting = waiting + 1 end
     else
       local kind = mirror.KIND[p.oid:sub(1, 1)] or "item"

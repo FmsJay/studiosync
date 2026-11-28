@@ -761,19 +761,24 @@ EDITS.claim = function(r)
   if c then c.tracks = {}; sync.set_claims(cfg, SONG, ROOM, c) end
   return "let go of my claims"
 end
+-- (in REAPER the Undo / Redo keys run StudioSync - Undo.lua / Redo.lua, and a Restore runs from the panel, each in a Lua state of its own:
+-- what they leave in Live sync's own tables never reaches Live sync there, so here it doesn't either. -> a function putting Live sync's
+-- tables back. rt-fixlive4)
+local function own_state()
+  local due, owed, act = sync.contents_due, mirror.order_owed, mirror.last_act
+  sync.contents_due, mirror.order_owed, mirror.last_act = {}, {}, {}
+  return function() sync.contents_due, mirror.order_owed, mirror.last_act = due, owed, act end
+end
 -- (Ctrl+Z / Ctrl+Shift+Z on a StudioSync song: lib/undo.lua's step)
 local function step(redo)
-  -- (in REAPER the keys run StudioSync - Undo.lua / Redo.lua, each in a Lua state of its own: what undo.step leaves in Live sync's own
-  -- tables (sync.contents_due) never reaches Live sync there, so here it doesn't either. rt-fixlive4)
-  local live_due = sync.contents_due
-  sync.contents_due = {}
+  local back = own_state()
   local ok, res, why, asked = pcall(undo.step, F.proj, cfg, B, redo, {})
   -- (a bandmate changed it since: StudioSync asks, never with a modal box, and the same key pressed again is Yes. lib/undo.lua, rt-fix9)
   if ok and asked then
     if undo.pending(F.proj) == nil then ERRORS[#ERRORS + 1] = string.format("%.1f undo.step asked with nothing noted", now) end
     ok, res, why = pcall(undo.step, F.proj, cfg, B, redo, {})
   end
-  sync.contents_due = live_due
+  back()
   if not ok then ERRORS[#ERRORS + 1] = string.format("%.1f undo.step: %s", now, tostring(res)); return "undo.step raised" end
   return (redo and "redo" or "undo") .. ": " .. tostring(res or ("nothing (" .. tostring(why) .. ")"))
 end
@@ -787,7 +792,9 @@ EDITS.restore = function(r) -- the whole song back to an older point, as the Res
   if not okt then ERRORS[#ERRORS + 1] = string.format("%.1f restore_timeline: %s", now, tostring(e)) end
   local can = who()
   local act = string.format("%s-%s-r%d", sync.id_user(USER), os.date("!%Y%m%d%H%M%S"), math.random(0, 999999))
+  local back = own_state()
   local ok, res = pcall(mirror.revert, F.proj, cfg, SONG, ROOM, mirror.plan_restore(entries, upto), { can = can, mode = "open", at_once = true, act = act })
+  back()
   if not ok then ERRORS[#ERRORS + 1] = string.format("%.1f mirror.revert: %s", now, tostring(res)) end
   return "restored the song to change " .. upto .. " of " .. #entries .. ": " .. tostring(res)
 end

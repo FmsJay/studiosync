@@ -56,14 +56,47 @@ marked unsent at that moment (`mirror.unsent` / `unsent_elsewhere`); the take th
 That's the likely path (the take sent, then flagged unsent again before LinuxBox's deletion landed), not confirmed: the reports carry no
 desktop log. Not seen on 0.65.4's run. Not fixed here.
 
-## Same class, not fixed (review later)
+## Part 2 (the coordinator's two follow-ups)
 
-`mirror.revert` leaves two more notes in Live sync's tables that an Undo or Redo script's own Lua state loses the same way:
-`mirror.order_owed` (a track brought back in a room with ranks: the whole order sorted at the next look, rt-sync2f's 9018) and
-`mirror.last_act[proj] = nil`. A Restore from the panel runs in the panel's state too. Either could go through ExtState as here.
+### 2a. Every stand-in on the due list (commit 627ca96)
+
+A stand-in made by the heal (or a put-back, or anything but the receive's own retry) waited for the next heal for the same content
+codes, up to `HEAL_AGAIN` after its audio was there. Now `mirror.apply`, whenever it leaves a stand-in (audio not here; not for
+StudioSync's Undo, `no_standin`), notes the item's id with `sync.owe_contents`. Live sync's receive then judges it every pass and it
+lands on its stand-in as soon as the file is there; once the judge's answer is something else (a deletion), that lands instead and
+takes the stand-in. `HEAL_AGAIN` is unchanged.
+
+`sync.owe_contents` now keeps each id once and only the newest `sync.OWED_MAX` (2000): a waiting stand-in notes its id on every try,
+and in a tab Live sync doesn't run in nothing takes the list in. An id dropped past the cap is still found by the heal.
+
+Tests: `tools/soak/scenarios/heal-standin.json` (undo-standin with the Undo's `contents due` taken away right after it, so the take
+comes back only by the heal at once, grey) fails at a46a9fd ("a stand-in left on Gtr") and passes with it.
+`tests/test_0_60_rt_fixlive4.lua` parts 1-2: the list (once each, the newest kept), and `mirror.apply` owing a stand-in, not the Undo's.
+
+### 2b. The look's notes from an Undo, Redo or Restore (second commit)
+
+`mirror.revert` and `mirror.apply` also left two notes in Live sync's own tables, lost the same way when they run in an Undo or Redo
+script or the panel (a Restore): `mirror.order_owed` (the studio's track order put back at the end of the next look: a folder's track
+an Undo brought back otherwise left its child out of the folder on that computer, rt-sync2f's 9018) and clearing `mirror.last_act`
+(what the next look finds isn't the rest of the act before the Undo). Now `mirror.owe(proj, "order" | "act")` writes them to a
+non-persisted ExtState per tab, `look owes <proj>`, two words at most (each once, so nothing grows), and `mirror.take_owed`, called by
+`mirror.watch` as it starts its act (`lib/look.lua`), takes them in and clears it. The writers: `mirror.revert` (act; order for a track
+put back in a ranked room) and `mirror.apply` (order, for a track placed while playing). The look and the receive's own
+`mirror.order_owed` writes (Live sync's state) are unchanged.
+
+The soak now runs undo.step and its Restore with fresh `sync.contents_due`, `mirror.order_owed` and `mirror.last_act`
+(`tools/soak/node.lua`, `own_state`), as REAPER's own Lua states would. With that, `tools/soak/scenarios/seed-9018.json` fails
+without this commit ("after Bee's undo ...") and passes with it. `tests/test_0_60_rt_fixlive4.lua` part 3: owed once each, taken in
+and cleared by the look.
+
+### Gate (part 2)
+
+Each commit: `python tests/run.py --no-luals` fails 0 local and `TZ=UTC0`, run one at a time; `python tools/soak/soak.py --scenario
+all` all as they say (23 after 2a, 23 after 2b). After 2a the first runs failed only `tools/ears` with `MemoryError: std::bad_alloc`
+(scipy / OpenBLAS: the machine had 0.7 GB free while the coordinator's gate ran); `tools/ears` alone passed 14 of 14, local and UTC.
 
 ## Limits
 
-- `contents due <proj>` grows with each Undo in a tab where Live sync doesn't run (non-persisted: gone when REAPER quits).
-- A stand-in the heal makes for any other reason still waits up to `HEAL_AGAIN` once its audio is there; only what a returning track
-  holds goes through the receive's retry.
+- `contents due <proj>` keeps at most `OWED_MAX` ids; a dropped one waits for the heal.
+- Live checks not run (the coordinator's gate and range.py hold the machine). The fixes act on the computer that undoes; LinuxBox
+  needs a release with them before e4 can show it.
