@@ -1,4 +1,4 @@
-version 0.65.5
+version 0.66.0
 StudioSync - Autostart.lua	25766	a2bb70f854518b05
 StudioSync - Claim selected tracks.lua	851	7b9f063bd6e689a2
 StudioSync - Draw.lua	28530	69861b104a44a33e
@@ -31,8 +31,8 @@ lib/ai.lua	41233	07f9d72ca8940838
 lib/alerts.lua	4108	92d3618fe772d5a2
 lib/api.lua	7230	54afeaa36188ce81
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	136604	1e78eb74cf3ce94e
-lib/beats.lua	28018	f8558948ccc5cde1
+lib/band.lua	133442	5ba43716faa7492b
+lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
 lib/calibrate.lua	24690	d44bad072a9dde63
@@ -69,7 +69,7 @@ lib/groups.lua	30922	12e20e4107305964
 lib/guest.lua	7314	ccbf31a8c19e596d
 lib/guestweb.lua	18884	a3f16e2b7fbc4d8b
 lib/hear.lua	19352	2b4ce5ef2efb9b80
-lib/histhear.lua	67275	d6eba987b8227402
+lib/histhear.lua	67158	bb7554a9ac3ab93c
 lib/hops.lua	65529	89d9f647d5db00d8
 lib/hoptry.lua	36409	1effc3004fb930ac
 lib/hub.lua	56682	8da3bc344e30953a
@@ -78,7 +78,7 @@ lib/jam.lua	31631	061641a75a1946ed
 lib/joinboot.lua	29316	7d83b15ce7861a95
 lib/joins.lua	31608	bf2347534cd23584
 lib/json.lua	6189	fd48819874e30f3e
-lib/judge.lua	15842	c9adeef222fbebe0
+lib/judge.lua	16206	1bcd0793d146bbe8
 lib/latency.lua	5650	05da3d93114a16a9
 lib/leave.lua	19171	5db14e28cfc30ed4
 lib/libraries.lua	17368	b24ea9062d839b58
@@ -91,9 +91,10 @@ lib/liverelay.lua	6734	d07c09a5a0bd9cdd
 lib/livex.lua	33288	3667e321bdf7cb04
 lib/loadguard.lua	3577	96361d5a4af8d3a7
 lib/localcopy.lua	27511	0812c67afde3b53c
-lib/look.lua	136851	3894a460039e778e
+lib/look.lua	137436	e14641e959c796e0
+lib/marks.lua	11679	9e1e0d8a14a80693
 lib/midiview.lua	4574	5d606c07d1928700
-lib/mirror.lua	358041	6f09c7a696feed1e
+lib/mirror.lua	356203	0194bf3fe6ba6115
 lib/mirror_merge.lua	42207	4187ae313a183161
 lib/mixlayer.lua	1668	7a53f6a1e0e1cfb4
 lib/nat.lua	40009	62c9c7ce52db2ba9
@@ -106,7 +107,7 @@ lib/page_health.lua	39759	c6aa809926ccc990
 lib/page_hear.lua	19254	bf75b91c8c9d9564
 lib/page_play.lua	25274	fb1899749a030137
 lib/page_plugins.lua	19338	5e4407396b752bf8
-lib/page_restore.lua	39862	c66c98473968ed1c
+lib/page_restore.lua	39218	e10214530715441b
 lib/page_rooms.lua	19596	e5e8a7eb6af628ab
 lib/peaks.lua	4621	c1ca6a847db20f17
 lib/people.lua	22694	bea655443ee50c28
@@ -120,7 +121,7 @@ lib/prints.lua	86527	f6919fbba6e7b55a
 lib/producer.lua	32898	c3aa58a671f4700f
 lib/profile.lua	13058	b7707a58750ba3e8
 lib/rank.lua	9725	39155db52f9658f4
-lib/recall.lua	20574	df9ad2dd1411a2b3
+lib/recall.lua	20932	d555a5343c60fe56
 lib/recap.lua	25490	eef24bc070eb37fd
 lib/recformat.lua	4698	71755f1a646d8e9d
 lib/removal.lua	32278	03eb0e7af69fcb65
@@ -142,13 +143,13 @@ lib/startup.lua	17891	e8e1faacfe852f94
 lib/status.lua	5580	482c652e945637d1
 lib/streams.lua	76965	04a81d72f2dfbe97
 lib/suggest.lua	18339	e2b1a18ab1622d4b
-lib/sync.lua	173781	9f7990131f47ca7f
+lib/sync.lua	166034	c9c55cf4e69dc4e7
 lib/theme.lua	8224	c3d2e15f74d0d441
 lib/together.lua	16159	405347bba08c97a5
 lib/tools.lua	49678	c4ceecc43d60beff
 lib/trim.lua	14640	7d84a47b10a91cb8
 lib/trust.lua	32764	0cdc71b9f06b073c
-lib/undo.lua	29157	04f6e1796ed9e836
+lib/undo.lua	30205	e9fde5533dfbafad
 lib/urlhandler.lua	19340	6cff32e337b07888
 lib/video.lua	5854	bf71f9270e831134
 lib/webcall.lua	20843	82b48a2c8e7d1bdf
@@ -200,8 +201,8 @@ sha256 e027eeddfeda5a1e8847b05b9df78fd49e67c138a1b76d6fcae02dfe59c8ee34 lib/ai.l
 sha256 9178f966b2a5be07cc7a72c3595717685029776292d2c0a0a4228fe6caef4277 lib/alerts.lua
 sha256 153dea2968aa950af8ed3f85740b680e3206426eb6ecc38c0f3634607c880819 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 903ebbb6eedf0fefb3c7729f30eaf4affbee8a67c2c43e1bd4aa502a522e3f0d lib/band.lua
-sha256 942a2fc2be4f83e6d057556eefb7ad17436b495e55d5588235e7036d2516d847 lib/beats.lua
+sha256 647a7a7bd74fc003a626685a1b6f58f808d242118f415672acf8ef62df2a5226 lib/band.lua
+sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
 sha256 49ba4d4c0976c69d25e19dffe2478beb91b1aa17a60d66ca53584819e84288e3 lib/calibrate.lua
@@ -238,7 +239,7 @@ sha256 705e65b9ad16afb1f55612b937bec5cd8f4c6fd4b5c4827711fcfebc4865ebac lib/grou
 sha256 6ed4c06a237aaf043522347dff61bccc9906e1e95e34fab16360de68331ca093 lib/guest.lua
 sha256 de2de446d436805c833d36971d25c4d8d0820677facf811b24596092b35b1796 lib/guestweb.lua
 sha256 e2d9006f321d32c4c07fab95b60bfa0b26fb4882e651be1bfa59a945f9d86449 lib/hear.lua
-sha256 9b9ca5b01f8a3cd73b6897bd387e54aa2c78e60fb30cffd332cb0430a5cb47e2 lib/histhear.lua
+sha256 9093725a037564b4aa1ab7d7272b56850b256d129c2fcb43da25dc5e23343784 lib/histhear.lua
 sha256 2dfbbabe5a73acfe4d1754b778b2c77032b10c12f52f1ded7fa18239ea422c1d lib/hops.lua
 sha256 51a6ceb2826ebf23b436f3ff9526d71f5ecd976288d32f31dbbf4871d5b7136b lib/hoptry.lua
 sha256 39a90571118fef596d6fb4262fa5f2c01c3aed857762867e97c0fdf1d427caf0 lib/hub.lua
@@ -247,7 +248,7 @@ sha256 adad262a78d2958837c3a3a0bf46e1f55c453d99e63f91aaae3816b1f00c1a9c lib/jam.
 sha256 f4ed621b34c47cfdbe8a7eeca2108e4cb0c733b22e8bb41ecc59ba5a9df92dfb lib/joinboot.lua
 sha256 b2112dc36d13ac0d58fd42ea45bee4fd0cb80bedd736574fad2423ec47bcabad lib/joins.lua
 sha256 47fb2dd41a8eb0c62a98847dd3de2f430e14ba60411b2c29d1cba31c3579f19c lib/json.lua
-sha256 2a06054088a85d247119b3f5e5fb050304ed16f8f4410ed0727b063fcc0576c5 lib/judge.lua
+sha256 5888a4f22e3d2ba1edccd9dfe2dea8292d591ecb4dafc8c36f9419b43df28b96 lib/judge.lua
 sha256 39b2f16579ac4c442ad7f694b8fea0db8e154cd3b417acec958025c6edc870a8 lib/latency.lua
 sha256 0ea72fa9d67196b1d381bf5b4c636979f2898e1866bd2fa46c11255d495bde53 lib/leave.lua
 sha256 5cd4b93689df7f08bd914386caca528dbd018f88c31e75d177bd74cfa4e425d9 lib/libraries.lua
@@ -260,9 +261,10 @@ sha256 d3549ba388b189ce9ded854cb1d087cb6ef68e2ca2cf41792f95c3f278a3cf4a lib/live
 sha256 b38af5ab68bb57abc4fc30946ce744bda85a834b31dea38016911a05d08f9b22 lib/livex.lua
 sha256 668fcf204612cfc82a589e83122bdb90a4cfc9cd7d38392a78467c15e39ebd78 lib/loadguard.lua
 sha256 c69b12038f1f6ff720b355afae6b0f28629ed9ec1ea33ebcc500973e6166f866 lib/localcopy.lua
-sha256 eba4c28ea7ddc69b9902984601f7fdaab47d29ebe4cc04a7c68ac25216ab7c9b lib/look.lua
+sha256 cfed596b68a30b14897894a3311442fccb7009ae9ff34a727abe5c89b01e6e48 lib/look.lua
+sha256 6954596f8b06d2c318a37a6f9ce47e237370f9a85ce19073eafc89eeffd22b40 lib/marks.lua
 sha256 2da7657ed2859f7fc2b80b04c61d307bf32a60d46f3912e5f14d7dce7d0c6363 lib/midiview.lua
-sha256 e746d87cef8b382bad53331fb97178e220b9685a69a2c79e718b85833597b82f lib/mirror.lua
+sha256 d544b0f2c118682077e45abb34984a60f34cf45fe5cdee5b470edbc2bebb3262 lib/mirror.lua
 sha256 aa89113ff250a61ecaff24fc010d6e1821249930e7b10250347585149396e3a5 lib/mirror_merge.lua
 sha256 5cfe7a75ef98b5e770f0cc9679fa0e4b7fea604bc5396e79fb9c2ad09441499f lib/mixlayer.lua
 sha256 9938797d7683c537d21ca261497ce0514e0175db05106e69ac3a24131d7f606f lib/nat.lua
@@ -275,7 +277,7 @@ sha256 16ddb3612ee7bba4f1c89816eae92240a3d6f3c95ac772877a0a05437dcbdf77 lib/page
 sha256 61db77ad45edf1a2241dc007e5c1a408707e55544f5096e68a3f5147b567e207 lib/page_hear.lua
 sha256 89e33cc3a2d640203bc0ff99c9ab61881cc65099fe3b4139715cf2099f6b42f3 lib/page_play.lua
 sha256 ec9834227b62807bb00d5c6307f678503ffb92bf60c7b487580a230eb7412042 lib/page_plugins.lua
-sha256 6c7770e32abde2a8aa1f2510ea4daf3e4c3e6341e14f70aa6a9bb594f8d64547 lib/page_restore.lua
+sha256 f637e6a5e9ae6d68db07da6263cbcdae3e0242dab786594f64999a05e582fd49 lib/page_restore.lua
 sha256 6b30cb86f9cc6eebd216529281c27f952d75c18319d3046d26716fd6c9cf6553 lib/page_rooms.lua
 sha256 840b8a4e738e6c6b6697321803d96ef6f21e263df678603ed8bc3ebd0f008f63 lib/peaks.lua
 sha256 5b4f35c56d1019de1e42dbe17d93cb2af939a6e68d27d4cfaee9dd8e5b46edfe lib/people.lua
@@ -289,7 +291,7 @@ sha256 9100fd878f35d61a40b3e1dd5e0a5a743a388c544722bd02a2d030e8f688f40a lib/prin
 sha256 d5b87caf16508b33b03a5f8a3c41b783efb315db76ee614c5bdc7bf89d342308 lib/producer.lua
 sha256 a5a669b325303555041e411e56a3dd79af6f585ba0b4f3274efde11e731b4a7a lib/profile.lua
 sha256 3928ddcce857d56e6b9298aef419b2ee9f19bd11e5b51795b836eafc2f2e0b7f lib/rank.lua
-sha256 dfc6f627c9d5afa724cf96af2f3f03e172d5ecb617c5c20d6b88347aa6b5a023 lib/recall.lua
+sha256 731025ccfde374f8b2770d16c005c1979ed8ef85b8d91f3eac6a171431ab1c70 lib/recall.lua
 sha256 1963a9f156de0142166ac95088e801023bfd2a0ce38fb915b8f3aaec10954925 lib/recap.lua
 sha256 866e99756257d470897bc3269963d7de4944743b4896ec98bc9a2d9df44345ff lib/recformat.lua
 sha256 1be2df7dc14ea3b3f06e6d878848cf07ae5b704953a668b6cf287c2536f50472 lib/removal.lua
@@ -311,13 +313,13 @@ sha256 ae8b58f16ff5471e2a5c1ee06f3a72a6b6cc60d76976ceb4b2148706609e0de8 lib/star
 sha256 4ebe9dc5903fefac7750588c2277eadddb4a6f938e7215fd03eb2c00862db1dc lib/status.lua
 sha256 0aed82e7cb0021b43563faaec4b963bd5755fa15849f0d57a3dbca6e14505f19 lib/streams.lua
 sha256 88918dbc07e5298e18de8a55093201c80c91e081a31ccf658ad25356c9909763 lib/suggest.lua
-sha256 1742fc23d89bb80878414a500657c96323700c0f83f3742cc99772d780dc5bf6 lib/sync.lua
+sha256 5dd0dd31b190ac8ae0adebbdcd8f4dbeede47415a7d06b297dacdb93f2637143 lib/sync.lua
 sha256 0008b8d3c4fddda5aeeec15a443fe294c8c89e68e1a0407680b90bf0687b3313 lib/theme.lua
 sha256 66e6998ed7dd4bf46464525e9f275afbb004b77a8a9cc8b6fbb57165bba3ed67 lib/together.lua
 sha256 f3d96f1a755eccfa66c2403383d2d0f5b5d3043986d144cd75df516cc91a751e lib/tools.lua
 sha256 42e2d95fe369f6bc8eb72be154caed10b2c067ecf5f39c598b13bd53c7f2da15 lib/trim.lua
 sha256 171287fa97fbdc82dd6561bca6f00a9dc4eb5b144711d504839e05d5a5b77848 lib/trust.lua
-sha256 17be036f3906eeb75cfd488b2e855702631f586bdcff8cd02b93203499d83217 lib/undo.lua
+sha256 59f0e79a4bed8c89468477bc9fe6a82107338ff42961fd90b73134359f268a45 lib/undo.lua
 sha256 2712957c26e87e2d54c6282bc6d2b6d460fe60af75810976f374d3eaa05c7dd4 lib/urlhandler.lua
 sha256 7de72225755da3d918e44be17ac55fe7fa8dee23c01263482aac9a4d74a6e765 lib/video.lua
 sha256 de5419740c89088abd779f00ce38992d50ed0e73115b91409bcb53426811fec6 lib/webcall.lua
