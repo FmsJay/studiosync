@@ -688,11 +688,9 @@ function W.reads_as(proj, o, ev)
     or ev_env and mirror.hash(ev_env) == o.hash
     or o.kind == "fx" and type(ev.state) == "string" and mirror.fx_hash(ev.state) == o.hash
     -- (or the same but for its 14th digit, a tempo map put back: the Mac sent its Keys part as its own change, 0.42.8)
-    or ev_norm and mirror.rounded(ev_norm) == mirror.rounded(o.state)
-    -- (or hash version 12's, its fades and snap offset read from shares of the length as near as they can be: beats.upgrade12. rt-sync2g)
-    or ev_norm and tonumber(ev.hv) == 12 and beats.near(ev_norm, o.state)
-    -- (or 12's or 13's, a take's own stretch markers without the ends today's form writes for them: beats.ends_off. rt-fixlive2)
-    or ev_norm and (tonumber(ev.hv) == 12 or tonumber(ev.hv) == 13) and beats.near(beats.ends_off(ev_norm), beats.ends_off(o.state)) or false
+    -- (hash versions 12's and 13's tolerances (a fade or snap offset near its share of the length, a take's own stretch markers without their
+    -- ends) went in rt-sync3a: no object in a song here is held at a version of either)
+    or ev_norm and mirror.rounded(ev_norm) == mirror.rounded(o.state) or false
 end
 function W.one(w, o)
   local rev, h, evid, kord = mirror.known(w.proj, o.oid)

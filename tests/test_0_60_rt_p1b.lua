@@ -10,46 +10,10 @@ local mirror = require("mirror")
 local wh = require("webhistory")
 local function num(s, pat) return tonumber(s:match(pat)) end
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-9 end
-local beats = require("beats")
--- (a version made under `from`, put on `to`: what mirror.retime did, now beats.upgrade then beats.seconds_on)
-local function onto(kind, state, from, to, mode) return beats.seconds_on(kind, beats.upgrade(kind, state, from, mode), to) end
-mirror.retime = function(state, from, to, mode) return onto("item", state, from, to, mode) end
-mirror.retime_env = function(state, from, to, mode) return onto("env", state, from, to, mode) end
 
--- ---- 1. an item: 120 -> 60 bpm doubles it in mode 1 ----------------------------------------------------------------------------------------
-local A, B = { { time = 0, bpm = 120 } }, { { time = 0, bpm = 60 } }
-local ITEM = table.concat({ "<ITEM", "POSITION 8", "SNAPOFFS 0.5", "LENGTH 2", "LOOP 1", "FADEIN 1 0.25 0.1 1 0 0 0", "FADEOUT 2 0.5 0 1 0 0 0",
-  "NAME \"x\"", "SOFFS 1.5", "PLAYRATE 1 1 0 -1 0 0.0025", "<SOURCE WAVE", "FILE \"a.flac\"", ">",
-  "TAKE", "NAME \"m\"", "SOFFS 0", "PLAYRATE 1.25 1 0 -1 0 0.0025", "<SOURCE MIDI", "HASDATA 1 960 QN", "E 0 90 3c 60", ">",
-  "TAKE SEL", "NAME \"b\"", "PLAYRATE 2 1 0 -1 0 0.0025", "<SOURCE WAVE", "FILE \"b.flac\"", ">", ">", "BANDLANE 1", "" }, "\n")
-local r = mirror.retime(ITEM, A, B, 1)
-assert(num(r, "\nPOSITION (%S+)") == 16 and num(r, "\nLENGTH (%S+)") == 4, "its beat and length in beats")
-assert(near(num(r, "\nSNAPOFFS (%S+)"), 1), "the snap offset stretches with it (same place in the audio)")
-assert(r:find("\nFADEIN 1 0.5 0.2 1 0 0 0\n", 1, true) and r:find("\nFADEOUT 2 1 0 1 0 0 0\n", 1, true), "fades stretch, auto length too: " .. r)
-local rates = {}
-for v in r:gmatch("\nPLAYRATE (%S+)") do rates[#rates + 1] = tonumber(v) end
-assert(near(rates[1], 0.5) and near(rates[2], 1.25) and near(rates[3], 1), "an audio take's rate halves (twice as long), a MIDI take's stays: " .. table.concat(rates, " "))
-assert(r:find("\nSOFFS 1.5\n", 1, true) and r:find("\nE 0 90 3c 60\n", 1, true) and r:find("\nBANDLANE 1\n$"), "the source position, the notes and what follows the item stay")
-r = mirror.retime(ITEM, A, B, 2)
-assert(num(r, "\nPOSITION (%S+)") == 16 and num(r, "\nLENGTH (%S+)") == 2 and r:find("\nSNAPOFFS 0.5\n", 1, true) and r:find("\nFADEIN 1 0.25 0.1 ", 1, true)
-  and r:find("\nPLAYRATE 1 1 ", 1, true), "beats (position only): only the place")
-assert(mirror.retime(ITEM, A, A, 1) == ITEM, "the same map: untouched")
-assert(mirror.retime(ITEM, A, B, 0) == ITEM and mirror.retime(ITEM:gsub("\nLOOP 1", "\nBEAT 0\nLOOP 1"), A, B, 1) == ITEM:gsub("\nLOOP 1", "\nBEAT 0\nLOOP 1"), "time: stays")
+-- (1. went in rt-sync3a: it pinned reading a version from before beats by its map (beats.upgrade), dropped in rt-sync3a)
 
--- ---- 2. automation: points and automation items onto their beats ---------------------------------------------------------------------------
-local ENV = table.concat({ "<VOLENV2", "ACT 1 -1", "PT 0 1 0", "PT 4 0.5 0", "PT 6.5 1 0 0 1", "POOLEDENVINST 1 2 2 0 1 0 0 0 0 0 0 1", ">",
-  "BANDAI VOLENV2 2 2 0.25 1.5 0 1 0 0 4", "BANDAIPT VOLENV2 0 2.5 0.3 0 0", "BANDFXEN 1", "" }, "\n")
-local e = mirror.retime_env(ENV, A, B, 1)
-assert(e:find("\nPT 0 1 0\nPT 8 0.5 0\nPT 13 1 0 0 1\n", 1, true), "each point on its beat, the rest of its line kept: " .. e)
-assert(e:find("\nPOOLEDENVINST 1 4 4 0 1 ", 1, true) and e:find("\nBANDAI VOLENV2 4 4 0.25 1.5 0 1 0 0 4\n", 1, true), "an automation item's place and length in beats; its rate stays")
-assert(e:find("\nBANDAIPT VOLENV2 0 5 0.3 0 0\n", 1, true) and e:find("\nBANDFXEN 1\n$") and e:find("^<VOLENV2\nACT 1 %-1\n"), "its points too; other lines stay")
-e = mirror.retime_env(ENV, A, B, 2)
-assert(e:find("\nPOOLEDENVINST 1 4 2 ", 1, true) and e:find("\nBANDAI VOLENV2 4 2 ", 1, true) and e:find("\nPT 8 0.5 0\n", 1, true), "position only: an item keeps its seconds' length")
-assert(mirror.retime_env(ENV, A, A, 1) == ENV and mirror.retime_env(ENV, A, B, 0) == ENV, "the same map, or time: untouched")
-assert(mirror.retime_env(ENV, A, { { time = 0, bpm = 60, linear = true } }, 1) == mirror.retime_env(ENV, A, B, 1), "(a lone gradual point holds its tempo: converted as 60, as REAPER's TimeMap2 counts it; rt-sync2f)")
--- a map with a change in it: 120 until 4 s (beat 8), then 60; under 120 throughout, a point at 6 s (beat 12) sits at 8 s
-local AB = { { time = 0, bpm = 120 }, { time = 4, bpm = 60 } }
-assert(mirror.retime_env("PT 2 1 0\nPT 6 1 0\n", A, AB, 1) == "PT 2 1 0\nPT 8 1 0\n", "points before the change stay, after it on their beat")
+-- (2. went in rt-sync3a: it pinned reading a version from before beats by its map (beats.upgrade), dropped in rt-sync3a)
 
 -- ---- 3. a comp piece's source lane ---------------------------------------------------------------------------------------------------------
 local function it(lane, pos, len, file, soffs, rate)

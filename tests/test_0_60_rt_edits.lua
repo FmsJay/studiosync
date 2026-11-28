@@ -1968,21 +1968,8 @@ do
   for i, e in ipairs(all) do if e.act == act then j = j or i; n = n + 1 end end
   local _, _, ids = require("undo").plan(all, mirror.same_moment(all, j), function(id) return mirror.event_file(sync.room_dir(A.cfg, song, room), id) end, function() end)
   assert(n > 0 and #ids == n, "Undo this change on a row of the Restore covers all " .. n .. " of its changes (" .. #ids .. ")")
-  -- (rt-history2's limit) an item last changed before a tempo change, restored to a point after it, goes onto its beat on the map in place.
-  -- A version from before rt-sync2f, in seconds, is read into beats by the map it was made under (beats.upgrade), then put in seconds on today's.
-  local beats = require("beats")
-  local tf = { { time = 0, bpm = 120 } }
-  local tt = { { time = 0, bpm = 60 } }
-  local function onto(st, from, to, mode) return beats.seconds_on("item", beats.upgrade("item", st, from, mode), to) end
-  local item = "<ITEM\nPOSITION 8\nLENGTH 2\nNAME \"x\"\n>"
-  local r = onto(item, tf, tt, 1)
-  assert(r:find("\nPOSITION 16\n", 1, true) and r:find("\nLENGTH 4\n", 1, true), "beats (position, length, rate): its beat and length in beats kept (" .. r .. ")")
-  r = onto(item, tf, tt, 2)
-  assert(r:find("\nPOSITION 16\n", 1, true) and r:find("\nLENGTH 2\n", 1, true), "beats (position only)")
-  assert(onto(item:gsub("\n>", "\nBEAT 0\n>"), tf, tt, 1) == item:gsub("\n>", "\nBEAT 0\n>"), "an item set to time stays")
-  assert(onto(item, tf, tt, 0) == item, "a project in time stays")
-  r = onto(item, tf, { { time = 0, bpm = 60, linear = true }, { time = 100, bpm = 60 } }, 1)
-  assert(r:find("\nPOSITION 16\n", 1, true), "a gradual tempo change is converted too, as REAPER's TimeMap2 counts it (" .. r .. ")")
+  -- (rt-history2's limit) an item last changed before a tempo change, restored to a point after it, goes onto its beat on the map in place: its
+  -- version is in beats (lib/beats.lua). (The pure checks of reading a version from before beats by its map, beats.upgrade, went in rt-sync3a.)
   -- end to end: the desktop's tempo goes to 60 from the start, Gtr (at 2 s, beat 4, under 120) is deleted, then put back from its version made
   -- under 120: on beat 4 under 60, at 4 s
   local v_gtr
@@ -1999,8 +1986,7 @@ do
   tick()
   settle(A, true)
   as(A)
-  res = mirror.revert(A.F.proj, A.cfg, song, room, { [v_gtr.oid] = v_gtr }, { can = yes, mode = "open", at_once = true,
-    map_of = function(ev) return ev.id == v_gtr.id and tf or nil end })
+  res = mirror.revert(A.F.proj, A.cfg, song, room, { [v_gtr.oid] = v_gtr }, { can = yes, mode = "open", at_once = true })
   assert(gtr.items[1] and math.abs(pos(gtr.items[1]) - 4) < 1e-6 and math.abs(len(gtr.items[1]) - 12) < 1e-6,
     "a take restored from a version made under another map lands on its beat (" .. tostring(gtr.items[1] and pos(gtr.items[1])) .. ", " .. tostring(res) .. ")")
   tick()
@@ -2014,8 +2000,7 @@ do
   assert(v_env and type(v_env.state) == "string" and v_env.state:find("\nPT 8.000000 0.5 0\n", 1, true), "Drums' first automation version, made under 120: its point at 4 s on beat 8, in beats as it travels")
   tick()
   as(A)
-  res = mirror.revert(A.F.proj, A.cfg, song, room, { [v_env.oid] = v_env }, { can = yes, mode = "open", at_once = true,
-    map_of = function(ev) return ev.id == v_env.id and tf or nil end })
+  res = mirror.revert(A.F.proj, A.cfg, song, room, { [v_env.oid] = v_env }, { can = yes, mode = "open", at_once = true })
   local pts = {}
   for t in select(2, reaper.GetEnvelopeStateChunk(reaper.GetTrackEnvelope(drums, 0), "", false)):gmatch("\nPT (%S+)") do pts[#pts + 1] = tonumber(t) end
   assert(#pts == 4 and pts[2] == 8 and pts[3] == 16 and pts[4] == 24, "the points of a version made under 120 sit on their beats under 60 (" .. table.concat(pts, " ") .. ", " .. tostring(res) .. ")")

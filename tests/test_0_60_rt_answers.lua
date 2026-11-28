@@ -246,15 +246,7 @@ do
   tick()
   recv(B)
   same(A, B, "a take restored onto its beat")
-  -- and the whole-song Restore hands the same map_of to mirror.revert
-  local real, got = mirror.revert, nil
-  mirror.revert = function(_, _, _, _, _, o) got = o; return "" end
-  page_entries()
-  R.test.restore_whole(point, nil, { can = yes, mode = "open" })
-  mirror.revert = real
-  -- (since rt-sync2f a tempo change sends nothing, so no version here was REAPER's move to 60; map_of is for versions from before times went
-  -- in beats, lib/beats.lua's legacy reader)
-  assert(got and type(got.map_of) == "function", "the whole-song Restore hands mirror.revert the map each older version was made under")
+  -- (the whole-song Restore handed mirror.revert a map_of for versions from before times went in beats: that reader went in rt-sync3a)
   print("rt-answers: the page's Restore puts a take on its beat under the map in place")
 end
 print("ok rt-answers")

@@ -103,26 +103,17 @@ local function plan_for(i, point, scope, anywhere)
   local histhear, proj = require("histhear"), E.proj()
   return histhear.settle(mirror.plan_restore(entries, i, scope), not anywhere and function(oid) return histhear.here(proj, oid) end or nil)
 end
--- Each restored item's version onto its beat under the map in place, as History's Restore does (mirror.revert's opts.map_of: the map it was
--- made under, histhear.map_of, else the song's first). James, 2026-11-21 (rt-edits round 6 question 3).
-local function map_of_now(cfg, b, session)
-  local histhear = require("histhear")
-  local map_of, first = histhear.map_of(entries), histhear.first_map(cfg, b, session)
-  return function(ev) local t = map_of(ev) or first; return t and t.tempo end
-end
 -- "Restore whole project to here": the map then, then the objects, as one act. The timeline change carries the act, so "Undo this change" on
 -- any of its rows takes the map back too (undo_change).
 local function restore_whole(i, point, opts)
   local b, cfg, proj, view = E.b(), E.cfg(), E.proj(), E.view()
   opts.act = string.format("%s-%s-r%d", sync.id_user(cfg.user), os.date("!%Y%m%d%H%M%S"), math.random(0, 999999))
-  opts.map_of = map_of_now(cfg, b, view.session)
   sync.restore_timeline(proj, cfg, b.song, b.room, entries, i, view.session, nil, opts.act)
   return mirror.revert(proj, cfg, b.song, b.room, plan_for(i, point), opts)
 end
--- "Restore selected tracks to here" (scope: mirror.selection_scope), each item onto its beat as above.
+-- "Restore selected tracks to here" (scope: mirror.selection_scope).
 local function restore_tracks(i, point, scope, opts)
-  local b, cfg, proj, view = E.b(), E.cfg(), E.proj(), E.view()
-  opts.map_of = map_of_now(cfg, b, view.session)
+  local b, cfg, proj = E.b(), E.cfg(), E.proj()
   return mirror.revert(proj, cfg, b.song, b.room, plan_for(i, point, scope), opts)
 end
 -- "Undo this change": the change and the rest of its moment. On a whole-song Restore's row, the tempo map and markers it put in go back first,

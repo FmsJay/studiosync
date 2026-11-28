@@ -291,35 +291,7 @@ crossing("Beats3", function(F) reaper.SetTempoTimeSigMarker(F.proj, -1, 4, -1, -
 crossing("Beats3r", function(F) reaper.SetTempoTimeSigMarker(F.proj, 0, 0, -1, -1, 120, 4, 4, true); reaper.SetTempoTimeSigMarker(F.proj, -1, 16, -1, -1, 80, 4, 4, false) end)
 print("rt-sync2f 3: an edit crossing a tempo change, a step or gradual, lands on the same beats everywhere, its fades, snap offset and rate with it")
 
--- ---- 4. a version from before: read into beats by the map it names -------------------------------------------------------------------------
-do
-  local R = "R/Legacy4/rooms/main"
-  local M120 = { { time = 0, bpm = 120, num = 4, denom = 4, linear = false } }
-  local function put(id, state, extra)
-    local ev = { type = "obj", obj = "item", oid = "I-L4", track = "T-L4", name = "Keys", id = id, user = "Old", rev = 1, hlc = 1, time = "2026-11-25T10:00:00Z",
-      format = 1, hv = 11, state = state }
-    for k, v in pairs(extra or {}) do ev[k] = v end
-    files[R .. "/events/" .. id .. ".json"] = ev
-    return id
-  end
-  local old = "<ITEM\nPOSITION 8\nLENGTH 2\nFADEIN 1 0.5 0 1 0 0 0\nNAME \"k\"\n>\n"
-  local v = mirror.event_file(R, put("Old-20261125-100000Z-00001-0001", old, { tm = M120, tb = 1 }))
-  assert(beats.mark(v.state) == 1 and num(v.state, "POSITION") == 16 and num(v.state, "LENGTH") == 4, "read into beats by its map (" .. v.state .. ")")
-  local F = E.new("C:/A/Legacy4.rpp")
-  reaper = F.reaper
-  local tr = F.add_track("Keys")
-  reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "T-L4", true)
-  reaper.SetTempoTimeSigMarker(F.proj, 0, 0, -1, -1, 60, 4, 4, false)
-  assert(mirror.apply(F.proj, v, R .. "/media", false), "applied")
-  local it = F.all_items()[1]
-  assert(pos(it) == 16 and num(it.text, "LENGTH") == 4 and it.text:find("\nFADEIN 1 1 0 1 0 0 0\n", 1, true), "on its beat at 60 bpm, its fade with its length: " .. it.text)
-  local w = mirror.event_file(R, put("Old-20261125-100000Z-00002-0002", old))
-  assert(w.state == old, "no map named: its seconds stand")
-  local e = mirror.event_file(R, put("Old-20261125-100000Z-00003-0003", "<VOLENV2\nPT 0 1 0\nPT 4 0.5 0\n>\n", { obj = "env", tm = M120, tb = 1 }))
-  assert(e.state == "BANDBEAT 1\n<VOLENV2\nPT 0.000000 1 0\nPT 8.000000 0.5 0\n>\n", "automation likewise: " .. e.state)
-  reaper = F0.reaper
-  print("rt-sync2f 4: a version from before reads into beats by the map it names")
-end
+-- (4. went in rt-sync3a: it pinned a reader of history from before (tm, hash version 12/13), dropped in rt-sync3a)
 
 -- ---- 5. updating sends nothing ---------------------------------------------------------------------------------------------------------------
 do
@@ -408,52 +380,7 @@ do
   print("rt-sync2f 8: a move is taken back only from the versions between (the long soak's 9033)")
 end
 
--- ---- 9. (rt-sync2g) updating from hash version 12 sends nothing: its snap offset and fades as shares of the length read into beats -----------
-do
-  local S, A = song("Beats9")
-  T = T + 5
-  S.as(A)
-  -- (snap offsets and longer fades on every item first, as the band's: then James's records as hash version 12 left them)
-  S.edit(A, function(F)
-    for _, t in ipairs(F.tracks) do
-      for _, it in ipairs(t.items) do F.set_text(it, E.set_top(E.set_top(it.text, "SNAPOFFS", "0.5"), "FADEOUT", "1 0.25 0.05 1 0 0 0")) end
-    end
-  end)
-  local function v12(state) -- (today's form, uniform 120 bpm here, back in hash version 12's: spans in quarter notes as shares of the length)
-    local lq = num(state, "LENGTH")
-    return (state:gsub("\n(SNAPOFFS) (%S+)", function(k, v) return "\n" .. k .. " " .. beats.f9(tonumber(v) / lq) end)
-      :gsub("\n(FADE%u+) (%S+) (%S+) (%S+)", function(k, sh, a, b) return "\n" .. k .. " " .. sh .. " " .. beats.f9(tonumber(a) / lq) .. " " .. beats.f9(tonumber(b) / lq) end))
-  end
-  local ids, n = {}, 0
-  for _, o in ipairs(mirror.scan(A.F.proj, "James", S.media, false)) do
-    if o.kind == "item" and beats.mark(o.state) == 1 then
-      n = n + 1
-      local rev, _, evid = mirror.known(A.F.proj, o.oid)
-      local ev = files[S.dir .. "/events/" .. evid .. ".json"]
-      local old = v12(ev.state)
-      assert(old ~= ev.state, "(hash version 12's form differs: " .. o.oid .. ")")
-      local id = "James-20261126-100000Z-0000" .. n .. "-0001"
-      files[S.dir .. "/events/" .. id .. ".json"] = { type = "obj", obj = "item", oid = o.oid, track = o.track, name = ev.name, user = "James", rev = rev, hlc = 1,
-        time = "2026-11-26T10:00:00Z", id = id, format = 2, hv = 12, lv = 12, state = old, hash = mirror.hash(old) }
-      mirror.remember(A.F.proj, o.oid, rev, mirror.hash(old), id, mirror.order_of(files[S.dir .. "/events/" .. id .. ".json"]))
-      ids[#ids + 1] = o.oid
-    end
-  end
-  assert(n >= 3, "items in beats (position, length, rate) here (" .. n .. ")")
-  mirror.anchor_seen = {}
-  T = T + 5
-  local since = os.date("!%Y-%m-%dT%H:%M:%SZ")
-  S.settle(A)
-  local sent = obj_events(S, "James", since)
-  assert(#sent == 0, "the first look after updating from hash version 12 sends nothing (" .. #sent .. ": " .. tostring(sent[1] and sent[1].oid) .. ")")
-  for _, oid in ipairs(ids) do
-    local _, h = mirror.known(A.F.proj, oid)
-    local here
-    for _, o in ipairs(mirror.scan(A.F.proj, "James", S.media, false)) do if o.oid == oid then here = o.hash end end
-    assert(h == here, "and records each as the band's, in today's form (" .. oid .. ")")
-  end
-  print("rt-sync2g 9: updating from hash version 12 sends nothing: its shares of the length read as quarter notes")
-end
+-- (9. went in rt-sync3a: it pinned a reader of history from before (tm, hash version 12/13), dropped in rt-sync3a)
 
 -- ---- 10. (rt-sync2g) stretch markers: REAPER's own on an auto-stretch item left out and made again; a take's own in beats, its rate kept ------
 do
@@ -475,8 +402,7 @@ do
   local function qn80at(t) if t <= 12 then return t * 2 end return 24 + (t - 12) * 80 / 60 end
   local c2 = beats.item(auto2, 1, qn80at)
   assert(c2 == c0, "and the same after that marker is edited (the source REAPER's markers cover, not rate x length):\n" .. c0 .. "\n" .. c2)
-  local h12 = beats.upgrade12("<ITEM\nBANDBEAT 1\nPOSITION 20.000000\nLENGTH 12.000000\nIMPLIEDWARP 1\nPLAYRATE 6.000000000 1 0 -1 0 0.0025\nSM 0 0 0 1 + 1.636363636 2 0 1\n" .. tail)
-  assert(not h12:find("\nSM ", 1, true), "hash version 12's copy of REAPER's own markers on an auto-stretch item is left out as it's read: " .. h12)
+  -- (hash version 12's form read into today's, beats.upgrade12, went in rt-sync3a)
   -- (a take with stretch markers of its own, at 10 s, 6 s long, a 90 bpm marker added at 10.5 s: REAPER kept the rate and each marker's beats.
   -- The first change also adds a marker at each end, so such an item goes out once: these are after it)
   local own0 = "<ITEM\nPOSITION 10\nSNAPOFFS 3\nLENGTH 6\nPLAYRATE 1 1 0 -1 0 0.0025\nSM 0 0 + 1 1 + 3 2.5 + 6 5.5\n" .. tail
@@ -548,30 +474,6 @@ do
   print("rt-fixlive2 11: a script's automation in an envelope REAPER hadn't taken in follows a tempo change; only the timeline goes out")
 end
 
--- ---- 12. (rt-fixlive2) updating from hash version 13 sends nothing: a take's own stretch markers, recorded without their ends ------------------
--- (fails with W.one's ends_off re-anchor taken out: "sends nothing (1: I-...)")
-do
-  local S, A = song("Beats12")
-  T = T + 5
-  S.edit(A, function(F) local it = S.item(A, "Gtr"); F.set_text(it, (it.text:gsub("\nPLAYRATE ([^\n]*)", "\nPLAYRATE %1\nSM 1 1 + 3 2.5", 1))) end)
-  local o
-  for _, x in ipairs(mirror.scan(A.F.proj, "James", S.media, false)) do if x.kind == "item" and x.state:find('NAME "Gtr"', 1, true) then o = x end end
-  assert(o and o.state:find("\nSM 0.000000 0 + ", 1, true), "today's form writes the take's ends: " .. tostring(o and o.state:match("\nSM [^\n]*")))
-  local rev, _, evid = mirror.known(A.F.proj, o.oid)
-  local ev = files[S.dir .. "/events/" .. evid .. ".json"]
-  local old = beats.ends_off(ev.state)
-  assert(old ~= ev.state and old:find("\nSM 2.000000 1 + 6.000000 2.5\n", 1, true), "(hash version 13's form had no ends: " .. tostring(old:match("\nSM [^\n]*")) .. ")")
-  local id = "James-20261127-100000Z-00001-0001"
-  files[S.dir .. "/events/" .. id .. ".json"] = { type = "obj", obj = "item", oid = o.oid, track = o.track, name = ev.name, user = "James", rev = rev, hlc = 1,
-    time = "2026-11-27T10:00:00Z", id = id, format = 2, hv = 13, lv = 13, state = old, hash = mirror.hash(old) }
-  mirror.remember(A.F.proj, o.oid, rev, mirror.hash(old), id, mirror.order_of(files[S.dir .. "/events/" .. id .. ".json"]))
-  mirror.anchor_seen = {}
-  T = T + 5
-  local since = os.date("!%Y-%m-%dT%H:%M:%SZ")
-  S.settle(A)
-  local sent = obj_events(S, "James", since)
-  assert(#sent == 0, "the first look after updating from hash version 13 sends nothing (" .. #sent .. ": " .. tostring(sent[1] and sent[1].oid) .. ")")
-  print("rt-fixlive2 12: updating from hash version 13 sends nothing: a take's own stretch markers recorded without their ends")
-end
+-- (12. went in rt-sync3a: it pinned a reader of history from before (tm, hash version 12/13), dropped in rt-sync3a)
 
 print("ok rt-sync2f")

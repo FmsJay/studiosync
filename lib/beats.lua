@@ -25,8 +25,8 @@
 -- auto-stretch item REAPER adds markers of its own where the map changes inside it ("0 1" after their places), the same ones again from the
 -- map alone when C_AUTOSTRETCH is set (beats.rewarp). Quarter notes to 1e-6, the inner spans and rates to 1e-9: past that it's arithmetic, and
 -- a value moved for a map and back reads the same.
--- Versions from before (no mark) are read once into this form where their map is known (`tm` on the version: beats.upgrade); one with no map
--- stays as its seconds, which land as they are (the rule for versions from before rt-converge).
+-- Versions from before (no mark) stay as their seconds, which land as they are; the look reads one on the map here (W.reads_as), where it sits
+-- if nobody moved it. (Reading one by the map it names, `tm`, went in rt-sync3a.)
 local beats = {}
 
 beats.MARK = "BANDBEAT"
@@ -358,80 +358,6 @@ function beats.map_time(map, q)
     acc = acc + span
   end
   return q
-end
--- A version from before this (seconds, made under `map` with the project timebase `mode`: a version's `tm` and `tb`), in canonical form.
--- An item's own timebase (its BEAT line) goes before the project's. Not where the map isn't known: its seconds stand. Pure.
-function beats.upgrade(kind, state, map, mode)
-  if type(state) ~= "string" or beats.mark(state) or not beats.kind_has_times(kind) or not beats.map_ok(map) then return state end
-  if kind == "item" then
-    local b = tonumber(state:match("\n%s*BEAT (%-?%d+)"))
-    if b and b >= 0 then mode = b end
-  end
-  return beats.canon(kind, state, tonumber(mode) or 0, function(t) return beats.map_qn(map, t) end)
-end
--- An item's canonical text as hash version 12 had it (rt-sync2f: snap offset and fades as fractions of the length) in today's form, with no
--- map: a fraction times the length in quarter notes is the span in quarter notes wherever the tempo holds over the item (where it changes
--- inside the item, hash version 12's form can't say where, and this is the nearest). For history: hash version 12's changes are held by the
--- floor (level 13), but a record (W.one's re-anchor), a merge's base and History still read them. Pure.
-function beats.upgrade12(state)
-  if beats.mark(state) ~= 1 then return state end
-  local lq = tonumber(state:match("\n%s*LENGTH ([^\n]+)")) or 0
-  local L, takes = item_walk(state, function(line, kw)
-    if kw == "SNAPOFFS" then local v = num_at(line, 1); return v and set_at(line, 1, f9(v * lq)) or line end
-    if kw == "FADEIN" or kw == "FADEOUT" then
-      local a, b = num_at(line, 2), num_at(line, 3)
-      if a then line = set_at(line, 2, f9(a * lq)) end
-      if b then line = set_at(line, 3, f9(b * lq)) end
-    end
-    return line
-  end)
-  -- (an auto-stretch item's markers REAPER made for the map, kept as they were then: left out, as today. A take's own markers in seconds
-  -- would need the map: those items go out once after updating, Known limits in docs/rt/rt-sync2g.md)
-  for _, t in ipairs(takes) do
-    if t.sm and not t.midi and takes.implied and not own_markers(sm_entries(L[t.sm])) then L[t.sm] = false end
-  end
-  return join(L, state)
-end
--- Two canonical item texts the same but for their inner spans (snap offset, fades) within 1e-7 quarter notes: what upgrade12 can promise, a
--- share of the length at 1e-9 times a length of up to thousands of quarter notes. Pure.
-local INNER = { SNAPOFFS = true, FADEIN = true, FADEOUT = true }
-function beats.near(a, b)
-  if a == b then return true end
-  if type(a) ~= "string" or type(b) ~= "string" then return false end
-  local la, lb = {}, {}
-  for l in (a .. "\n"):gmatch("([^\n]*)\n") do la[#la + 1] = l end
-  for l in (b .. "\n"):gmatch("([^\n]*)\n") do lb[#lb + 1] = l end
-  if #la ~= #lb then return false end
-  for i, x in ipairs(la) do
-    local y = lb[i]
-    if x ~= y then
-      if not INNER[x:match("^%s*(%S+)") or ""] or x:match("^%s*(%S+)") ~= y:match("^%s*(%S+)") then return false end
-      local tx, ty = {}, {}
-      for t in x:gmatch("%S+") do tx[#tx + 1] = t end
-      for t in y:gmatch("%S+") do ty[#ty + 1] = t end
-      if #tx ~= #ty then return false end
-      for k = 2, #tx do
-        local u, v = tonumber(tx[k]), tonumber(ty[k])
-        if not (tx[k] == ty[k] or u and v and math.abs(u - v) <= 1e-7) then return false end
-      end
-    end
-  end
-  return true
-end
--- A canonical item text without the stretch markers at the ends of a take whose markers are its own (no flags): hash version 13 had no ends
--- where REAPER hadn't written them yet (beats.item's with_ends, rt-fixlive2). For history: two texts the same but for those read alike
--- (W.one's re-anchor of a record of hash version 12 or 13). Pure.
-function beats.ends_off(state)
-  if beats.mark(state) ~= 1 then return state end
-  local lq = state:match("\n%s*LENGTH (%S+)")
-  return (state:gsub("\n(%s*)SM ([^\n]*)", function(ind, body)
-    local e = {}
-    for x in body:gmatch("[^+]+") do e[#e + 1] = x:match("^%s*(.-)%s*$") end
-    for _, x in ipairs(e) do if select(2, x:gsub("%S+", "")) > 2 then return nil end end -- (flags: not a take's own alone)
-    if #e > 0 and e[1]:match("^0%.000000 ") then table.remove(e, 1) end
-    if #e > 0 and lq and e[#e]:match("^(%S+)") == lq then table.remove(e) end
-    return "\n" .. ind .. "SM " .. table.concat(e, " + ")
-  end))
 end
 -- A canonical text in seconds on `map`. Pure.
 function beats.seconds_on(kind, state, map)

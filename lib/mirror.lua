@@ -3537,10 +3537,7 @@ function mirror.receive(proj, ev, media_dir, local_mix, me, more, s, force)
         or merging.obj == "marker" and "a marker or region" or ("an item on " .. on)
       local takes = false
       for _, key in ipairs(merging.clashed or {}) do takes = takes or (key:find("<SOURCE", 1, true) ~= nil and not key:find("\0notes", 1, true)) end
-      -- (nothing said where your side was only your tempo change's move, in history from before rt-sync2f: you changed nothing of it. rt-fix9)
-      local only_map = lost and lost.user == me and merging.l_retimed or merging.user == me and merging.w_retimed
-      if only_map then
-      elseif lost and me and lost.user == me and #(merging.clashed or {}) > 0 then -- (only what you both changed is theirs; Use mine brings all of yours back)
+      if lost and me and lost.user == me and #(merging.clashed or {}) > 0 then -- (only what you both changed is theirs; Use mine brings all of yours back)
         require("sync").put_back(string.format("%s changed the same thing as you on %s: %s, and the rest of your change is in", tostring(merging.user), what,
           takes and "their take plays, and yours is kept as another take on it" or "theirs stands where you both changed it"), { oid = oid, ev = lost.id, name = merging.name })
       elseif me and (merging.user == me or (lost and lost.user == me)) then
@@ -3609,22 +3606,8 @@ local function plain_event(room_dir, evid)
     ev = room_parent[room_dir] and plain_event((room_dir:gsub("[^/]+$", (room_parent[room_dir]:gsub("%%", "%%%%")))), evid) or nil
   end
   if type(ev) == "table" then
-    mirror.legacy_beats(ev)
     if plain_n > 20000 then plain_cache, plain_n = {}, 0 end -- shortcut: a whole flush past 20,000 events, enough for any song's working set
     plain_cache[key], plain_n = ev, plain_n + 1
-  end
-  return ev
-end
--- A version of an item or automation from before times went in beats (format 1, no BANDBEAT mark), read the way a version is now: its seconds
--- were read under the tempo map it names (`tm`, with that project's timebase `tb`: rt-converge), so its beats are known (beats.upgrade). This
--- is the reader for history; nothing writes `tm` any more. One with no map (before rt-converge) keeps its seconds and lands as they are, as
--- before. In place, once per event read (plain_event). rt-sync2f
-function mirror.legacy_beats(ev)
-  if type(ev) == "table" and (ev.obj == "item" or ev.obj == "env") and type(ev.state) == "string" and type(ev.tm) == "table" then
-    ev.state = beats.upgrade(ev.obj, ev.state, ev.tm, ev.tb)
-  -- (an item in hash version 12's beats, its snap offset and fades shares of its length: read into today's form (beats.upgrade12). rt-sync2g)
-  elseif type(ev) == "table" and ev.obj == "item" and type(ev.state) == "string" and tonumber(ev.hv) == 12 then
-    ev.state = beats.upgrade12(ev.state)
   end
   return ev
 end
@@ -3671,17 +3654,10 @@ local function event_file(room_dir, evid, depth)
   if not (b and type(b.state) == type(w.state)) then return nil end
   local v = {}
   for k, x in pairs(w) do v[k] = x end
-  v.tm, v.tb = nil, nil -- (its sides are read into beats already: mirror.legacy_beats)
-  -- (items and automation are in beats where their timebase keeps them (lib/beats.lua; one from before, read so as it was read: plain_event):
-  -- versions made under different tempo maps merge as they are, the map's move being no change of either's. rt-sync2f)
+  -- (items and automation are in beats where their timebase keeps them (lib/beats.lua): versions made under different tempo maps merge as they
+  -- are, the map's move being no change of either's. rt-sync2f. A version from before that names its map (`tm`) or was only the map's move
+  -- (`retimed`) isn't read any other way since rt-sync3a: no StudioSync sends either (docs/rt/rt-sync3a.md: what songs here still hold))
   local bs, ws, ls = b.state, w.state, l.state
-  -- (history: a side that is only the map's move of the version both came from (`retimed`, sent by a StudioSync before rt-sync2f, which sent
-  -- what REAPER moved for a tempo change) brings nothing of its own: the merge is the other side's. Against a version from before maps were
-  -- named, its moved timing read as a change of its own and the other's move "clashed" (rt-r4 check 1). Only where that side builds straight on
-  -- that version: one on a change of its own made since keeps that change. rt-fix9; nothing sends `retimed` now)
-  local only_w = w.retimed and not l.retimed and w.base_ev == base_id
-  local only_l = l.retimed and not w.retimed and l.base_ev == base_id
-  if only_w then ws = bs elseif only_l then ls = bs end
   if w.obj == "track" and type(bs) == "table" then -- (a rank an older StudioSync copied isn't one: mirror.rank_in. rt-sync2c)
     if bs.rank and not mirror.rank_in(b) then bs = mirror.sans_rank(bs) end
     if ws.rank and not mirror.rank_in(w) then ws = mirror.sans_rank(ws) end
@@ -3711,7 +3687,6 @@ local function event_file(room_dir, evid, depth)
     if w.track == b.track then v.track = l.track
     elseif w.track ~= l.track then v.clashed = v.clashed or {}; v.clashed[#v.clashed + 1] = "\0track" end
   end
-  v.retimed, v.w_retimed, v.l_retimed = nil, only_w or nil, only_l or nil -- (the merge isn't the map's move alone; which side was: mirror.receive's words)
   v.id, v.rev, v.hash, v.base, v.base_ev, v.loser = evid, math.max(w.rev or 0, l.rev or 0), nil, b.rev or 0, base_id, l
   -- (and the files the loser's plug-ins load (a sampler's sample, an impulse): their plug-in is in the merge too, and with the winner's list
   -- alone a computer that took the winner first never fetched them. rt-p1)
@@ -4281,17 +4256,8 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
         end
       end
     end
-    -- (an item's or automation's version from before times went in beats: read into them by the map it was made under, the one it names
-    -- (`tm`) or opts.map_of(version)'s (History's Restore: lib/histhear.lua), so it lands on its beat here, as REAPER moved it when the maps
-    -- changed. A version in beats needs nothing: mirror.apply puts it on the map in place. lib/beats.lua, rt-sync2f)
-    if p.t and (p.t.obj == "item" or p.t.obj == "env") and type(p.t.state) == "string" and not beats.mark(p.t.state) then
-      local named = beats.map_ok(p.t.tm)
-      local from = named and p.t.tm or (opts.map_of and opts.map_of(p.t))
-      if from then
-        local st = beats.upgrade(p.t.obj, p.t.state, from, named and p.t.tb or beats.project_mode(proj))
-        if st ~= p.t.state then p.t = setmetatable({ state = st }, { __index = p.t }) end
-      end
-    end
+    -- (a version in beats needs nothing: mirror.apply puts it on the map in place, lib/beats.lua, rt-sync2f. One from before beats lands as its
+    -- seconds: the map it was made under (`tm`, History's map_of) isn't read since rt-sync3a)
     -- (an owner's restore or deletion takes the owner step, as their sends do: mirror.owned. Round 1 review, 0.59.45)
     local function owned(pos) return not opts.exact and mirror.owned(opts, cfg.user, name, pos) end
     -- Going back never removes what a bandmate has made since: the driver going back a version took the Mac's new track and

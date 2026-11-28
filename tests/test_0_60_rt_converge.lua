@@ -77,25 +77,8 @@ end
 local M120 = { { time = 0, bpm = 120, num = 4, denom = 4, linear = false } }
 local M106 = { { time = 0, bpm = 106, num = 4, denom = 4, linear = false } }
 
--- ---- 1a. pure: a version from before times went in beats, read into them by its map; what counts as a map --------------------------------
+-- (1a. went in rt-sync3a: it pinned a reader of history from before beats (tm, retimed), dropped in rt-sync3a)
 local beats = require("beats")
-do
-  local ev = mirror.legacy_beats({ obj = "item", state = midi(8, 4), tm = M120, tb = 1 })
-  local st = beats.seconds_on("item", ev.state, M106)
-  assert(beats.mark(ev.state) == 1 and near(num(st, "POSITION"), 8 * 120 / 106) and near(num(st, "LENGTH"), 4 * 120 / 106), "made at 120, placed at 106: the same beats")
-  assert(near(num(beats.seconds_on("item", ev.state, M120), "POSITION"), 8), "on its own map: its seconds")
-  assert(mirror.legacy_beats({ obj = "item", state = midi(8, 4) }).state == midi(8, 4), "a version from before maps were named: its seconds stand")
-  assert(mirror.legacy_beats({ obj = "item", state = midi(8, 4), tm = M120, tb = 0 }).state == midi(8, 4), "the time timebase: its seconds stand")
-  for _, bad in ipairs({ "x", {}, { "x" }, { { time = "0", bpm = 120 } }, { { time = 0, bpm = 0 } }, { { time = 0 } }, { { time = -1, bpm = 120 } } }) do
-    assert(not beats.map_ok(bad) and mirror.legacy_beats({ obj = "item", state = midi(8, 4), tm = bad }).state == midi(8, 4), "not a map: taken as it is, never an error")
-  end
-  local long = {}
-  for i = 1, 100 do long[i] = { time = i - 1, bpm = 120 } end
-  assert(beats.map_ok(long), "a long map is a map (MAP_MAX's 64 went with rt-sync2f: nothing carries a map now)")
-  local env = mirror.legacy_beats({ obj = "env", state = "<VOLENV2\nPT 0 1 0\nPT 8 0.5 0\n>", tm = M120, tb = 1 })
-  assert(near(tonumber(beats.seconds_on("env", env.state, M106):match("PT (%S+) 0.5")), 8 * 120 / 106), "automation's points the same way")
-  print("rt-converge 1a: a version from before onto another map (pure)")
-end
 
 -- ---- 1b. mirror.apply puts a version on the map in place; REAPER's move for a map is no change ---------------------------------------------
 local R = "R/Song/rooms/main"
@@ -132,30 +115,7 @@ do
   print("rt-converge 1b: a version lands on its beat under the map in place; a hand edit after a map is an edit")
 end
 
--- ---- 1c. versions made under different maps merge on one footing -----------------------------------------------------------------------------
-do
-  local hlc = math.floor(T * 1000)
-  local function put(id, user, state, base, tm, n)
-    local ev = { type = "obj", obj = "item", oid = "I-M", id = id, user = user, state = state, base_ev = base, rev = n, hlc = hlc + n, time = iso(T), tm = tm, tb = 1 }
-    files[R .. "/events/" .. id .. ".json"] = ev
-    return ev
-  end
-  -- (history from before rt-sync2f: versions in seconds, each naming its map)
-  local base = put("A-20270115-080001Z-00001-0001", "A", midi(8, 4), nil, M120, 1)
-  -- Cee set the tempo to 106: REAPER moved the item there, and it went out as only that
-  local w = put("Cee-20270115-080003Z-00001-0002", "Cee", midi(string.format("%.14g", 8 * 120 / 106), string.format("%.14g", 4 * 120 / 106)), base.id, M106, 3)
-  -- Bee, who hadn't the map yet, moved the item to 20 s
-  local l = put("Bee-20270115-080002Z-00001-0003", "Bee", midi(20, 4), base.id, M120, 2)
-  local m = mirror.event_file(R, mirror.merge_id(w.id, l.id))
-  local on106 = m and beats.seconds_on("item", m.state, M106)
-  assert(m and beats.mark(m.state) == 1 and near(num(on106, "POSITION"), 20 * 120 / 106) and near(num(on106, "LENGTH"), 4 * 120 / 106),
-    "Bee's move stands, on its beat under the new map (was: lost to the map's own move, read as Cee's edit): " .. tostring(on106 and num(on106, "POSITION")))
-  assert(#(m.clashed or {}) == 0, "and nobody 'changed the same thing'")
-  -- the other way round: the hand edit wins the order, the map's move is the loser: the same version
-  local m2 = mirror.event_file(R, mirror.merge_id(l.id, w.id))
-  assert(m2 and m2.state == m.state and #(m2.clashed or {}) == 0, "the move alone, the same in beats whichever won")
-  print("rt-converge 1c: versions made under different tempo maps merge on one footing")
-end
+-- (1c. went in rt-sync3a: it pinned a reader of history from before beats (tm, retimed), dropped in rt-sync3a)
 
 -- ---- 2. a change is judged by the claims as they stood when it was made -----------------------------------------------------------------------
 do
@@ -1718,49 +1678,7 @@ do
   print("rt-converge 33: a tempo change made after a bandmate's claims nothing; one with a hand edit still does")
 end
 
--- ---- 34. a merge with a side that's only the tempo map's move (rt-r4 check 1's "theirs stands") ---------------------------------------------
-do
-  local hlc = math.floor(T * 1000)
-  local function put(id, user, state, base, tm, n, retimed)
-    local ev = { type = "obj", obj = "item", oid = "I-R34", track = "T-R34", name = "Keys", id = id, user = user, state = state, base_ev = base, rev = n, hlc = hlc + n, time = iso(T), tm = tm, tb = tm and 1 or nil, retimed = retimed }
-    files[R .. "/events/" .. id .. ".json"] = ev
-    return ev
-  end
-  -- the version both came from is from before versions named their map (on 120 bpm)
-  local base = put("A-20270116-080001Z-00001-0001", "A", midi(8, 4), nil, nil, 1)
-  -- Cee set the tempo to 106: only the map moved the item, and it went out saying so
-  local w = put("Cee-20270116-080003Z-00001-0002", "Cee", midi(string.format("%.14g", 8 * 120 / 106), string.format("%.14g", 4 * 120 / 106)), base.id, M106, 3, true)
-  -- Bee, without the map yet, moved the item to 20 s
-  local l = put("Bee-20270116-080002Z-00001-0003", "Bee", midi(20, 4), base.id, M120, 2)
-  local m = mirror.event_file(R, mirror.merge_id(w.id, l.id))
-  local m106 = m and beats.seconds_on("item", m.state, M106) -- (in beats since rt-sync2f: Bee's side, read by the map it names)
-  assert(m and near(num(m106, "POSITION"), 20 * 120 / 106) and near(num(m106, "LENGTH"), 4 * 120 / 106) and #(m.clashed or {}) == 0,
-    "the map's side won: Bee's move stands on the new map, nothing clashed (was: Cee's timing stood, Bee's move lost): " .. tostring(num(m106, "POSITION")))
-  assert(m.retimed == nil and m.w_retimed == true, "the merge isn't the map's move alone; it says the winner's side was")
-  local m2 = mirror.event_file(R, mirror.merge_id(l.id, w.id))
-  assert(m2 and near(num(beats.seconds_on("item", m2.state, M120), "POSITION"), 20) and #(m2.clashed or {}) == 0, "the hand's side won: its move, nothing clashed (was: 'theirs stands where you both changed it')")
-  -- a side that's the map's move of a change of its own made since keeps that change: only a side built straight on the shared version is
-  -- the map's move alone
-  local x = put("Cee-20270116-080004Z-00001-0004", "Cee", (midi(8, 4):gsub('NAME "K"', 'NAME "Cee"')), base.id, M120, 4)
-  local w2 = put("Cee-20270116-080005Z-00001-0005", "Cee", (midi(string.format("%.14g", 8 * 120 / 106), string.format("%.14g", 4 * 120 / 106)):gsub('NAME "K"', 'NAME "Cee"')), x.id, M106, 5, true)
-  local m3 = mirror.event_file(R, mirror.merge_id(w2.id, l.id))
-  assert(m3 and m3.state:find('NAME "Cee"', 1, true) and m3.w_retimed == nil, "Cee's rename, made before her tempo change, stays in the merge")
-  -- what Cee's computer says as the merge lands: nothing of "the same thing as you"
-  local said = #logged
-  local F = E.new("C:/Cee34/Song.rpp")
-  reaper = F.reaper
-  reaper.SetExtState(band.SECTION, "user", "Cee", false)
-  local tr = F.add_track("Keys")
-  reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "T-R34", true)
-  reaper.SetTempoTimeSigMarker(F.proj, 0, 0, -1, -1, 106, 4, 4, false)
-  assert(mirror.receive(F.proj, base, R .. "/media", false, "Cee") and mirror.receive(F.proj, w, R .. "/media", false, "Cee"), "Cee holds her re-sent version")
-  mirror.receive(F.proj, l, R .. "/media", false, "Cee")
-  local words = {}
-  for k = said + 1, #logged do words[#words + 1] = logged[k] end
-  assert(not table.concat(words, "\n"):find("as you", 1, true), "Cee is told nothing of 'the same thing as you' for her tempo change: " .. table.concat(words, " | "))
-  reaper = F0.reaper
-  print("rt-converge 34: a side that's only the tempo map's move brings nothing to a merge but the map")
-end
+-- (34. went in rt-sync3a: it pinned a reader of history from before beats (tm, retimed), dropped in rt-sync3a)
 
 -- ---- 35. an auto-claim on a name no track has lets go at once (rt-r4: a renamer's auto-claim outlived the track's return) -----------------------
 do
