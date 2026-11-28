@@ -2879,7 +2879,7 @@ end
 -- An item of yours kept on "(yours, not sent)" when the band deleted its track, landing again as the very version kept (StudioSync's Undo or a
 -- Restore brought the track back with it): the kept one is taken back onto the track, not doubled beside it. Seen on both sides, 2 of 2:
 -- rt-live bug 5 (sync2c c12, sync2e e4). -> the kept item and the track it's on, or nil
-mirror.kept_aside = mirror.kept_aside or {} -- proj .. item oid -> { it, ev }: moved to "(yours, not sent)" with its track's deletion (mirror.apply)
+mirror.kept_aside = recs.view("kept_aside") -- proj .. item oid -> { it, ev }: moved to "(yours, not sent)" with its track's deletion (mirror.apply)
 local function take_back_kept(proj, oid, evid)
   local k = tostring(proj) .. oid
   local kn = mirror.kept_aside[k]
