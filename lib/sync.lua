@@ -2408,12 +2408,17 @@ sync.contents_due = {} -- tostring(proj) -> { oid = true }: what a track that ca
 -- The same, noted by another script: StudioSync's Undo and Redo run as scripts of their own (StudioSync - Undo.lua), each in its own Lua state,
 -- so what they put in sync.contents_due was gone with them and Live sync's receive never judged what a track they brought back holds: a take
 -- made on it meanwhile came only by the heal, grey while its audio was on the way, and stayed grey HEAL_AGAIN (live check sync2e e4). In a
--- non-persisted ExtState per tab instead, which sync.receive takes in. rt-fixlive4
+-- non-persisted ExtState per tab instead, which sync.receive takes in. Each id once, the newest OWED_MAX kept: in a tab Live sync doesn't run
+-- in nothing takes them in (a stand-in waiting notes its id every try), and one dropped is still found by the heal. rt-fixlive4
+sync.OWED_MAX = 2000
 function sync.owe_contents(proj, oids)
   if #oids == 0 then return end
   local k = "contents due " .. tostring(proj)
-  local was = reaper.GetExtState(band.SECTION, k)
-  reaper.SetExtState(band.SECTION, k, (was ~= "" and was .. " " or "") .. table.concat(oids, " "), false)
+  local list, have = {}, {}
+  local function add(oid) if not have[oid] then have[oid] = true; list[#list + 1] = oid end end
+  for oid in reaper.GetExtState(band.SECTION, k):gmatch("%S+") do add(oid) end
+  for _, oid in ipairs(oids) do add(oid) end
+  reaper.SetExtState(band.SECTION, k, table.concat(list, " ", math.max(1, #list - sync.OWED_MAX + 1)), false)
 end
 sync.waited = {} -- event id -> true: its apply said "later" last pass (no undo block is opened for it again: sync.receive)
 

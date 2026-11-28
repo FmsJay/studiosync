@@ -3127,6 +3127,9 @@ function mirror.apply(proj, ev, media_dir, local_mix, no_standin)
       if not reaper.file_exists(path) then -- still on its way: a grey stand-in shows where it goes until it lands
         -- (not for StudioSync's Undo / Redo (`no_standin`): it doesn't try again, so its stand-in stayed grey for good. rt-sync2e)
         if not no_standin and not mirror.find(proj, "item", oid) then mirror.placeholder(tr, oid, secs, ev.name) end
+        -- (and on the receive's due list, whatever applied it (the heal, a put-back): tried every pass, it lands as its audio does. The heal's
+        -- stayed grey until the next heal for the same codes, HEAL_AGAIN later (live check sync2e e4). rt-fixlive4)
+        if not no_standin then require("sync").owe_contents(proj, { oid }) end
         return false
       end
     end

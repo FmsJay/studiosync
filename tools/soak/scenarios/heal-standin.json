@@ -1,0 +1,45 @@
+{
+ "name": "heal-standin",
+ "what": "rt-fixlive4 part 2: a grey stand-in the heal makes lands as soon as its audio arrives. undo-standin's steps (James's Syncthing paused 18-80 s, the link up; James deletes Gtr while Bee records a take on it; James's StudioSync Undo at 30 s), with what the Undo hands Live sync (\"contents due\", sync.owe_contents) taken away, so the take comes back only by the heal at once, as on 0.65.4: grey, its audio not here. Before the fix it stayed grey until the next heal for the same codes, HEAL_AGAIN (300 s) later: doubles, a stand-in left on Gtr. Now mirror.apply puts every stand-in it leaves on the receive's due list.",
+ "phase": 7,
+ "today": "passes",
+ "seed": 1,
+ "faults": {
+  "clean": true,
+  "link_min": 0.01,
+  "link_max": 0.01
+ },
+ "mode": "everyone",
+ "undo_probe": true,
+ "edits": [
+  {
+   "t": 20,
+   "node": "James",
+   "lua": "reaper.DeleteTrack(track('Gtr')); return 'deleted Gtr'"
+  },
+  {
+   "t": 20,
+   "node": "Bee",
+   "lua": "return EDITS.item_new({0.8, 0.1, 0.5})"
+  },
+  {
+   "t": 30,
+   "node": "James",
+   "lua": "local r = EDITS.undo(); reaper.DeleteExtState(band.SECTION, 'contents due ' .. tostring(F.proj), false); return r"
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "Gtr is back with Bee's take on it, landed",
+   "lua": "local t = track('Gtr'); assert(t, 'no Gtr'); local n = 0; for _, it in ipairs(t.items) do assert((it.ext.band_arriving or '') == '', 'a stand-in on Gtr'); n = n + 1 end; assert(n == 2, n .. ' items on Gtr')"
+  }
+ ],
+ "net": [
+  {
+   "t": 18,
+   "pause": "James",
+   "until": 80
+  }
+ ]
+}
