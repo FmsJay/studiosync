@@ -313,7 +313,7 @@ function mirror.fx_presets(tr)
   end
   return table.concat(out, "|")
 end
-mirror.fx_quiet_presets = mirror.fx_quiet_presets or {} -- (the presets as of the knobs in mirror.fx_quiet)
+mirror.fx_quiet_presets = recs.view("fx_quiet_presets") -- (the presets as of the knobs in mirror.fx_quiet)
 -- (memoized by the restless list and the text: every look asked it of every unchanged chain, parsing it twice. 0.59.14, review)
 function mirror.knobs_count(chain)
   return mirror.memo("k\0" .. restless_sig(), chain, function() return mirror.restless_in(chain) ~= nil or mirror.modulated(chain) ~= nil end)
@@ -3725,15 +3725,15 @@ end
 
 mirror.said = mirror.said or {} -- (things said once per session, not every pass)
 mirror.copied = recs.view("copied") -- proj .. oid .. event id -> a refused edit's copy was made
-mirror.fx_seen = mirror.fx_seen or {} -- oid -> { hash, since }: a plug-in chain goes out once it has settled
-mirror.fx_knobs = mirror.fx_knobs or {} -- oid -> its knobs when it last went out or landed (chains with a restless plug-in)
+mirror.fx_seen = recs.view("fx_seen") -- proj .. oid -> { hash, since }: a plug-in chain goes out once it has settled
+mirror.fx_knobs = recs.view("fx_knobs") -- proj .. oid -> its knobs when it last went out or landed (chains with a restless plug-in)
 mirror.fx_alias = mirror.fx_alias or {} -- chain hash and event id -> the event's hash, if the two are the same bytes (else false)
 mirror.track_alias = mirror.track_alias or {} -- track hash and event id -> the event's hash, if only the place differs (else false)
 mirror.FX_LOAD_SECS = 60 -- how long after landing or opening a chain's data may change by itself, with its knobs still
 -- A chain's knobs when this machine last agreed with the band about it (sent, landed and loaded, or read back), kept in the
 -- project: a change made while StudioSync wasn't running read as the plug-in loading at the next open, and never went out
 -- (Linux stress test, 0.58.77). Knobs not as they were left mean someone turned them.
-mirror.fxk_ok = {} -- proj .. oid -> stored this session
+mirror.fxk_ok = recs.view("fxk_ok") -- proj .. oid -> stored this session
 -- A chain's plug-ins, in order (their keys): one added, removed or moved changes this; data or knobs don't.
 local function plugin_keys(chain)
   local t = {}
@@ -3758,18 +3758,18 @@ local function knobs_agreed(proj, o, rk)
   if select(2, reaper.GetProjExtState(proj, mirror.SEC, "fxp " .. o.oid)) ~= pk then reaper.SetProjExtState(proj, mirror.SEC, "fxp " .. o.oid, pk) end
   mirror.fxk_ok[rk] = true
 end
-mirror.fx_set_at = mirror.fx_set_at or {} -- proj .. chain oid -> when a band's chain last replaced it here
+mirror.fx_set_at = recs.view("fx_set_at") -- proj .. chain oid -> when a band's chain last replaced it here
 mirror.FX_SET_GAP = 5 -- seconds between two of the band's chains replacing one track's here (tests that land chains back to back set 0)
-mirror.fx_readback = mirror.fx_readback or {} -- chain -> what its hash reads as here, now the band's has landed
-mirror.fx_loading = mirror.fx_loading or {} -- chain -> until when it may be still loading
-mirror.fx_load_knobs = mirror.fx_load_knobs or {} -- chain -> its knobs at the start of that
+mirror.fx_readback = recs.view("fx_readback") -- proj .. chain oid -> what its hash reads as here, now the band's has landed
+mirror.fx_loading = recs.view("fx_loading") -- proj .. chain oid -> until when it may be still loading
+mirror.fx_load_knobs = recs.view("fx_load_knobs") -- proj .. chain oid -> its knobs at the start of that
 -- When each track last had a plug-in window open, looked at once a second: a change inside a plug-in's own window often moves no knob.
 mirror.fx_open_at = {}
-mirror.fx_open_text = mirror.fx_open_text or {} -- chain whose data the hash can't see -> its text when a window of it was first seen open
+mirror.fx_open_text = recs.view("fx_open_text") -- proj .. oid of a chain whose data the hash can't see -> its text when a window of it was first seen open
 mirror.master_seen = {} -- project -> its master track at the last look (W.order: a file opened again in the same tab has a new one)
-mirror.fx_quiet = mirror.fx_quiet or {}
-mirror.fx_last = mirror.fx_last or {} -- proj .. chain oid -> its knobs when it last landed here or went out from here (mirror.receive's unseen-edit check)
-mirror.fx_doubt = mirror.fx_doubt or {} -- proj .. chain oid -> true: mirror.receive held the band's chain back for a look to say whether the knobs are an edit
+mirror.fx_quiet = recs.view("fx_quiet")
+mirror.fx_last = recs.view("fx_last") -- proj .. chain oid -> its knobs when it last landed here or went out from here (mirror.receive's unseen-edit check)
+mirror.fx_doubt = recs.view("fx_doubt") -- proj .. chain oid -> true: mirror.receive held the band's chain back for a look to say whether the knobs are an edit
 mirror.kept_new = mirror.kept_new or {} -- proj .. item oid -> { it, ev }: kept on "(yours, not sent)" as new work when the band deleted its track (mirror.receive)
 mirror.track_seen = mirror.track_seen or {} -- proj .. track oid -> its state as the band's version is here: as it landed, went out, or a look found it unchanged (mirror.receive)
 local function fx_open_now(tr)
