@@ -2171,6 +2171,11 @@ function sync.receive(proj, cfg, song, room, can)
   local m = require("mirror")
   local due = sync.contents_due[pk] or {}
   sync.contents_due[pk] = nil
+  local owed = reaper.GetExtState(band.SECTION, "contents due " .. pk) -- (an Undo's, Redo's or Restore's: sync.owe_contents)
+  if owed ~= "" then
+    reaper.DeleteExtState(band.SECTION, "contents due " .. pk, false)
+    for oid in owed:gmatch("%S+") do due[oid] = true end
+  end
   local force, placed, order = {}, {}, {}
   local due_list = {}
   for oid in pairs(due) do due_list[#due_list + 1] = oid end
@@ -2400,6 +2405,16 @@ function sync.pending_events(proj, cfg, song, room)
 end
 sync.ev_cache = {} -- events dir -> { file -> decoded event }, for the files still waiting (sync.receive)
 sync.contents_due = {} -- tostring(proj) -> { oid = true }: what a track that came back or went holds, not put in place yet (sync.receive)
+-- The same, noted by another script: StudioSync's Undo and Redo run as scripts of their own (StudioSync - Undo.lua), each in its own Lua state,
+-- so what they put in sync.contents_due was gone with them and Live sync's receive never judged what a track they brought back holds: a take
+-- made on it meanwhile came only by the heal, grey while its audio was on the way, and stayed grey HEAL_AGAIN (live check sync2e e4). In a
+-- non-persisted ExtState per tab instead, which sync.receive takes in. rt-fixlive4
+function sync.owe_contents(proj, oids)
+  if #oids == 0 then return end
+  local k = "contents due " .. tostring(proj)
+  local was = reaper.GetExtState(band.SECTION, k)
+  reaper.SetExtState(band.SECTION, k, (was ~= "" and was .. " " or "") .. table.concat(oids, " "), false)
+end
 sync.waited = {} -- event id -> true: its apply said "later" last pass (no undo block is opened for it again: sync.receive)
 
 -- Events set aside: too new for this version, or made below the studio's floor (sync.too_new). And the room's driver

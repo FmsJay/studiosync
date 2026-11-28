@@ -1,0 +1,46 @@
+{
+ "name": "undo-standin",
+ "what": "Live check sync2e e4 (rt-fixlive4), by hand. James's Syncthing is paused from 18 s to 80 s (the link stays up, so changes reach him and recordings don't). At 20 s James deletes Gtr while Bee records a take on it; at 30 s James's StudioSync Undo of his deletion brings Gtr back, and with it Bee's take as a grey stand-in (its audio isn't on his computer). Once Syncthing brings the audio the stand-in must become the take. On 0.65.4 it stayed grey: StudioSync's Undo runs as a script of its own (here: undo.step with a sync.contents_due of its own, tools/soak/node.lua), so the take Gtr held was never judged by Live sync's receive, only by the heal at once, which made the stand-in and isn't run again for the same codes for HEAL_AGAIN (300 s). Fixed by sync.owe_contents (rt-fixlive4). Without the fix: doubles, a stand-in left on Gtr.",
+ "phase": 7,
+ "today": "passes",
+ "seed": 1,
+ "faults": {
+  "clean": true,
+  "link_min": 0.01,
+  "link_max": 0.01
+ },
+ "mode": "everyone",
+ "undo_probe": true,
+ "edits": [
+  {
+   "t": 20,
+   "node": "James",
+   "lua": "reaper.DeleteTrack(track('Gtr')); return 'deleted Gtr'"
+  },
+  {
+   "t": 20,
+   "node": "Bee",
+   "lua": "return EDITS.item_new({0.8, 0.1, 0.5})"
+  },
+  {
+   "t": 30,
+   "node": "James",
+   "kind": "undo",
+   "r": []
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "Gtr is back with Bee's take on it, landed",
+   "lua": "local t = track('Gtr'); assert(t, 'no Gtr'); local n = 0; for _, it in ipairs(t.items) do assert((it.ext.band_arriving or '') == '', 'a stand-in on Gtr'); n = n + 1 end; assert(n == 2, n .. ' items on Gtr')"
+  }
+ ],
+ "net": [
+  {
+   "t": 18,
+   "pause": "James",
+   "until": 80
+  }
+ ]
+}

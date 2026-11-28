@@ -4165,11 +4165,8 @@ mirror.REVERT_AT_ONCE, mirror.REVERT_SLICE = 120, 0.1 -- (changes; seconds per p
 -- A track StudioSync's Undo or Restore made again: what it holds is judged in the next receive pass, as for a track that came back in one
 -- (sync.contents_due, mirror.lands). An item a bandmate made on it while it was deleted here was recorded gone with it, and stayed gone on
 -- this computer alone: the soak's 5023. rt-sync2c
-local function contents_owed(proj, room_dir, toid)
-  local due = require("sync").contents_due
-  local pk = tostring(proj)
-  for _, c in ipairs(require("evindex").contents(room_dir, toid)) do due[pk] = due[pk] or {}; due[pk][c] = true end
-end
+-- (handed to Live sync through sync.owe_contents: the Undo runs in a script of its own. rt-fixlive4)
+local function contents_owed(proj, room_dir, toid) require("sync").owe_contents(proj, require("evindex").contents(room_dir, toid)) end
 function mirror.revert(proj, cfg, song, room, plan, opts)
   local sync = require("sync")
   -- (below the studio's version floor nothing goes out, and an Undo or Restore that changed REAPER without sending would be lost: refused

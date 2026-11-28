@@ -763,12 +763,17 @@ EDITS.claim = function(r)
 end
 -- (Ctrl+Z / Ctrl+Shift+Z on a StudioSync song: lib/undo.lua's step)
 local function step(redo)
+  -- (in REAPER the keys run StudioSync - Undo.lua / Redo.lua, each in a Lua state of its own: what undo.step leaves in Live sync's own
+  -- tables (sync.contents_due) never reaches Live sync there, so here it doesn't either. rt-fixlive4)
+  local live_due = sync.contents_due
+  sync.contents_due = {}
   local ok, res, why, asked = pcall(undo.step, F.proj, cfg, B, redo, {})
   -- (a bandmate changed it since: StudioSync asks, never with a modal box, and the same key pressed again is Yes. lib/undo.lua, rt-fix9)
   if ok and asked then
     if undo.pending(F.proj) == nil then ERRORS[#ERRORS + 1] = string.format("%.1f undo.step asked with nothing noted", now) end
     ok, res, why = pcall(undo.step, F.proj, cfg, B, redo, {})
   end
+  sync.contents_due = live_due
   if not ok then ERRORS[#ERRORS + 1] = string.format("%.1f undo.step: %s", now, tostring(res)); return "undo.step raised" end
   return (redo and "redo" or "undo") .. ": " .. tostring(res or ("nothing (" .. tostring(why) .. ")"))
 end
