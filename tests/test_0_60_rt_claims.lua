@@ -280,7 +280,7 @@ refuse("Not sent: Chilio kept Bass. Your edit is put back")
 assert(#backs == 1 and backs[1].text:find("Chilio kept Bass") and backs[1].copy, "kept: put back with why, an item's copy kept")
 refuse(nil)
 assert(#backs == 1 and backs[1].text:find("claimed by Chilio"), "not an ask: refused as before")
-local src = io.open("lib/mirror.lua", "rb"); local ms = src:read("a"); src:close()
+local src = io.open("lib/look.lua", "rb"); local ms = src:read("a"); src:close() -- (W.send: lib/look.lua since rt-sync2k)
 assert(ms:find("if opts.sent and w.edited ~= false then pcall(opts.sent, o, name, ev) end", 1, true), "W.send reports what went (auto-claims), but not with no edit of yours (rt-fix6a); a move only the tempo map made sends nothing to report (rt-edits round 7, rt-sync2f)")
 src = io.open("StudioSync - Live sync.lua", "rb"); local ls = src:read("a"); src:close()
 for _, want in ipairs({ 'claim_ask = function(d) require("claimask").on_ask(cfg, b, d) end', 'claim_answer = function(d) require("claimask").on_answer(cfg, b, d) end',
