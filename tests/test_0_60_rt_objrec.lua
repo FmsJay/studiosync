@@ -3,6 +3,7 @@
 --  2. An object's record is its row across the views; recs.drop takes every field of it, recs.drop_project every field of each of the
 --     project's objects, and leaves a project whose name only starts the same.
 --  3. A store per mirror: mirror's per-object tables are its views, and the look's sweep drops the record of an object that left.
+--  4. A project's tab closed: the look's sweep of closed tabs drops every record of it.
 package.path = "lib/?.lua;tests/fixtures/?.lua;" .. package.path
 local objrec = require("objrec")
 
@@ -35,4 +36,16 @@ mirror.unsent["P1I-9"], mirror.unsent["P1I-7"], mirror.objrec.view("test")["P1I-
 for name in pairs(mirror.objrec.V) do mirror.objrec.view(name)["P1I-9"] = mirror.objrec.view(name)["P1I-9"] or "x" end
 mirror.sweep_unsent("P1", { ["I-7"] = true })
 assert(mirror.objrec.get("P1", "I-9") == nil and mirror.unsent["P1I-7"], "an object neither here nor known: its whole record goes")
+
+-- 4. A project's tab closed (the look's sweep of its closed tabs): every per-object flag of it goes, another project's stay
+local F = E.new("C:/A/Song.rpp")
+reaper = F.reaper
+local gone, here = F.proj, E.new("C:/B/Other.rpp")
+mirror.item_states(gone, {}, {}, "", {})
+mirror.unsent[tostring(gone) .. "I-1"], mirror.fx_quiet[tostring(gone) .. "F-1"], mirror.unsent[tostring(here.proj) .. "I-1"] = true, "k", true
+local valid = reaper.ValidatePtr
+reaper.ValidatePtr = function(p, t) if p == gone then return false end return valid(p, t) end
+mirror.item_states(here.proj, {}, {}, "", {})
+reaper.ValidatePtr = valid
+assert(mirror.objrec.get(gone, "I-1") == nil and mirror.objrec.get(gone, "F-1") == nil and mirror.unsent[tostring(here.proj) .. "I-1"], "a closed tab's records go")
 print("ok objrec")

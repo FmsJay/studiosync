@@ -1677,7 +1677,10 @@ function mirror.item_states(proj, list, chunks, media_dir, dirty, partial, poole
   if partial then for tr, box in pairs(was) do if now[tr] == nil then now[tr] = box end end end
   look_items[pk], look_proj[pk] = now, proj
   for k, p in pairs(look_proj) do -- (a closed tab's go: the panel looks at several)
-    if k ~= pk and not reaper.ValidatePtr(p, "ReaProject*") then look_items[k], look_proj[k] = nil, nil end
+    if k ~= pk and not reaper.ValidatePtr(p, "ReaProject*") then
+      look_items[k], look_proj[k] = nil, nil
+      recs.drop_project(k) -- (and every per-object flag of it: a new tab at the same address isn't that project. lib/objrec.lua, rt-sync2k)
+    end
   end
   return out
 end
