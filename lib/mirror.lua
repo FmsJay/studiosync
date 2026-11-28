@@ -683,7 +683,7 @@ end
 mirror.OWNER_STEP = 1000
 function mirror.next_rev(rev, owned) return (rev or 0) + 1 + (owned and mirror.OWNER_STEP or 0) end
 mirror.SESSION_SECS = 30 -- changes to one thing this close together are one edit (watch)
-mirror.sessions = {} -- proj .. oid -> { rev, at }: our last change to it
+mirror.sessions = recs.view("sessions") -- proj .. oid -> { rev, at }: our last change to it
 -- What equal revisions are settled by, an "order": "<ms>|<user>" since 0.58.43, a hybrid logical clock (milliseconds, never behind any change
 -- this computer has seen, so a clock that's minutes off can't win ties it shouldn't: docs/clashes.md), or "<YYYY-MM-DDTHH:MM:SSZ><user>" from
 -- before. -> milliseconds (UTC), the rest. Pure.
@@ -1760,7 +1760,7 @@ local function settle_ids(proj, list, kind, user, set_oid, also_held)
 end
 -- oids given back after an unsaved reopen whose state here is older than the band's: put back, never sent, until they
 -- match what this machine last knew (proj .. oid -> true)
-mirror.reopened = {}
+mirror.reopened = recs.view("reopened")
 mirror.restored_now = {} -- the keys settle_ids marked since the last look (mirror.watch takes them)
 mirror.auto = recs.view("auto") -- proj .. oid -> its next send is a print StudioSync refreshed (Undo skips those)
 mirror.print_quiet = recs.view("print_quiet") -- proj .. oid -> { key, at }: nothing to print for it as of then (W.prints)
@@ -1795,8 +1795,8 @@ function mirror.waiting(key)
   end
   if mirror.unsettled then return "plug-ins or automation settling" end
 end
-mirror.anchor_seen = {} -- proj .. oid .. known hash -> its event was checked against what's here (see watch)
-mirror.said_outside = {} -- proj .. oid -> a landed chain's ReaInsert / ReaStream was mentioned
+mirror.anchor_seen = recs.view("anchor_seen") -- proj .. oid .. known hash -> its event was checked against what's here (see watch)
+mirror.said_outside = recs.view("said_outside") -- proj .. oid -> a landed chain's ReaInsert / ReaStream was mentioned
 
 -- Crash-safe sessions. What's changed here and not gone out yet (mirror.unsent: plug-ins or automation settling or waiting for the stop, a big
 -- file still copying, a burst's rest; and held-back items) lived only in memory: REAPER killed or crashed, it went with the
@@ -3724,7 +3724,7 @@ local function perm_name(o, by_oid)
 end
 
 mirror.said = mirror.said or {} -- (things said once per session, not every pass)
-mirror.copied = mirror.copied or {} -- proj .. oid .. event id -> a refused edit's copy was made
+mirror.copied = recs.view("copied") -- proj .. oid .. event id -> a refused edit's copy was made
 mirror.fx_seen = mirror.fx_seen or {} -- oid -> { hash, since }: a plug-in chain goes out once it has settled
 mirror.fx_knobs = mirror.fx_knobs or {} -- oid -> its knobs when it last went out or landed (chains with a restless plug-in)
 mirror.fx_alias = mirror.fx_alias or {} -- chain hash and event id -> the event's hash, if the two are the same bytes (else false)
