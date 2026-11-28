@@ -1766,8 +1766,9 @@ mirror.auto = {} -- proj .. oid -> its next send is a print StudioSync refreshed
 mirror.print_quiet = {} -- proj .. oid -> { key, at }: nothing to print for it as of then (W.prints)
 mirror.tracks_back = mirror.tracks_back or {} -- tostring(proj) -> { oid = event }: tracks put back by a look, settings again after their items (mirror.watch)
 mirror.unsent = recs.view("unsent") -- proj .. oid -> changed here, not sent yet (settling, playing, a burst's rest): mirror.receive waits
-mirror.drift_seen, mirror.drift_put, mirror.drifts = {}, {}, {} -- proj .. oid -> the record looked at for drift; the version put back; proj -> how many (W.one, rt-sync2j)
-mirror.asked_of = {} -- proj .. oid -> { who }: an edit held here for that bandmate's answer by the last look of it (W.refuse; W.one clears it)
+mirror.drift_seen, mirror.drift_put = recs.view("drift_seen"), recs.view("drift_put") -- proj .. oid -> the record looked at for drift; the version put back (W.one, rt-sync2j)
+mirror.drifts = {} -- proj -> how many (W.one, rt-sync2j)
+mirror.asked_of = recs.view("asked_of") -- proj .. oid -> { who }: an edit held here for that bandmate's answer by the last look of it (W.refuse; W.one clears it)
 -- Items that can't go out (their audio couldn't be copied into the studio's folder or isn't on this computer, or their send threw), per
 -- project: Sync and exit counts them (mirror.waiting). Not mirror.unsent, which receive waits on: the band's version of such an item would
 -- wait for ever if the file never comes back. Round 1 review, 0.59.45
