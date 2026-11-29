@@ -251,8 +251,33 @@ function suggest.none_landed(refused, failed)
   elseif (refused or 0) == 0 then return "It all changed since they suggested it: Decline, and they keep their version." end
   return "It changed since they suggested it, or isn't yours to change now: Decline, and they keep their version."
 end
-function suggest.bar(ctx, ImGui, proj, cfg, room_dir, can, local_mix)
+-- A row's answer, the panel's bar and the web view's notes alike (lib/webnotes.lua): "accept" or "decline" one waiting on you, "withdraw" one of
+-- yours. can(user, name, pos): sync.authority's. Accept that lands nothing leaves it to try again or decline, its reason in suggest.note.
+-- -> true when it was answered.
+function suggest.press(proj, cfg, room_dir, h, what, can, local_mix)
   local band = require("band")
+  if what == "accept" and h.owner == cfg.user then
+    local did, stale, refused, left, failed = suggest.accept(proj, cfg, room_dir, h, function(name, pos) return can(cfg.user, name, pos) end, local_mix)
+    -- (not answered "accepted" when nothing landed: it stays to try again or decline. Round 2 review, 0.59.46)
+    if did == 0 then suggest.note = suggest.none_landed(refused, failed)
+    elseif did then
+      suggest.note = nil
+      suggest.answer(room_dir, h, cfg.user, "accepted", { left = stale + refused, left_oids = left })
+      band.log(string.format("you accepted %s's suggestion: %d change(s) go to the others as yours%s", tostring(h.from), did,
+        stale + refused > 0 and string.format("; %d had changed since or aren't yours, and stay as they are", stale + refused) or ""))
+      return true
+    else suggest.note = stale end
+  elseif what == "decline" and h.owner == cfg.user then
+    suggest.answer(room_dir, h, cfg.user, "declined")
+    band.log(string.format("you declined %s's suggestion (%s)", tostring(h.from), suggest.words(h)))
+    return true
+  elseif what == "withdraw" and h.from == cfg.user then
+    suggest.answer(room_dir, h, cfg.user, "withdrawn")
+    return true
+  end
+  return false
+end
+function suggest.bar(ctx, ImGui, proj, cfg, room_dir, can, local_mix)
   local mine, waiting = suggest.rows(room_dir, cfg.user)
   -- Just after the list changes, its buttons wait a moment: rows come and go, and the next row's Accept slid under a mouse aimed at
   -- another row's (Mac, 0.45.0).
@@ -265,23 +290,10 @@ function suggest.bar(ctx, ImGui, proj, cfg, room_dir, can, local_mix)
   local now = os.date("!*t") -- (chooser.ago's)
   local function answer_row(h)
     ImGui.PushID(ctx, h.id)
-    if ImGui.SmallButton(ctx, "Accept") then
-      local did, stale, refused, left, failed = suggest.accept(proj, cfg, room_dir, h, function(name, pos) return can(cfg.user, name, pos) end, local_mix)
-      -- (not answered "accepted" when nothing landed: it stays to try again or decline. Round 2 review, 0.59.46)
-      if did == 0 then suggest.note = suggest.none_landed(refused, failed)
-      elseif did then
-        suggest.note = nil
-        suggest.answer(room_dir, h, cfg.user, "accepted", { left = stale + refused, left_oids = left })
-        band.log(string.format("you accepted %s's suggestion: %d change(s) go to the others as yours%s", tostring(h.from), did,
-          stale + refused > 0 and string.format("; %d had changed since or aren't yours, and stay as they are", stale + refused) or ""))
-      else suggest.note = stale end
-    end
+    if ImGui.SmallButton(ctx, "Accept") then suggest.press(proj, cfg, room_dir, h, "accept", can, local_mix) end
     ImGui.SetItemTooltip(ctx, "It lands on your tracks as your own change and goes to the others from you. Your claim stays. " .. require("undo").key_name() .. " takes it back.")
     ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Decline") then
-      suggest.answer(room_dir, h, cfg.user, "declined")
-      band.log(string.format("you declined %s's suggestion (%s)", tostring(h.from), suggest.words(h)))
-    end
+    if ImGui.SmallButton(ctx, "Decline") then suggest.press(proj, cfg, room_dir, h, "decline") end
     ImGui.SetItemTooltip(ctx, "Your tracks stay as they are. " .. tostring(h.from) .. "'s changes are kept on their '(yours, not sent)' tracks and under Restore > Kept automation.")
     ImGui.SameLine(ctx)
     ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
@@ -303,7 +315,7 @@ function suggest.bar(ctx, ImGui, proj, cfg, room_dir, can, local_mix)
   end
   for _, h in ipairs(waiting) do
     ImGui.PushID(ctx, h.id)
-    if ImGui.SmallButton(ctx, "Withdraw") then suggest.answer(room_dir, h, cfg.user, "withdrawn") end
+    if ImGui.SmallButton(ctx, "Withdraw") then suggest.press(proj, cfg, room_dir, h, "withdraw") end
     ImGui.SetItemTooltip(ctx, "Take the suggestion back. What you did is kept on your '(yours, not sent)' tracks and under Restore > Kept automation.")
     ImGui.SameLine(ctx)
     ImGui.TextWrapped(ctx, string.format("Waiting on %s: %s", tostring(h.owner), suggest.words(h)))

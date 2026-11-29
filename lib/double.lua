@@ -626,24 +626,32 @@ function double.running() return run ~= nil end
 -- ---- what the panel shows (its own script: what Live sync says, through ExtState) ----------------------------------------------------------
 local function told() local t = band.ext_json(band.SECTION, double.STATE); return type(t) == "table" and t or {} end
 local RED, BLUE = 0x8A2B2BFF, 0x2D5D8AFF
--- The top bar (StudioSync - Panel.lua F.top_bar, after live audio's): while it records, and the summary for a minute after.
-function double.bar_ui(ctx, ImGui, at_row)
+-- What the bar shows, the panel's and the web view's (lib/webnotes.lua): while it records, and the summary for a minute after.
+-- -> { state = "recording" | "done", label, text } or nil.
+function double.note()
   local t = told()
-  local label, colour, tip
-  if t.state == "recording" then
-    label, colour = "Recording your part in full quality##dblrec", RED
-    tip = tostring(t.text) .. "\nOn this computer, lossless; it goes into the song, lined up, when the jam stops. Click: add it now."
-  elseif t.state == "done" and os.time() < (tonumber(t.till) or 0) then
-    label, colour = tostring(t.text):match("^[^(;]+"):gsub("%s+$", "") .. "##dbldone", BLUE
-    tip = tostring(t.text) .. "\nClick: hide."
-  else return end
-  at_row((label:gsub("##.*", "")))
-  ImGui.PushStyleColor(ctx, ImGui.Col_Button, colour)
-  local clicked = ImGui.SmallButton(ctx, label)
+  if t.state == "recording" then return { state = "recording", label = "Recording your part in full quality", text = tostring(t.text) } end
+  if t.state == "done" and os.time() < (tonumber(t.till) or 0) then
+    return { state = "done", label = (tostring(t.text):match("^[^(;]+") or ""):gsub("%s+$", ""), text = tostring(t.text) }
+  end
+end
+-- Its click: while recording, add it now; after, hide the summary.
+function double.press()
+  local t = told()
+  if t.state == "recording" then reaper.SetExtState(band.SECTION, double.CMD, "1", false)
+  elseif t.state == "done" then t.till = 0; reaper.SetExtState(band.SECTION, double.STATE, band.json_encode(t), false) end
+end
+-- The top bar (StudioSync - Panel.lua F.top_bar, after live audio's).
+function double.bar_ui(ctx, ImGui, at_row)
+  local n = double.note()
+  if not n then return end
+  local rec = n.state == "recording"
+  at_row(n.label)
+  ImGui.PushStyleColor(ctx, ImGui.Col_Button, rec and RED or BLUE)
+  local clicked = ImGui.SmallButton(ctx, n.label .. (rec and "##dblrec" or "##dbldone"))
   ImGui.PopStyleColor(ctx)
-  ImGui.SetItemTooltip(ctx, tip)
-  if clicked and t.state == "recording" then reaper.SetExtState(band.SECTION, double.CMD, "1", false)
-  elseif clicked then t.till = 0; reaper.SetExtState(band.SECTION, double.STATE, band.json_encode(t), false) end
+  ImGui.SetItemTooltip(ctx, n.text .. (rec and "\nOn this computer, lossless; it goes into the song, lined up, when the jam stops. Click: add it now." or "\nClick: hide."))
+  if clicked then double.press() end
 end
 -- Settings > Options, under Jam (StudioSync - Panel.lua).
 function double.options(ctx, ImGui)

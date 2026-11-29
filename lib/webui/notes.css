@@ -1,0 +1,32 @@
+/* StudioSync's notifications (notes.js, lib/webnotes.lua; rt-notes): the strip under the top bar, the bell and its list, the toast, Sync and
+   exit's box. GPL-3.0-or-later. */
+.ssnico { min-width: 30px; }
+.ssbell { position: relative; }
+.ssbell.sshas { color: var(--warn, #b7860b); }
+.ssbellcount { position: absolute; top: -4px; right: -4px; background: var(--rec, #e0605a); color: #fff; font-size: 10px; line-height: 14px; min-width: 14px;
+  border-radius: 7px; padding: 0 3px; text-align: center; }
+.ssbellcount[hidden] { display: none; }
+.ssleaveb { white-space: nowrap; }
+.ssnotes { padding: 4px 16px; background: color-mix(in srgb, var(--warn, #b7860b) 12%, var(--panel)); border-bottom: 1px solid var(--line); font-size: 13px; }
+.ssnotes[hidden], .ssnotelist[hidden], .sstoast[hidden], .ssleavebox[hidden] { display: none; }
+.ssnotestrip, .ssnotelistul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ssnote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ssnotetext { min-width: 0; }
+.ssnotemore { flex-basis: 100%; font-size: 12px; }
+.ssnotebtns { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.ssnotebtns button, .ssnotemoreb { padding: 2px 9px; font-size: 12px; }
+.ssnotemoreb { align-self: flex-start; }
+.ssnote-claimwait .ssnotetext, .ssnote-suggestwait .ssnotetext { color: var(--dim); }
+.ssnotelist { position: fixed; z-index: 45; width: min(440px, calc(100vw - 16px)); max-height: 70vh; overflow-y: auto; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; box-shadow: 0 6px 24px #0004; font-size: 13px; }
+.ssnotelist h3 { margin: 4px 0 8px; font-size: 14px; }
+.ssnotelistul .ssnote { padding: 6px 0; border-top: 1px solid var(--line); }
+.sstoast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50; max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 6px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); font-size: 13px; }
+.ssleavebox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  background: color-mix(in srgb, #000 45%, transparent); padding: 16px; }
+.ssleavebox > * { width: min(440px, 100%); margin: 0; background: var(--panel); padding: 4px 16px; }
+.ssleavebox > :first-child { border-radius: 10px 10px 0 0; padding-top: 12px; }
+.ssleavebox > :last-child { border-radius: 0 0 10px 10px; padding-bottom: 12px; }
+.ssleavebox .sswarn { color: var(--warn, #b7860b); }
+body.ssphone .ssleaveb { display: none; }

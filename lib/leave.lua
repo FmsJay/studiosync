@@ -266,6 +266,52 @@ local function buttons(ctx, ImGui, labels)
   return hit
 end
 
+-- The box's buttons now, the panel's and the web view's (lib/webnotes.lua). Pure. (dir: the scripts' folder; without it no Start sync)
+function leave.buttons(j, dir)
+  if not j then return {} end
+  if not j.finished then return j.sync_off and dir and { "Start sync", "Stop waiting", "Cancel" } or { "Stop waiting", "Cancel" } end
+  -- (a backup or a second tab: nothing saved, and no Quit. Close saved it first, so a backup popped Save As right after "Close it as you
+  -- like", and a second tab went over the syncing tab's file. REAPER asks its own question about unsaved changes. Round 3 review, 0.59.48)
+  return j.problem and { "Close this project", "Stay" } or { "Close this project", "Quit REAPER", "Stay" }
+end
+-- One of them pressed. -> true when the job ended (the box goes), false when it goes on, nil when it isn't a button the box shows now.
+function leave.press(hit, dir)
+  local j = leave.job
+  if not (j and hit) then return nil end
+  local ok = false
+  for _, b in ipairs(leave.buttons(j, dir)) do ok = ok or b == hit end
+  if not ok then return nil end
+  if hit == "Start sync" then start_sync(j, dir); return false end
+  if hit == "Stop waiting" then
+    j.finished, j.stopped = true, j.step
+    j.lines, j.shut = leave.finish(j)
+    return false
+  end
+  leave.job = nil
+  if hit == "Close this project" then
+    reaper.SelectProjectInstance(j.proj) -- (the project it was for, not whichever tab is in front now: the box doesn't stop tab changes)
+    if not j.problem then reaper.Main_SaveProject(j.proj, false) end -- (a change can land while this box is up: REAPER would ask again)
+    reaper.Main_OnCommand(40860, 0) -- Close current project tab
+  elseif hit == "Quit REAPER" then
+    for i = 0, 512 do -- (every group project: anything else may be someone's to decide, and REAPER asks about those)
+      local p, f = reaper.EnumProjects(i)
+      if not p then break end
+      if leave.quit_saves(p, f, j.cfg) then reaper.Main_SaveProject(p, false) end
+    end
+    reaper.Main_OnCommand(40004, 0) -- File: Quit REAPER
+  end
+  return true -- (Cancel, Stay: it just ends)
+end
+-- What the box shows, for the web view (lib/webnotes.lua), or nil with no job. -> { words, secs, sync_off, late, finished, lines, shut, buttons }
+function leave.model(dir)
+  local j = leave.job
+  if not j then return nil end
+  local secs = math.floor(reaper.time_precise() - j.since)
+  return { words = j.words, secs = secs, sync_off = j.sync_off or nil, finished = j.finished or nil, lines = j.lines, shut = j.shut,
+    late = not j.finished and secs > 60 and (j.step == "send" and "Your changes are still going out: keep this project open." or "If you go now, whoever's online gets the rest next time you're both on.") or nil,
+    buttons = leave.buttons(j, dir) }
+end
+
 function leave.draw(ctx, ImGui, dir)
   local j = leave.job
   if not j then return end
@@ -295,35 +341,16 @@ function leave.draw(ctx, ImGui, dir)
           ImGui.TextDisabled(ctx, j.step == "send" and "Your changes are still going out: keep this project open." or "If you go now, whoever's online gets the rest next time you're both on.")
         end
       end
-      local hit = buttons(ctx, ImGui, j.sync_off and dir and { "Start sync", "Stop waiting", "Cancel" } or { "Stop waiting", "Cancel" })
-      if hit == "Start sync" then start_sync(j, dir)
-      elseif hit == "Stop waiting" then
-        j.finished, j.stopped = true, j.step
-        j.lines, j.shut = leave.finish(j)
-      elseif hit == "Cancel" or esc then leave.job = nil; ImGui.CloseCurrentPopup(ctx) end
+      local hit = buttons(ctx, ImGui, leave.buttons(j, dir))
+      if leave.press(hit or (esc and "Cancel"), dir) then ImGui.CloseCurrentPopup(ctx) end
     else
       for _, l in ipairs(j.lines or {}) do ImGui.Text(ctx, l) end
       ImGui.Spacing(ctx)
       if j.shut then ImGui.TextDisabled(ctx, j.shut) end
       -- (a backup or a second tab: nothing saved, and no Quit. Close saved it first, so a backup popped Save As right after "Close it as you
       -- like", and a second tab went over the syncing tab's file. REAPER asks its own question about unsaved changes. Round 3 review, 0.59.48)
-      local hit = buttons(ctx, ImGui, j.problem and { "Close this project", "Stay" } or { "Close this project", "Quit REAPER", "Stay" })
-      if hit == "Close this project" then
-        leave.job = nil
-        ImGui.CloseCurrentPopup(ctx)
-        reaper.SelectProjectInstance(j.proj) -- (the project it was for, not whichever tab is in front now: the box doesn't stop tab changes)
-        if not j.problem then reaper.Main_SaveProject(j.proj, false) end -- (a change can land while this box is up: REAPER would ask again)
-        reaper.Main_OnCommand(40860, 0) -- Close current project tab
-      elseif hit == "Quit REAPER" then
-        leave.job = nil
-        ImGui.CloseCurrentPopup(ctx)
-        for i = 0, 512 do -- (every group project: anything else may be someone's to decide, and REAPER asks about those)
-          local p, f = reaper.EnumProjects(i)
-          if not p then break end
-          if leave.quit_saves(p, f, j.cfg) then reaper.Main_SaveProject(p, false) end
-        end
-        reaper.Main_OnCommand(40004, 0) -- File: Quit REAPER
-      elseif hit == "Stay" or esc then leave.job = nil; ImGui.CloseCurrentPopup(ctx) end
+      local hit = buttons(ctx, ImGui, leave.buttons(j, dir))
+      if leave.press(hit or (esc and "Stay"), dir) then ImGui.CloseCurrentPopup(ctx) end
     end
     ImGui.PopTextWrapPos(ctx)
     ImGui.EndPopup(ctx)

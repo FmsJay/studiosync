@@ -180,7 +180,18 @@ function tools.toast_show(ctx, ImGui, line, place)
   ImGui.DrawList_AddText(dl, x, y, theme.TOAST, text)
 end
 
-local let_at, let_device, asked_at, asking = {}, {}, -math.huge, {} -- (let_at, who was just let in: Syncthing's own list says they're asking for up to 20 s more, and the row stayed)
+local asked_at, asking = -math.huge, {}
+-- Who was just let in (at: Syncthing's own list says they're asking for up to 20 s more, and the row stayed) and whose first press covers the
+-- studio they were invited to (dev: true, or "guest"). In ExtState, not this script's memory: the press can be the panel's or the web view's
+-- (Live sync), and the auto-let-in that follows it is Autostart's (tools.join_tick), so the panel needn't be open. rt-notes
+local function lets()
+  local t = band.ext_json(band.SECTION, "join lets")
+  t = type(t) == "table" and t or {}
+  t.at, t.dev = type(t.at) == "table" and t.at or {}, type(t.dev) == "table" and t.dev or {}
+  return t
+end
+local function save_lets(t) band.set_ext_json(band.SECTION, "join lets", t, false) end
+local function just_let(d) return reaper.time_precise() - (tonumber(lets().at[d.id .. (d.folder or "")]) or -math.huge) <= 40 end
 -- An invitation onto the clipboard: Home's and the Studios page's say the same now (they said "Let them in shows here" and "on Home", and it
 -- shows at the top of the panel on any page. UX review, 0.58.52).
 tools.INVITE_TIP = "Copies a message to send them: one line for a Mac and one for Windows that installs everything, already paired with this computer " ..
@@ -426,60 +437,119 @@ local function let_in(d, me, ends)
     end
   else
     ok, why = services.add_device(d.id, d.name)
-    if ok then let_device[d.id] = ends and "guest" or true end -- (the invitation's time is found once their studio is known)
   end
   -- (and its computer's own ask, which Syncthing's list may show a little longer: an invitation lets it in with no press. lib/joins.lua)
-  if ok then let_at[d.id .. (d.folder or "")], let_at[d.id] = reaper.time_precise(), reaper.time_precise() end
+  if ok then
+    local t = lets()
+    t.at[d.id .. (d.folder or "")], t.at[d.id] = reaper.time_precise(), reaper.time_precise()
+    if not d.folder then t.dev[d.id] = ends and "guest" or true end -- (the invitation's time is found once their studio is known)
+    save_lets(t)
+  end
   band.log(ok and (d.folder and ("let '" .. tostring(d.name) .. "' into " .. d.band .. ": the projects reach them now") or ("let '" .. tostring(d.name) .. "' connect: the studio they were invited to follows in a moment"))
     or ("couldn't add '" .. tostring(d.name) .. "': " .. tostring(why)))
   return ok, why
 end
 tools.let_in = let_in -- (lib/joins.lua: someone with a signed invitation is let in the same way, with no press)
 local invites_at, invites_of = {}, {} -- (a studio's guest invitations, read every 2 s)
+-- A guest's end, if let in as one: what the studio's guest invitation said, else a day (James, 0.58.82). invites: removal.invites(d.root) when
+-- the caller keeps it. -> ends, the invitation (or nil).
+function tools.join_guest_ends(d, invites)
+  local removal = require("removal")
+  local inv = d.folder and removal.invite_for(invites or removal.invites(d.root), os.time())
+  return inv and inv.ends or os.time() + removal.DAY, inv
+end
+-- What a join ask says. Pure but for removal's files.
+function tools.join_words(d)
+  local out, from
+  for _, x in ipairs(d.folder and { { root = d.root, name = d.band } } or band.bands()) do
+    out = out or require("removal").who_was(x.root, d.id)
+    from = from or (out and x.name)
+  end
+  return out and string.format("%s was taken out of %s, and their computer is still asking. Ignore this unless you've invited them back.", out, from)
+    or d.folder and string.format("%s's computer wants to join %s.", tostring(d.name), d.band)
+    or string.format("%s's computer is asking to join a studio of yours. It says which once it's let in.", tostring(d.name))
+end
+-- The ask's three answers, the panel's buttons and the web view's notes alike (lib/webnotes.lua): "let" (Let them in), "guest" (Guest until),
+-- "skip" (Not my collaborator). -> true when it was one of them.
+function tools.join_press(d, what, invites)
+  local me = reaper.GetExtState(band.SECTION, "user")
+  if what == "let" then let_in(d, me)
+  elseif what == "guest" then let_in(d, me, (tools.join_guest_ends(d, invites)))
+  elseif what == "skip" then -- (one computer asking for two studios: two the same. Review, 0.59.14)
+    local skip = band.ext_json(band.SECTION, "join skipped") or {}
+    skip[d.id] = true
+    band.set_ext_json(band.SECTION, "join skipped", skip, false)
+    require("services").dismiss_pending(d.id) -- (only hidden, it came back at every restart)
+  else return false end
+  return true
+end
+local function showing(d, skip) return not skip[d.id] and not just_let(d) end
+-- Autostart, every 2 s, panel or not (it was the panel's): a computer let connect by a press, now asking for the studio it was invited to, is
+-- let in with no second press (as a guest, if that's how the first press let it connect: the invitation's time found now that their studio is
+-- known. A day was stored at the first press, before the studio was known, so "1 month" ended after a day. Review, 0.58.96). Invitations over
+-- the link are lib/joins.lua's tick, beside this in Autostart. The asks left to answer go to ExtState "join asks" for the web view. rt-notes
+function tools.join_tick()
+  local me = reaper.GetExtState(band.SECTION, "user")
+  local list = require("services").join_asks(me)
+  local skip = band.ext_json(band.SECTION, "join skipped") or {}
+  local out = {}
+  for _, d in ipairs(list) do
+    local t = lets()
+    if showing(d, skip) and d.folder and t.dev[d.id] then
+      local ends = t.dev[d.id] ~= true and t.dev[d.id] or nil
+      t.dev[d.id] = nil -- (the one press covers the studio they were invited to; another one later asks again)
+      save_lets(t)
+      let_in(d, me, ends)
+    elseif showing(d, skip) then
+      local ends, inv = tools.join_guest_ends(d)
+      out[#out + 1] = { key = d.id .. (d.folder or ""), id = d.id, name = tostring(d.name), folder = d.folder, band = d.band, root = d.root,
+        address = tostring(d.address or ""), text = tools.join_words(d), guest = require("removal").when(ends, os.time()), by_invite = inv and true or nil }
+    end
+  end
+  local s = #out > 0 and band.json_encode(out) or ""
+  if s ~= reaper.GetExtState(band.SECTION, "join asks") then reaper.SetExtState(band.SECTION, "join asks", s, false) end
+end
+-- The asks Autostart last saw, still to answer (one let in or skipped since drops out at once). -> { { key, id, name, folder, band, root, text, guest } }
+function tools.join_list()
+  local raw = reaper.GetExtState(band.SECTION, "join asks")
+  local l = raw ~= "" and band.json_decode(raw)
+  local skip, out = band.ext_json(band.SECTION, "join skipped") or {}, {}
+  for _, d in ipairs(type(l) == "table" and l or {}) do
+    if type(d) == "table" and type(d.id) == "string" and type(d.key) == "string" and showing(d, skip) then out[#out + 1] = d end
+  end
+  return out
+end
+-- The web view's answer to one of them, by its key: only an ask Autostart saw in Syncthing's list can be answered (a page can't name a device).
+-- -> the ask answered, or nil.
+function tools.join_answer(key, what)
+  for _, d in ipairs(tools.join_list()) do
+    if d.key == key then return tools.join_press(d, what) and d or nil end
+  end
+end
 function tools.join_requests(ctx, ImGui)
-  band.try("joins.tick", require("joins").tick) -- (invitations: an ask over the link let in, a joiner's ask sent again. At most once a second)
   local me = reaper.GetExtState(band.SECTION, "user")
   if reaper.time_precise() - asked_at > 2 then asked_at, asking = reaper.time_precise(), require("services").join_asks(me) end
   if not asking[1] then return end
   local skip = band.ext_json(band.SECTION, "join skipped") or {}
   for _, d in ipairs(asking) do
-    if not skip[d.id] and reaper.time_precise() - (let_at[d.id .. (d.folder or "")] or -math.huge) > 40 and d.folder and let_device[d.id] then
-      -- (as a guest, if that's how the first press let them connect: "guest", the invitation's time found now that their studio is known.
-      -- A day was stored at the first press, before the studio was known, so "1 month" ended after a day. Review, 0.58.96)
-      local ends = let_device[d.id] ~= true and let_device[d.id] or nil
-      let_device[d.id] = nil -- (the one press covers the studio they were invited to; another one later asks again)
-      let_in(d, me, ends)
-    elseif not skip[d.id] and reaper.time_precise() - (let_at[d.id .. (d.folder or "")] or -math.huge) > 40 then
+    if showing(d, skip) and not (d.folder and lets().dev[d.id]) then -- (one Autostart lets in by itself isn't asked about)
       -- (buttons first: the words pushed them off a narrow panel)
       ImGui.SetCursorPosX(ctx, math.max(ImGui.GetCursorPosX(ctx), 16)) -- (no project open, there is no margin here: Mac, 0.52.5)
-      if ImGui.SmallButton(ctx, "Let " .. tostring(d.name) .. " in##" .. d.id .. (d.folder or "")) then let_in(d, me) end
+      if ImGui.SmallButton(ctx, "Let " .. tostring(d.name) .. " in##" .. d.id .. (d.folder or "")) then tools.join_press(d, "let") end
       ImGui.SetItemTooltip(ctx, "Only if you know who this is: anyone with your invitation can ask.")
       ImGui.SameLine(ctx)
-      -- (until what the guest invitation said, else a day: James, 0.58.82)
       local removal = require("removal")
       if d.folder and (not invites_at[d.root] or reaper.time_precise() - invites_at[d.root] > 2) then invites_at[d.root], invites_of[d.root] = reaper.time_precise(), removal.invites(d.root) end
-      local inv = d.folder and removal.invite_for(invites_of[d.root] or {}, os.time())
-      local ends = inv and inv.ends or os.time() + removal.DAY
-      if ImGui.SmallButton(ctx, "Guest until " .. removal.when(ends, os.time()) .. "##" .. d.id .. (d.folder or "")) then let_in(d, me, ends) end
+      local ends, inv = tools.join_guest_ends(d, invites_of[d.root] or {})
+      if ImGui.SmallButton(ctx, "Guest until " .. removal.when(ends, os.time()) .. "##" .. d.id .. (d.folder or "")) then tools.join_press(d, "guest", invites_of[d.root] or {}) end
       ImGui.SetItemTooltip(ctx, "A guest: let in now, and every computer stops syncing with theirs " .. removal.when(ends, os.time()) ..
         (inv and " (as the guest invitation said)" or "") .. ". Their copy stays with them. Guests in Who's here can end it early or give them longer.")
       ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "Not my collaborator##" .. d.id .. (d.folder or "")) then -- (one computer asking for two studios: two the same. Review, 0.59.14)
-        skip[d.id] = true
-        band.set_ext_json(band.SECTION, "join skipped", skip, false)
-        require("services").dismiss_pending(d.id) -- (only hidden, it came back at every restart)
-      end
+      if ImGui.SmallButton(ctx, "Not my collaborator##" .. d.id .. (d.folder or "")) then tools.join_press(d, "skip") end
       ImGui.SetItemTooltip(ctx, "Dismiss this request. Nothing is shared with it. It only comes back if that computer asks again.")
       ImGui.SameLine(ctx)
       ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-      local out, from
-      for _, x in ipairs(d.folder and { { root = d.root, name = d.band } } or band.bands()) do
-        out = out or require("removal").who_was(x.root, d.id)
-        from = from or (out and x.name)
-      end
-      ImGui.TextWrapped(ctx, out and string.format("%s was taken out of %s, and their computer is still asking. Ignore this unless you've invited them back.", out, from)
-        or d.folder and string.format("%s's computer wants to join %s.", tostring(d.name), d.band)
-        or string.format("%s's computer is asking to join a studio of yours. It says which once it's let in.", tostring(d.name)))
+      ImGui.TextWrapped(ctx, tools.join_words(d))
       ImGui.PopStyleColor(ctx)
       ImGui.SetItemTooltip(ctx, string.format("Syncthing device %s, from %s.", d.id:sub(1, 7), tostring(d.address)))
     end
@@ -527,19 +597,25 @@ function tools.removed_bar(ctx, ImGui)
   ImGui.PopStyleColor(ctx)
 end
 
--- A print that didn't come out (lib/prints.lua prints.problem), until dismissed or half an hour old.
-function tools.print_problem_bar(ctx, ImGui)
+-- A print that didn't come out (lib/prints.lua prints.problem), until dismissed or half an hour old. -> what it says, or nil.
+function tools.print_problem_note()
   local pp = band.ext_json(band.SECTION, "print problem")
-  if not (pp and pp.text) or (pp.at and os.time() - pp.at > 1800) then return end
-  if ImGui.SmallButton(ctx, "OK##printproblem") then reaper.DeleteExtState(band.SECTION, "print problem", false) end
+  if not (pp and pp.text) or (pp.at and os.time() - pp.at > 1800) then return nil end
+  return tostring(pp.text) .. ((pp.n or 1) > 1 and string.format("  (%d print problems lately)", pp.n) or "")
+end
+-- Its OK (retry false) or Try again (true), the panel's and the web view's (lib/webnotes.lua).
+function tools.print_problem_answer(retry)
+  if retry then reaper.SetExtState(band.SECTION, "prints retry", tostring(os.time()), false) end -- (Live sync clears what it gave up on, at its next pass: lib/prints.lua)
+  reaper.DeleteExtState(band.SECTION, "print problem", false)
+end
+function tools.print_problem_bar(ctx, ImGui)
+  local said = tools.print_problem_note()
+  if not said then return end
+  if ImGui.SmallButton(ctx, "OK##printproblem") then tools.print_problem_answer(false) end
   ImGui.SetItemTooltip(ctx, "Hide this. Every print problem is also in Settings > Console.")
   ImGui.SameLine(ctx)
-  if ImGui.SmallButton(ctx, "Try again##printproblem") then -- (Live sync clears what it gave up on, at its next pass: lib/prints.lua)
-    reaper.SetExtState(band.SECTION, "prints retry", tostring(os.time()), false)
-    reaper.DeleteExtState(band.SECTION, "print problem", false)
-  end
+  if ImGui.SmallButton(ctx, "Try again##printproblem") then tools.print_problem_answer(true) end
   ImGui.SetItemTooltip(ctx, "Tries every print that failed again, now.")
-  local said = tostring(pp.text) .. ((pp.n or 1) > 1 and string.format("  (%d print problems lately)", pp.n) or "")
   ImGui.SameLine(ctx)
   if ImGui.CalcTextSize(ctx, said) + 16 > ImGui.GetContentRegionAvail(ctx) then ImGui.NewLine(ctx) end
   ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
@@ -556,37 +632,75 @@ function tools.toast_words(l)
   end
   return l
 end
-function tools.put_back_bar(ctx, ImGui, song, use_mine, may, claim)
+-- Routine counts don't pop up: they flashed by all session (UX review, 0.59.14). Pure.
+function tools.toast_routine(l)
+  for _, r in ipairs({ "change(s) went to the others", "went to the others", "from the others (", " copy up to date (", "caught up on ",
+      "Syncthing's studio folder tuned", "Syncthing is answering" }) do
+    if l:find(r, 1, true) then return true end
+  end
+  return false
+end
+-- The line to say of what's new in the log (newest first) since `before`: the newest that isn't routine, else the newest. A routine count
+-- doesn't push out what's being said: a first comp's warning lasted an instant (Mac 0.42.27), and both can arrive between two looks, the count
+-- on top (Mac, 0.45.0). Pure.
+function tools.toast_pick(log, before)
+  for _, l in ipairs(log) do
+    if l == before then break end
+    if not tools.toast_routine(l) then return l end
+  end
+  return log[1]
+end
+-- An edit of yours that was undone, and why (sync.put_back), for this song, until dismissed or ten minutes old. -> it, or nil.
+function tools.put_back_note(song)
   local pb = band.ext_json(band.SECTION, "put back")
-  if not (pb and pb.text) then return end
-  if pb.song and song and pb.song ~= song then return end -- (another song's, in another tab: laptop, 0.42.4)
-  if pb.at and os.time() - pb.at > 600 then return end -- (old news: it's still in Setup > Console. Mac, 0.42.4)
-  if ImGui.SmallButton(ctx, "OK##putback") then reaper.DeleteExtState(band.SECTION, "put back", false) end -- (first: a panel docked short showed the text, and no way to dismiss it)
+  if not (pb and pb.text) then return nil end
+  if pb.song and song and pb.song ~= song then return nil end -- (another song's, in another tab: laptop, 0.42.4)
+  if pb.at and os.time() - pb.at > 600 then return nil end -- (old news: it's still in Setup > Console. Mac, 0.42.4)
+  return pb
+end
+-- Its words, and the clash's changes Use mine would put back (or nil). Pure.
+function tools.put_back_words(pb)
+  local mine = type(pb.mine) == "table" and pb.mine[1] and pb.mine or nil
+  return mine and tostring(pb.text) or (tostring(pb.text) .. ((pb.n or 1) > 1 and string.format("  (%d edits not sent)", pb.n) or "")), mine
+end
+-- Its answers, the panel's and the web view's (lib/webnotes.lua): "ok", "claim" (claim(name) makes it yours), "mine" (use_mine(list) puts
+-- yours back; may(name): you may change it). -> words for the log, or nil when it wasn't one it offers.
+function tools.put_back_press(pb, what, use_mine, may, claim)
+  if what == "ok" then reaper.DeleteExtState(band.SECTION, "put back", false); return "" end
+  if what == "claim" and claim and type(pb.claim) == "string" then
+    claim(pb.claim)
+    reaper.DeleteExtState(band.SECTION, "put back", false)
+    return pb.claim .. " is yours now: edit it again and it goes to everyone"
+  end
+  local _, mine = tools.put_back_words(pb)
+  if what == "mine" and mine and use_mine then
+    for _, m in ipairs(mine) do if not may(m.name or "") then return "it's theirs to change: they've claimed it, or it's the driver's" end end
+    local said = use_mine(mine)
+    reaper.DeleteExtState(band.SECTION, "put back", false)
+    return said
+  end
+end
+function tools.put_back_bar(ctx, ImGui, song, use_mine, may, claim)
+  local pb = tools.put_back_note(song)
+  if not pb then return end
+  if ImGui.SmallButton(ctx, "OK##putback") then tools.put_back_press(pb, "ok") end -- (first: a panel docked short showed the text, and no way to dismiss it)
   ImGui.SetItemTooltip(ctx, "Hide this. Every edit that wasn't sent is also in Settings > Console.")
   if claim and type(pb.claim) == "string" then -- (the way out, right here: it was on another card. UX review, 0.58.47)
     ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Claim " .. pb.claim .. "##putback") then
-      claim(pb.claim)
-      reaper.DeleteExtState(band.SECTION, "put back", false)
-      band.log(pb.claim .. " is yours now: edit it again and it goes to everyone")
-    end
+    if ImGui.SmallButton(ctx, "Claim " .. pb.claim .. "##putback") then band.log(tools.put_back_press(pb, "claim", nil, nil, claim)) end
     ImGui.SetItemTooltip(ctx, "Makes " .. pb.claim .. " yours: only you can change it, whoever's driving. Then make your edit again.")
   end
-  local mine = type(pb.mine) == "table" and pb.mine[1] and pb.mine
+  local said, mine = tools.put_back_words(pb)
   if mine and use_mine then -- (a clash yours lost: straight back from here, not by way of the Restore page: James)
     ImGui.SameLine(ctx)
     local yours = true
     for _, m in ipairs(mine) do yours = yours and may(m.name or "") end
     ImGui.BeginDisabled(ctx, not yours)
-    if ImGui.SmallButton(ctx, #mine > 1 and string.format("Use mine (%d)##putback", #mine) or "Use mine##putback") then
-      use_mine(mine)
-      reaper.DeleteExtState(band.SECTION, "put back", false)
-    end
+    if ImGui.SmallButton(ctx, #mine > 1 and string.format("Use mine (%d)##putback", #mine) or "Use mine##putback") then tools.put_back_press(pb, "mine", use_mine, may) end
     ImGui.EndDisabled(ctx)
     ImGui.SetItemTooltip(ctx, yours and "Puts yours back, for everyone, as a new change. Theirs stays on the Restore page."
       or "It's theirs to change: they've claimed it, or it's the driver's. Ask them, or use the suggestion they'll see if you change it again.")
   end
-  local said = mine and tostring(pb.text) or (tostring(pb.text) .. ((pb.n or 1) > 1 and string.format("  (%d edits not sent)", pb.n) or ""))
   -- (beside the buttons when it fits, as in a short docker that's all the room there is. Wrapped beside them it ran under its own OK: Mac, 0.57.6)
   ImGui.SameLine(ctx)
   if ImGui.CalcTextSize(ctx, said) + 16 > ImGui.GetContentRegionAvail(ctx) then ImGui.NewLine(ctx) end

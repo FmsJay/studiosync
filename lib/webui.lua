@@ -162,6 +162,7 @@ webui.ACTIONS.draw = true -- (the drawing layer over the Project and Mixer pages
 webui.ACTIONS.nav = true -- (Open in REAPER / Open in the browser, from a page on this computer only: lib/webenv.lua, rt-ui1)
 webui.ACTIONS.session = true -- (Session: who can edit, claims, the person menu, Local mixing, live ideas, and Rooms': lib/websession.lua, lib/webrooms.lua, rt-ui6)
 webui.ACTIONS.settings = true -- (Settings: This computer, Studio, Devices, Advanced; changes only from a page on this computer. lib/websettings.lua, rt-ui10b)
+webui.ACTIONS.notes = true -- (the bell and the strip: the panel's bars' answers, Undo / Redo, Sync and exit; this computer's page only. lib/webnotes.lua, rt-notes)
 function webui.parse_action(s)
   local a = type(s) == "string" and s ~= "" and band.json_decode(s)
   if type(a) ~= "table" or type(a.topic) ~= "string" or not webui.ACTIONS[a.topic] then return nil end
@@ -286,6 +287,10 @@ function webui.tick(proj, cfg, b, handlers)
       local said = require("websession").action(proj, cfg, b, a, reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1)
       if said then band.log(said) end
     end
+    if topic == "notes" then -- (lib/webnotes.lua, rt-notes)
+      local said = require("webnotes").action(proj, cfg, b, a, reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1)
+      if said then band.log(said) end
+    end
   end
   local now = reaper.time_precise()
   do -- a phone that started the band and went quiet mid-take: its start stopped, looking or not (lib/phonerec.lua)
@@ -300,6 +305,7 @@ function webui.tick(proj, cfg, b, handlers)
   was_looking = look
   chat.web_tick(cfg, b, publish, now, look) -- (DMs, channels, unread counts and files on their way: lib/page_chat.lua, lib/chatfiles.lua)
   require("ai").tick(proj, cfg, b, publish, now) -- (AI runs: the panel's yes, asks running out, jobs finishing, looking or not: lib/ai.lua)
+  require("webnotes").tick(proj, cfg, b, publish, now, look) -- (the bell and the strip while a page looks; Sync and exit's steps either way: lib/webnotes.lua, rt-notes)
   if not look then return end
   -- what this computer's REAPER has open and is doing, and a REAPER action's "show this tab" (lib/webenv.lua, rt-ui1)
   require("webenv").tick(proj, cfg, b, publish, now, nil, published.health and published.health:match('"worst":"(%a+)"'))

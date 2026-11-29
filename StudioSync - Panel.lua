@@ -1328,7 +1328,6 @@ end
 local rooms = require("rooms")
 -- The Rooms page: lib/page_rooms.lua (set up with ui.env, below).
 local page_rooms = require("page_rooms")
-local live_running = page_rooms.live_running
 
 -- Docked wide and short (a bottom docker), a page's parts stand side by side as columns, each scrolling up and down on
 -- its own, and the page scrolls sideways when they don't all fit; otherwise they come one under the other.
@@ -3066,20 +3065,9 @@ function F.bars(t)
   if newest ~= tools.toast_newest then
     local before = tools.toast_newest
     tools.toast_newest = newest
-    -- (a routine count doesn't push out what's being said: a first comp's warning lasted an instant, Mac 0.42.27. Both can arrive
-    -- between two frames, the count on top, so this looks through all that's new: Mac, 0.45.0)
-    -- (routine counts don't pop up: they flashed by all session. UX review, 0.59.14)
-    local routine = function(l)
-      for _, r in ipairs({ "change(s) went to the others", "went to the others", "from the others (", " copy up to date (", "caught up on ",
-          "Syncthing's studio folder tuned", "Syncthing is answering" }) do
-        if l:find(r, 1, true) then return true end
-      end
-    end
-    local say = newest
-    for _, l in ipairs(log) do
-      if l == before then break end
-      if not routine(l) then say = l; break end
-    end
+    -- (which line, and routine counts: lib/tools.lua toast_pick / toast_routine, the web view's toasts' too: lib/webnotes.lua, rt-notes)
+    local routine = tools.toast_routine
+    local say = tools.toast_pick(log, before)
     local saying = tools.toast_at and reaper.time_precise() - tools.toast_at < 6
     local kept = band.ext_json(band.SECTION, "put back")
     local in_bar = kept and kept.text and say and say:find(kept.text, 1, true) -- (the bar says it and stays: Mac, 0.57.6)
@@ -3116,24 +3104,11 @@ function F.bars(t)
     ImGui.PopStyleColor(ctx)
     if just_looked[proj] ~= tostring(reaper.GetTrack(proj, 0)) then
       if ImGui.SmallButton(ctx, "Open as a side room") then
-        local p, what = rooms.from_backup(proj, cfg, b)
+        -- (the room, its Live sync, this tab closed: lib/webnotes.lua, the web view's note does the same. rt-notes)
+        local p, what = require("webnotes").backup_room(proj, cfg, b, dir, function(copy) just_looked[copy] = tostring(reaper.GetTrack(copy, 0)) end)
         if not p then band.msg(what) else
-          band.log("this backup is now the side room '" .. what .. "': Bring into main offers what nobody has, Send selected anything else")
-          if not live_running(p) then band.start_live(dir) end
           reaper.SetExtState(band.SECTION, "panel page", "Rooms", false)
           page_rooms.reset()
-          local copy = proj
-          reaper.defer(function() -- (its own tab goes: two of a room's tabs, and rooms.tab can't tell which is which)
-            if reaper.ValidatePtr(copy, "ReaProject*") and reaper.IsProjectDirty(copy) == 0 then
-              local front = reaper.EnumProjects(-1)
-              reaper.SelectProjectInstance(copy)
-              reaper.Main_OnCommand(40860, 0)
-              if front ~= copy then reaper.SelectProjectInstance(front) end
-            elseif reaper.ValidatePtr(copy, "ReaProject*") then -- (closing would ask to save: it's in the room now, and pressing again here would make another room)
-              just_looked[copy] = tostring(reaper.GetTrack(copy, 0))
-              band.log("the backup's tab stays open, as it has changes: they're in the room now. Close it without saving when you like")
-            end
-          end)
         end
       end
       ImGui.SetItemTooltip(ctx, "A side room with this copy in it, yours to drive. Nobody else's project changes. From there, Bring into main offers what nobody has, and Send selected sends anything you pick.")

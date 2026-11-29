@@ -300,6 +300,7 @@ function weblobby.tick()
   require("webhome").tick(front, cfg, b, publish, now) -- (profiles, home and lobby)
   require("invite").web_tick(front, cfg, b, publish, now) -- (join requests for you, Ask... and Link on the project cards)
   require("websettings").tick({ proj = front, cfg = cfg, b = b }, publish, now) -- (Settings, while a page shows it; rt-uifix1)
+  require("webnotes").tick(front, cfg, nil, publish, now, true) -- (the bell and the strip with no project: join asks, a copied project, toasts. rt-notes)
 end
 function weblobby._reset() L, A, info_memo, LS = { said = nil }, { last = nil, hold = -math.huge, on = false, at = -math.huge, published = {}, served = false, seen = -math.huge }, {}, nil end
 

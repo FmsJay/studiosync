@@ -9,6 +9,7 @@ local webroute = {}
 -- (Studio: projects, what's new, studios, pins and stages through "home"; your profile; Ask..., Link and join requests; Open in REAPER / the browser;
 -- Settings: lib/websettings.lua needs only cfg, and changes nothing unless the page is on this computer, rt-uifix1)
 webroute.FREE = { home = true, profile = true, invite = true, nav = true, settings = true }
+webroute.FREE.notes = true -- (the bell's answers that need no project: Let <device> in, print problem, a copied project; lib/webnotes.lua, rt-notes)
 
 -- topic: an action's topic; live: a Live sync runs for the front tab. -> "run", "project" (it needs a project and there's none) or "unknown". Pure
 -- but for webui.ACTIONS, the topics Live sync takes.
@@ -34,6 +35,7 @@ function webroute.run(s, c)
       return require("websettings").action({ proj = c.proj, cfg = c.cfg, b = c.b }, a, reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1, reaper.time_precise())
     end
     if topic == "invite" then return require("invite").action(c.proj, c.cfg, c.b, a) end
+    if topic == "notes" then return require("webnotes").action(c.proj, c.cfg, nil, a, reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1) end
     return require("webhome").action(c.proj, c.cfg, c.b, a)
   end
   local k = r .. "\0" .. tostring(topic)
