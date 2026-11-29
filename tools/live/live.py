@@ -157,8 +157,21 @@ def lua_path(w):
     return {"d": DEV_D, "l": DEV_L, "x": DEV_X}[w] + "/live.lua"
 
 
+_blocked = {}
+
+
+def _x_error_open():
+    """A ReaScript Error box open on LinuxBox: the hook waits behind it, so each check would sit out its whole timeout (0.66.0's Open session
+    error cost a regression run 90 minutes of no answers)."""
+    r = subprocess.run(SSH + [f"studio@{_x_ip()}", "DISPLAY=:0 xdotool search --onlyvisible --name '^ReaScript Error' 2>/dev/null | head -1"],
+                       capture_output=True, text=True, timeout=30)
+    return bool(r.stdout.strip())
+
+
 def raw_eval(w, code, timeout=30):
     """Run a Lua chunk in computer w's REAPER. -> the hook's text ("OK\\n..." or an error). Raises NoAnswer."""
+    if _blocked.get(w) and _x_error_open():
+        raise NoAnswer("LinuxBox: a ReaScript Error window is still open: not waiting on it again")
     _push(w)
     if w == "d":
         out = _eval_desktop(code, timeout)
@@ -186,6 +199,9 @@ def raw_eval(w, code, timeout=30):
         raise ValueError(w)
     out = out.replace("\r", "").strip()
     if "LVNOANSWER" in out:
+        if w == "x" and _x_error_open():
+            _blocked["x"] = True
+            raise NoAnswer("LinuxBox: a ReaScript Error window is open (a StudioSync script failed): every check there waits on it")
         raise NoAnswer(f"{NAMES[w]}: no answer in {timeout} s (REAPER not running, a dialog open, or its hook stopped)")
     if "LVBUSY" in out:
         raise NoAnswer(f"{NAMES[w]}: dev hook lock held for 10 minutes")
