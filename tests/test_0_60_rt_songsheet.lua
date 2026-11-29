@@ -208,4 +208,7 @@ for _, f in ipairs({ "beat.js", "sheet.js", "visuals.js", "sheet.css" }) do
 end
 assert(index:find('"tabs.js"', 1, true) < index:find('"beat.js"', 1, true) and index:find('"beat.js"', 1, true) < index:find('"sheet.js"', 1, true), "after tabs.js; beat.js before the pages")
 assert(read("lib/webui/sheet.js"):find("ssTabs.act('sheet'", 1, true) and read("lib/webui/beat.js"):find("ssTabs.act('sheet'", 1, true), "the pages send on their own topic")
+-- (rt-webchecks) Use this version: the button kept the focus, so the card counted as being typed in when the chosen version came back, and went
+-- on showing the other one (the file, the topic and "Edited by you" said yours; live check wcsheet s2). It lets go of the focus first
+assert(read("lib/webui/sheet.js"):find("use.addEventListener('click', () => { use.blur();", 1, true), "Use this version lets go of the focus before it sends")
 print("ok")
