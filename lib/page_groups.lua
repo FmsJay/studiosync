@@ -201,18 +201,14 @@ end
 local function leave(env, root)
   local info, me = band.info(root), env.cfg().user
   local closing = groups.role(root, me) == "owner"
-  local quiet = require("services").days_quiet(info.id)
-  local alone = #pg.live_groups() == 1
   if reaper.MB(closing and ("Close " .. info.name .. " for everyone?\n\nEvery computer stops syncing it. Everyone keeps their copy, and its projects stay open as ordinary projects.")
       or ("Leave " .. info.name .. "?\n\nThis computer stops syncing it. Your copy stays in " .. root .. ", and its projects stay open as ordinary projects. Someone can invite you again."),
       "StudioSync", 4) ~= 6 then return end
-  local ok, why
-  if closing then ok, why = groups.close(root, me)
-  else ok, why = groups.leave(root, me, alone or (quiet and quiet >= groups.QUIET_DAYS)) end
-  if not ok then return band.msg(tostring(why)) end
+  local said, why = groups.step_out(root, me, #pg.live_groups() == 1) -- (the web's Leave / Close too: rt-people2)
+  if not said then return band.msg(tostring(why)) end
   if pg.root == root then pg.root = nil end
   env.reload_cfg()
-  band.log((closing and "closed " or "left ") .. info.name .. ": your copy stays in " .. root .. " (Studios: delete it when you like)")
+  band.log(said)
 end
 
 local people_at, people_of = {}, {}
@@ -230,32 +226,11 @@ local function people_in(root)
   return people_of[root]
 end
 
--- The first-run checklist (beginner review, 0.58.62: a newcomer landed on an empty page with nothing saying what came next). Each step ticks
--- itself from what's on disk. s = { in_studio, starter, waiting, others, projects } -> { { text, done } }, or nil once all are done. Pure.
-function pg.checklist_steps(s)
-  local steps = { { "Start a studio, or paste the join code someone sent you", s.in_studio } }
-  if s.starter then
-    steps[#steps + 1] = { "Share a project: open it in REAPER, then Share at the top of Projects", s.projects }
-    steps[#steps + 1] = { "Invite someone: Invite on the studio's card, and send them what it copies", s.others }
-  else
-    steps[#steps + 1] = { "Get let in: tell whoever invited you that you've joined", s.in_studio and not s.waiting and s.others }
-    steps[#steps + 1] = { "Open a project: Projects, then double-click one", s.projects }
-  end
-  for _, x in ipairs(steps) do if not x[2] then return steps end end
-  return nil
-end
+-- The first-run checklist (beginner review, 0.58.62): its steps and state are lib/weblobby.lua's now, shared with the web's Getting started (rt-people2).
+pg.checklist_steps = function(s) return require("weblobby").checklist_steps(s) end
 function pg.checklist(env)
-  if reaper.GetExtState(band.SECTION, "checklist") == "off" then return end
   local ctx, ImGui = env.ctx, env.ImGui
-  local cfg = env.cfg()
-  local live, g = pg.live_groups(), nil
-  for _, x in ipairs(live) do if x.root == cfg.root then g = x end end
-  g = g or live[1]
-  local p = g and people_in(g.root) or { names = {}, projects = 0 }
-  local others = false
-  for _, n in ipairs(p.names) do if n ~= cfg.user then others = true end end
-  local steps = pg.checklist_steps({ in_studio = g ~= nil, starter = g == nil or (not g.waiting and groups.role(g.root, cfg.user) ~= "member"), waiting = g and g.waiting,
-    others = others, projects = p.projects > 0 })
+  local steps = require("weblobby").checklist(env.cfg(), pg.live_groups())
   if not steps then return end
   if env.card("checklist") then
     env.heading("Getting started", 15)
@@ -403,17 +378,16 @@ function pg.draw_groups(env)
     ImGui.TextDisabled(ctx, "Nothing syncs here any more. Your copy stays until you delete it.")
     for i, o in ipairs(old) do
       ImGui.PushID(ctx, "old" .. i)
-      local there = reaper.EnumerateFiles(o.root, 0) or reaper.EnumerateSubdirectories(o.root, 0)
-      local can = base ~= o.root -- (the folder this computer still counts as its current one stays, until there's another)
-      local letting_go = groups.still_leaving((band.info(o.root) or {}).id) -- (until Syncthing has let it go: a delete before that reached everyone)
-      ImGui.BeginDisabled(ctx, not there or not can or letting_go)
+      -- (not the folder this computer still counts as its current one, nor before Syncthing has let it go: the web's too, rt-people2)
+      local can, why = groups.copy_deletable(o, base)
+      ImGui.BeginDisabled(ctx, not can)
       if ImGui.SmallButton(ctx, "Delete my copy") and reaper.MB("Delete this computer's copy of " .. tostring(o.name) .. "?\n\n" .. tostring(o.root) ..
           "\n\nIt goes to the " .. (reaper.GetOS():find("^Win") and "Recycle Bin" or "Trash") .. ". Nobody else's copy is touched.", "StudioSync", 4) == 6 then
         local left = require("localcopy").delete_group(o.root)
         band.log(left > 0 and ("some of " .. tostring(o.name) .. " is still in use: restart REAPER and delete what's left of " .. tostring(o.root)) or ("deleted this computer's copy of " .. tostring(o.name)))
       end
       ImGui.EndDisabled(ctx)
-      ImGui.SetItemTooltip(ctx, can and tostring(o.root) or "This computer is still set to it: start or join another studio first.")
+      ImGui.SetItemTooltip(ctx, can and tostring(o.root) or tostring(why))
       ImGui.SameLine(ctx)
       if ImGui.SmallButton(ctx, "Keep it, hide this") then groups.forget_old(o.root) end
       ImGui.SameLine(ctx)

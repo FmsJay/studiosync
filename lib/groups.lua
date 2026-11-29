@@ -359,6 +359,29 @@ function groups.close(root, me)
   reaper.SetExtState(band.SECTION, "group closed " .. band.info(root).id, "1", true)
   return groups.leave(root, me, true)
 end
+-- Leave, or Close for the owner: the panel's Studios page and the web's Your studios (after their own question). alone: it's this computer's only
+-- live studio. -> words for the log, or nil + why. (rt-people2)
+function groups.step_out(root, me, alone)
+  local info = band.info(root)
+  local closing = groups.role(root, me) == "owner"
+  local ok, why
+  if closing then ok, why = groups.close(root, me)
+  else
+    local quiet = require("services").days_quiet(info.id)
+    ok, why = groups.leave(root, me, alone or (quiet and quiet >= groups.QUIET_DAYS))
+  end
+  if not ok then return nil, why end
+  return (closing and "closed " or "left ") .. info.name .. ": your copy stays in " .. root .. " (Studios: delete it when you like)"
+end
+-- May this computer's copy of a studio it left (o: one of groups.old()) be deleted now? base: the studio this computer is set to. -> true, or
+-- false + why. (rt-people2: the panel's greyed button's reasons)
+function groups.copy_deletable(o, base)
+  if type(o) ~= "table" or type(o.root) ~= "string" then return false, "no such studio here" end
+  if base == o.root then return false, "This computer is still set to it: start or join another studio first." end
+  if groups.still_leaving((band.info(o.root) or {}).id) then return false, "Syncthing is still letting it go: try again in a minute." end
+  if not (reaper.EnumerateFiles(o.root, 0) or reaper.EnumerateSubdirectories(o.root, 0)) then return false, "Nothing of it is left here." end
+  return true
+end
 
 -- Does the studio's closed.json count: naming the owner, and written (as Syncthing says) by the pinned owner's computer, or this one while its
 -- person is the owner? -> true and the file's table, or false. The answer is kept per file as read; "not yet" is asked again after 30 s

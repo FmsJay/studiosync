@@ -1132,12 +1132,20 @@ function services.studio_net(root)
   return want and want.suffix or select(2, services.tailnet_now())
 end
 function services.copy_guest_invite(my_id, info, ctx, ImGui, root, ends)
+  local text, parts = services.guest_invite(my_id, info, root, ends)
+  if not text then return end
+  require("tools").show_invite(text, info, ctx, ImGui, parts)
+  return true
+end
+-- A guest's invitation text with a Tailscale guest key for the studio's network (its policy checked first, in REAPER's own boxes), or without
+-- Tailscale when this computer has no token for it. -> the text and its parts for tools.invite_token, or nil (cancelled or failed: said in the
+-- log). The panel's window and the web's Invite a collaborator (rt-people2).
+function services.guest_invite(my_id, info, root, ends)
   local net = services.studio_net(root)
   if services.tailscale_token(net) == "" then -- (it refused any invitation: one without Tailscale now, and said. Review, 0.58.95)
     band.log("no Tailscale access token for this studio's network" .. (net and (" (" .. net .. ")") or "") ..
       ", so this invitation leaves Tailscale out: add that network's token under " .. require("live").PLACES.token_admin .. " (owner and admins) or " .. require("live").PLACES.token_member .. " to put guests on it")
-    require("tools").show_invite(services.invite_text(my_id, info), info, ctx, ImGui, { id = my_id, guest = true }) -- (guest: a signed invitation lets them in as one. lib/joins.lua)
-    return true
+    return services.invite_text(my_id, info), { id = my_id, guest = true } -- (guest: a signed invitation lets them in as one. lib/joins.lua)
   end
   -- (a guest reaches the whole tailnet unless the policy limits them: checked first, as Set up the tags reads it, and said plainly. Security review, 0.58.78)
   local text, err = services.tailscale_policy(net)
@@ -1169,9 +1177,8 @@ function services.copy_guest_invite(my_id, info, ctx, ImGui, root, ends)
   local key, why = services.tailscale_guest_key(ends, net)
   if not key then band.log("couldn't make a guest invitation: " .. tostring(why)); return end
   if root then pcall(require("groups").set_tailnet, root) end -- (the network the guest joins is this studio's)
-  require("tools").show_invite(services.invite_text(my_id, info, key), info, ctx, ImGui, { id = my_id, key = key })
-  band.log("a guest invitation is on your clipboard: it also puts their computer on your Tailscale network until " .. require("removal").when(ends or os.time() + 86400, os.time()) .. " (no account needed)")
-  return true
+  band.log("a guest invitation with a Tailscale key: it also puts their computer on your Tailscale network until " .. require("removal").when(ends or os.time() + 86400, os.time()) .. " (no account needed)")
+  return services.invite_text(my_id, info, key), { id = my_id, key = key }
 end
 -- ---- Tailscale accounts: someone in two studios can be on two Tailscale networks, but a computer is on one at a time (Tailscale keeps
 -- the others signed in, and its menu, or `tailscale switch`, moves between them). Each studio says which network it uses (groups.tailnet);

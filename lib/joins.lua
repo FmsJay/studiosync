@@ -397,17 +397,18 @@ function joins.admitted(root, id, now)
     end
   end
 end
--- Revoked: its record goes, so the computer that made it finds none and refuses it. Owner and admins (Settings).
+local list_at, list_of = {}, {} -- (joins.list's: read at most every 5 s)
+-- Revoked: its record goes, so the computer that made it finds none and refuses it. Owner and admins (Settings, the web's People).
 function joins.revoke(root, id)
   if not tostring(id):match("^%x+$") then return end
   band.remove(record_path(root, id))
+  list_at[root] = nil -- (the list shows it gone at once: rt-people2)
   -- (and out of this computer's open ones: kept there, the public ask channel stayed open up to 2 days for nothing. LinuxBox join test, rt)
   local open = band.ext_json(band.SECTION, "joins open") or {}
   if open[id] then open[id] = nil; band.set_ext_json(band.SECTION, "joins open", open, true) end
 end
 -- Open invitations and those used lately, for Settings: { { id, role, by, ends, used } }, read at most every 5 s. (Shown as written: whether
 -- one lets anyone in is decided where it's used, from its record as Syncthing says who wrote it.)
-local list_at, list_of = {}, {}
 function joins.list(root, now)
   if list_at[root] and reaper.time_precise() - list_at[root] < 5 then return list_of[root] end
   local out = {}

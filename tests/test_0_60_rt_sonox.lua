@@ -291,7 +291,8 @@ assert(ls:find('pcall(require("livex").status_part, proj)', 1, true) and ls:find
 local lsrc = src("lib/liveaudio.lua")
 assert(lsrc:find('pcall(require("livex").mix_host, cfg, b, hub, users, st, S)', 1, true) and lsrc:find('pcall(require("livex").their_tick, proj, st)', 1, true), "live audio's tick")
 local tools = src("lib/tools.lua")
-assert(tools:find("function tools.open_guest_invite(ctx, ImGui, root, no_ts)", 1, true) and tools:find("if not guest_pick.no_ts and services.has_token_for", 1, true),
+assert(tools:find("function tools.open_guest_invite(ctx, ImGui, root, no_ts)", 1, true) and tools:find("tools.guest_invite(root, my_id, ends, songs, guest_pick.no_ts, now)", 1, true)
+  and tools:find("if not no_ts and services.has_token_for", 1, true), -- (the window's body is tools.guest_invite since rt-people2)
   "no Tailscale key in a guest-without-Tailscale invitation")
 local ph = src("lib/page_hear.lua")
 assert(ph:find('la.hold("talkback", not talking and "latch" or nil, name)', 1, true), "Produce's Talk is built-in talkback")

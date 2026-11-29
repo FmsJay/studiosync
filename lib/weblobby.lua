@@ -132,11 +132,96 @@ local function studio_info(root, user, now)
   info_memo[root] = c
   return c
 end
+-- ---- Getting started (the panel's first-run checklist, lib/page_groups.lua: its steps and state live here now, rt-people2) -----------------
+-- Each step ticks itself from what's on disk (beginner review, 0.58.62). s = { in_studio, starter, waiting, others, projects } -> { { text,
+-- done } }, or nil once all are done. Pure.
+function weblobby.checklist_steps(s)
+  local steps = { { "Start a studio, or paste the join code someone sent you", s.in_studio } }
+  if s.starter then
+    steps[#steps + 1] = { "Share a project: open it in REAPER, then Share at the top of Projects", s.projects }
+    steps[#steps + 1] = { "Invite someone: Invite on the studio's card, and send them what it copies", s.others }
+  else
+    steps[#steps + 1] = { "Get let in: tell whoever invited you that you've joined", s.in_studio and not s.waiting and s.others }
+    steps[#steps + 1] = { "Open a project: Projects, then double-click one", s.projects }
+  end
+  for _, x in ipairs(steps) do if not x[2] then return steps end end
+  return nil
+end
+-- cfg: { root, user } (or nil); list: the live studios. -> the steps for the studio worked in (or the first), or nil: all done, or hidden.
+function weblobby.checklist(cfg, list)
+  if reaper.GetExtState(band.SECTION, "checklist") == "off" then return nil end
+  local user = cfg and cfg.user or reaper.GetExtState(band.SECTION, "user")
+  list = list or weblobby.live_studios()
+  local g
+  for _, x in ipairs(list) do if cfg and x.root == cfg.root then g = x end end
+  g = g or list[1]
+  local i = g and studio_info(g.root, user, reaper.time_precise()) or { people = {}, projects = 0 }
+  local others = false
+  for _, n in ipairs(i.people) do if n ~= user then others = true end end
+  return weblobby.checklist_steps({ in_studio = g ~= nil, starter = g == nil or (not g.waiting and i.role ~= "member"), waiting = g and g.waiting,
+    others = others, projects = i.projects > 0 })
+end
+
+-- ---- an invitation or invite link, to the page that asked only (rt-people2) ------------------------------------------------------------------
+-- A join code carries the studio's Syncthing id (and a guest's Tailscale key), an invite link a code that lets one computer in: never on a topic
+-- another device can read (/api/state is readable with the studio's web token). The asking page sends a one-time pad of random bytes with its
+-- action (a POST to 127.0.0.1, read by nobody else); the text goes on the lobby topic only XORed with it, for BOX_FOR seconds.
+weblobby.PAD_MAX = 6000 -- bytes in a pad (hex in the action: under the extension's 16 KB action limit)
+weblobby.BOX_FOR = 120
+-- text, pad (hex, at least as long as the text) -> the boxed text in hex, or nil for a bad or short pad. Pure.
+function weblobby.box(text, pad)
+  if type(text) ~= "string" or type(pad) ~= "string" or #pad % 2 == 1 or #pad > 2 * weblobby.PAD_MAX or #pad < 2 * #text or pad:find("[^%x]") then return nil end
+  local out = {}
+  for i = 1, #text do out[i] = string.format("%02x", text:byte(i) ~ tonumber(pad:sub(2 * i - 1, 2 * i), 16)) end
+  return table.concat(out)
+end
+
+-- ---- Studio > People: invite, invitations, guests (the panel's Invite a collaborator, Settings > Studio > Invitations, Guests) -----------------
+-- cfg: the studio shown. -> { studio, may, my_id, links, guests = { { user, device, ends } }, invites = { { id, role, by, ends, used } },
+-- guest_for = { { label, days } }, songs }: nothing secret (no code, no token, no key).
+function weblobby.people(cfg, now)
+  local groups, removal = require("groups"), require("removal")
+  local okm, may = pcall(groups.may_manage, cfg.root, cfg.user)
+  local okl, host = pcall(function() return require("joins").can_make(cfg.root) end)
+  local out = { studio = band.info(cfg.root).name, may = okm and may or nil, my_id = require("services").my_device_id() ~= nil or nil,
+    links = okl and host ~= nil or nil, guests = {}, invites = {}, guest_for = {}, songs = {} }
+  for _, g in ipairs(require("tools").guests(cfg.root)) do out.guests[#out.guests + 1] = { user = tostring(g.user), device = tostring(g.device), ends = removal.when(g.ends, now) } end
+  for _, r in ipairs(require("joins").list(cfg.root, now)) do
+    out.invites[#out.invites + 1] = { id = r.id, role = r.role, by = r.by, ends = removal.when(r.ends, now),
+      used = r.used and (band.clean(tostring(r.used.name or "")) ~= "" and band.clean(tostring(r.used.name)) or "a collaborator") or nil }
+  end
+  for _, c in ipairs(removal.GUEST_FOR) do out.guest_for[#out.guest_for + 1] = { label = c[1], days = c[2] } end
+  for k, s in ipairs(band.songs({ root = cfg.root, user = "" })) do if k <= 200 then out.songs[#out.songs + 1] = s end end
+  return out
+end
+
 local L = { said = nil }
 function weblobby.build(cfg, now)
   local list = weblobby.live_studios()
-  return weblobby.model(list, cfg and cfg.root, cfg and cfg.user, function(root) return studio_info(root, cfg.user, now) end,
+  local m = weblobby.model(list, cfg and cfg.root, cfg and cfg.user, function(root) return studio_info(root, cfg.user, now) end,
     L.said and os.time() - L.said.at < weblobby.SAID_FOR and L.said or nil)
+  -- (each its own pcall: one that can't be read leaves the rest. rt-people2)
+  local okc, steps = pcall(weblobby.checklist, cfg, list)
+  if okc and steps then
+    m.checklist = {}
+    for _, x in ipairs(steps) do m.checklist[#m.checklist + 1] = { text = x[1], done = x[2] and true or nil } end
+  end
+  local okd, drive = pcall(require, "drive")
+  if okd then pcall(function() m.drive = { label = drive.label(drive.service() ~= "" and drive.service() or "google"), on = drive.wanted() } end) end
+  pcall(function()
+    local groups, base, old = require("groups"), reaper.GetExtState(band.SECTION, "sync_root"), {}
+    for _, o in ipairs(groups.old()) do
+      local can, why = groups.copy_deletable(o, base)
+      old[#old + 1] = { key = band.code_hash(tostring(o.root)), name = tostring(o.name or "?"), can = can or nil, why = not can and why or nil }
+    end
+    m.old = old
+  end)
+  if cfg then
+    local okp, p = pcall(weblobby.people, cfg, os.time())
+    m.people = okp and p or nil
+  end
+  if L.box and os.time() - L.box.at < weblobby.BOX_FOR then m.box = L.box end
+  return m
 end
 
 -- ---- what the page sends: { topic = "home", lobby = { ... } } -------------------------------------------------------------------------------
@@ -151,10 +236,139 @@ local function run_script(name)
   reaper.Main_OnCommand(id, 0)
   return true
 end
+-- ---- People's and Your studios' own (rt-people2): each through the panel's call -----------------------------------------------------------
+local LOCAL_ONLY = { "invite", "link", "revoke", "guest_end", "rename", "leave", "delete", "keep", "checklist" }
+local function find_studio(id)
+  for _, g in ipairs(weblobby.live_studios()) do if tostring(g.id) == id then return g end end
+end
+local function find_old(key)
+  for _, o in ipairs(require("groups").old()) do if type(key) == "string" and band.code_hash(tostring(o.root)) == key then return o end end
+end
+-- The page's request id and pad, checked. -> id, pad, or nil + why.
+local function asker(r)
+  local id, pad = r.id, r.pad
+  if type(id) ~= "string" or not id:match("^%w+$") or #id > 40 then return nil, "the web page's request had no id" end
+  if type(pad) ~= "string" or #pad > 2 * weblobby.PAD_MAX or pad:find("[^%x]") then return nil, "the web page's request had no pad to send it back in" end
+  return id, pad
+end
+local function boxed(id, pad, text, what)
+  local box = weblobby.box(text, pad)
+  if not box then return false, "the invitation is longer than the page's pad: nothing sent" end
+  L.box = { id = id, box = box, what = what, at = os.time() }
+  if reaper.CF_SetClipboard then band.copy(text) end -- (on this computer's clipboard too, as the panel's window does; the log says only "copied")
+  return true
+end
+function weblobby.people_act(cfg, x)
+  local groups, now = require("groups"), os.time()
+  if x.invite ~= nil then -- { kind = "member" | "guest", who = "new" | "has" | "both", days, date, songs, again, id, pad }
+    local r = type(x.invite) == "table" and x.invite or {}
+    local id, pad = asker(r)
+    if not id then return false, pad end
+    local who = (r.who == "new" or r.who == "has") and r.who or nil
+    local info = band.info(cfg.root)
+    if r.again == true then -- (the same invitation for someone else: "who is it for" changed, no new token. The panel's window's radio buttons)
+      local inv = L.inv
+      if not (inv and inv.root == cfg.root and now - inv.at < 600) then return false, "make the invitation again: that one is gone" end
+      local ok, why = boxed(id, pad, require("services").invite_text(inv.parts.id, info, inv.parts.key, who, inv.parts.token or nil), "invite")
+      return ok, ok and "the invitation, put for " .. (who == "new" and "someone new" or who == "has" and "someone with StudioSync" or "either") or why
+    end
+    local services, tools = require("services"), require("tools")
+    local my_id = services.my_device_id()
+    if not my_id then return false, "Waiting for Syncthing: it has to be running here to make an invitation" end
+    local parts
+    if r.kind == "guest" then
+      local ends
+      if type(r.date) == "string" and r.date ~= "" then ends = require("removal").parse_day(r.date:sub(1, 20), now)
+      else for _, c in ipairs(require("removal").GUEST_FOR) do if c[2] == r.days then ends = now + c[2] * require("removal").DAY end end end
+      if not ends then return false, "a guest invitation needs when their time ends: a choice, or a future day as YYYY-MM-DD" end
+      local songs
+      if type(r.songs) == "table" then
+        songs = {}
+        for _, s in ipairs(r.songs) do if #songs < 200 and str(s) and known_song(cfg, s) then songs[#songs + 1] = s end end
+        if #songs == 0 then return false, "tick the projects the guest sees, or pick Every project" end
+        table.sort(songs)
+      end
+      local text
+      text, parts = tools.guest_invite(cfg.root, my_id, ends, songs, nil, now)
+      if not text then return false, "no guest invitation: the log says why" end
+    else
+      parts = { id = my_id }
+      tools.invite_token(services.invite_text(my_id, info), info, parts)
+    end
+    L.inv = { root = cfg.root, parts = parts, at = now }
+    local ok, why = boxed(id, pad, services.invite_text(parts.id, info, parts.key, who, parts.token or nil), "invite")
+    if not ok then return false, why end
+    return true, "an invitation to " .. info.name .. " is on the web page" .. (reaper.CF_SetClipboard and " and your clipboard" or "") .. ": send it to them" ..
+      (parts.token and " (its invitation line lets them in by itself, once, within 2 days)" or " (when they've run it, Let them in shows here)")
+  end
+  if x.link ~= nil then -- { role, id, pad }: Settings' Copy invite link (member) / (guest)
+    local r = type(x.link) == "table" and x.link or {}
+    local id, pad = asker(r)
+    if not id then return false, pad end
+    local link, why = require("invite").make_code(cfg.root, r.role == "guest" and "guest" or "member")
+    if not link then return false, tostring(why) end
+    local ok, bwhy = boxed(id, pad, link, "link")
+    return ok, ok and ("an invite link to " .. band.info(cfg.root).name .. " is on the web page: it works once, within a day") or bwhy
+  end
+  if x.revoke ~= nil then
+    if not groups.may_manage(cfg.root, cfg.user) then return false, "only the owner or an admin revokes invitations" end
+    local found
+    for _, r in ipairs(require("joins").list(cfg.root, now)) do if r.id == x.revoke and not r.used then found = r end end
+    if not found then return false, "that invitation is gone (used, run out or revoked)" end
+    require("joins").revoke(cfg.root, found.id)
+    return true, "an invitation to " .. band.info(cfg.root).name .. " was revoked: it lets nobody in now"
+  end
+  if x.guest_end ~= nil then
+    if not groups.may_manage(cfg.root, cfg.user) then return false, "only the owner or an admin ends a guest's time" end
+    if x.sure ~= true then return false, "End now wasn't sure: nothing done" end
+    for _, g in ipairs(require("tools").guests(cfg.root)) do
+      if g.device == x.guest_end then
+        require("tools").guest_end(g.device, cfg.user, now)
+        return true, g.user .. "'s time as a guest is over: nothing syncs with their computer from a minute from now"
+      end
+    end
+    return false, "that guest's time is over already"
+  end
+  if x.rename ~= nil then
+    local r = type(x.rename) == "table" and x.rename or {}
+    local g = type(r.studio) == "string" and find_studio(r.studio)
+    if not g then return false, "the web page asked for a studio this computer isn't in" end
+    if not reaper.file_exists(g.root .. "/_band/band.json") then return false, "its files haven't arrived yet: rename it once they have" end
+    local new, why = groups.rename(g.root, type(r.name) == "string" and r.name:sub(1, 200) or "", cfg.user)
+    if not new then return false, tostring(why) end
+    return true, "renamed " .. g.name .. " to " .. new .. ": everyone in it sees the new name"
+  end
+  if x.leave ~= nil then
+    local g = type(x.leave) == "string" and find_studio(x.leave)
+    if not g then return false, "the web page asked for a studio this computer isn't in" end
+    if x.sure ~= true then return false, "Leave wasn't sure: nothing done" end -- (the page asks the panel's question first)
+    local said, why = groups.step_out(g.root, cfg.user, #weblobby.live_studios() == 1)
+    return said ~= nil, said or tostring(why)
+  end
+  if x.delete ~= nil or x.keep ~= nil then
+    local o = find_old(x.delete or x.keep)
+    if not o then return false, "that studio isn't on the closed or left list here" end
+    if x.keep ~= nil then groups.forget_old(o.root); return true, nil end
+    local can, why = groups.copy_deletable(o, reaper.GetExtState(band.SECTION, "sync_root"))
+    if not can then return false, tostring(why) end
+    if x.sure ~= true then return false, "Delete my copy wasn't sure: nothing done" end
+    local left = require("localcopy").delete_group(o.root)
+    return true, left > 0 and ("some of " .. tostring(o.name) .. " is still in use: restart REAPER and delete what's left of " .. tostring(o.root)) or ("deleted this computer's copy of " .. tostring(o.name))
+  end
+  if x.checklist == "hide" then reaper.SetExtState(band.SECTION, "checklist", "off", true); return true, nil end
+  return false, nil
+end
+
 -- cfg: the studio shown (weblobby.cfg); x: the lobby table; here: a page on this computer sent it (StudioSync_WebUIPollHere). Starting,
 -- joining and sharing change this computer and may open REAPER's own boxes: this computer only. -> ok, words for the log and the page.
 function weblobby.act(cfg, x, here)
   if type(x) ~= "table" or not cfg then return false, nil end
+  for _, k in ipairs(LOCAL_ONLY) do -- (invitations, guests, rename, leave, delete: this computer's page only, before any model call. rt-people2)
+    if x[k] ~= nil then
+      if not here then return false, "inviting, renaming, leaving or deleting a studio is done on the computer itself, not from another device" end
+      return weblobby.people_act(cfg, x)
+    end
+  end
   if x.use ~= nil then -- (switch studio: the one this computer works in from now on, as the panel's Open on a studio card)
     for _, g in ipairs(weblobby.live_studios()) do
       if tostring(g.id) == x.use then band.use_band(g.root); return true, "working in " .. g.name .. " now (from the web page)" end
@@ -166,6 +380,10 @@ function weblobby.act(cfg, x, here)
     local services = require("services")
     if (x.start ~= nil or x.join ~= nil) and services.ensure_syncthing() == "started" then return false, "Starting Syncthing: press it again in a few seconds" end
     if x.start ~= nil then
+      if x.drive ~= nil then -- (the panel's "Keep a copy on <drive>" box: rt-people2)
+        reaper.SetExtState(band.SECTION, "drive make", x.drive == true and "" or "off", true)
+        if x.drive == true and reaper.GetExtState(band.SECTION, "drive_root") == "off" then reaper.SetExtState(band.SECTION, "drive_root", "", true) end
+      end
       local root, why = services.new_band(cfg, type(x.start) == "string" and x.start:sub(1, 200) or "")
       if not root then return false, tostring(why) end
       local okd, drive = pcall(require, "drive")
@@ -180,9 +398,13 @@ function weblobby.act(cfg, x, here)
       local asking = code.invite and (why == "back" or not reaper.file_exists(root .. "/_band/band.json")) -- (the panel's: lib/page_groups.lua)
       if asking then require("joins").request(root, code.invite) end
       local name = band.info(root).name
+      -- (the panel's "Sign in?" box: the page's tick, shown when the message holds a Tailscale guest key. rt-people2)
+      local ts = ""
+      if code.key and x.tailscale == true then
+        ts = services.tailscale_join(code.key) and " Signing in to their Tailscale network as a guest (Tailscale's own menu switches back)." or " Tailscale isn't installed here: Time-sync and Jam need it, the rest works without."
+      elseif code.key then ts = " Their invitation can also sign this computer in to their Tailscale network as a guest: paste it again with that ticked." end
       return true, (why == "already" and ("you're already in " .. name) or asking and ("joined " .. name .. ": the invitation asks their computer to let you in. Its projects arrive after that.")
-        or ("joined " .. name .. ": ask whoever invited you to let you in. Its projects arrive after that."))
-        .. (code.key and " Their invitation also signs you in to their Tailscale: paste it on the panel's Studios page for that." or "")
+        or ("joined " .. name .. ": ask whoever invited you to let you in. Its projects arrive after that.")) .. ts
     end
     -- share: the front tab, into the studio shown (the panel's "Share <tab> with <studio>": Publish session asks the rest in REAPER)
     if band.binding(reaper.EnumProjects(-1)) then return false, "the project in front is shared already" end

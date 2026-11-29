@@ -173,3 +173,20 @@ main.has-home { grid-template-columns: minmax(300px, 1.25fr) minmax(280px, 1fr);
 .harch { margin-top: 10px; }
 .harch > summary { cursor: pointer; margin-bottom: 6px; }
 @media (max-width: 640px) { .hprojlist { grid-template-columns: 1fr; } }
+
+/* Getting started, the studio's own buttons, closed or left, and Studio > People (people.js): rt-people2 */
+.htick { display: flex; align-items: center; gap: 6px; font-size: 13px; width: 100%; }
+.htick[hidden], .pguest[hidden], .psongs[hidden], .pout[hidden] { display: none; }
+.hguide { margin: 0 0 6px; padding-left: 20px; font-size: 13px; }
+.hguide li { padding: 2px 0; }
+.hstud .hrename, .hstud .hleave, .hstud .hpeople, .hstud .hdel, .hstud .hkeep { font-size: 12px; padding: 2px 8px; }
+.hleave.bad { color: var(--rec); }
+.people .hcard { grid-column: 1 / -1; }
+.people .prow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; font-size: 13px; }
+.people .prow .htick { width: auto; }
+.people select, .people .pdate, .people .plinkout, .people .ptext { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.people .psongs { max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; margin: 4px 0; }
+.people .pout { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.people .ptext { width: 100%; min-height: 120px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12px; }
+.people .plinkout { flex: 1 1 260px; font-family: ui-monospace, monospace; font-size: 12px; }
+.people .hline { display: flex; align-items: center; gap: 8px; justify-content: space-between; }

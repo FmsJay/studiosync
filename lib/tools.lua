@@ -207,12 +207,18 @@ local shown_invite
 -- "have the share let you choose if the person you're inviting has it or not"). Without it (SonoBus's), the text as it is.
 -- (and, where the link can hear it, a signed invitation instead of the plain join code: pasted, it lets them in by itself, with no Let them in.
 -- `parts.guest` or a Tailscale guest key: for a guest. lib/joins.lua, James, rt)
-function tools.show_invite(text, info, ctx, ImGui, parts)
+-- The signed invitation into `parts` (once: parts.token, or false where this computer can't make one) and the text with it. -> the text.
+-- (the panel's window and the web's Invite a collaborator: rt-people2)
+function tools.invite_token(text, info, parts)
   if parts and parts.token == nil then
     local ok, token = pcall(require("joins").make_for, info, (parts.guest or parts.key) and "guest" or "member")
     parts.token = ok and token or false
     if parts.token then text = require("services").invite_text(parts.id, info, parts.key, nil, parts.token) end
   end
+  return text
+end
+function tools.show_invite(text, info, ctx, ImGui, parts)
+  text = tools.invite_token(text, info, parts)
   band.copy(text, ctx, ImGui)
   shown_invite = { text = text, info = info, parts = parts, who = "both", name = tostring(info and info.name or "the studio"), open = true }
 end
@@ -322,16 +328,10 @@ function tools.guest_invite_button(ctx, ImGui, my_id, root, label)
   end
   ImGui.BeginDisabled(ctx, not ends or not my_id or (not guest_pick.all and some == 0))
   if ImGui.Button(ctx, "Copy the invitation##guest") then
-    local me = reaper.GetExtState(band.SECTION, "user")
-    local info = band.info(root)
     local songs
     if not guest_pick.all then songs = {}; for s in pairs(guest_pick.songs) do songs[#songs + 1] = s end; table.sort(songs) end
-    local made = removal.add_invite(root, ends, me, now, songs)
-    local ok = true
-    if not guest_pick.no_ts and services.has_token_for(services.studio_net(root)) then ok = services.copy_guest_invite(my_id, info, ctx, ImGui, root, ends)
-    else tools.show_invite(services.invite_text(my_id, info), info, ctx, ImGui, { id = my_id, guest = true }) end
-    if ok then band.log("a guest invitation to " .. tostring(info.name) .. " is on your clipboard: when they've run it, Let them in gives them until " .. removal.when(ends, now))
-    else removal.end_invite(root, made, now) end
+    local text, parts = tools.guest_invite(root, my_id, ends, songs, guest_pick.no_ts, now)
+    if text then tools.show_invite(text, band.info(root), ctx, ImGui, parts) end
     ImGui.CloseCurrentPopup(ctx)
   end
   ImGui.EndDisabled(ctx)
@@ -339,27 +339,51 @@ function tools.guest_invite_button(ctx, ImGui, my_id, root, label)
   if ImGui.Button(ctx, "Cancel##guest") then ImGui.CloseCurrentPopup(ctx) end
   ImGui.EndPopup(ctx)
 end
+-- The guest invitation's "Copy the invitation", without its window (the panel's and the web's: rt-people2): the note in the studio that whoever
+-- lets them in gives them until `ends` (and only `songs`, or every project), and the text: with a Tailscale guest key when this computer has a
+-- token for the studio's network (its policy asks first, in REAPER's own boxes) unless no_ts. -> the text and its parts (token in them), or nil.
+function tools.guest_invite(root, my_id, ends, songs, no_ts, now)
+  local services, removal = require("services"), require("removal")
+  now = now or os.time()
+  local info = band.info(root)
+  local made = removal.add_invite(root, ends, reaper.GetExtState(band.SECTION, "user"), now, songs)
+  local text, parts
+  if not no_ts and services.has_token_for(services.studio_net(root)) then text, parts = services.guest_invite(my_id, info, root, ends)
+  else text, parts = services.invite_text(my_id, info), { id = my_id, guest = true } end
+  if not text then removal.end_invite(root, made, now); return nil end
+  band.log("a guest invitation to " .. tostring(info.name) .. " is ready: when they've run it, Let them in gives them until " .. removal.when(ends, now))
+  return tools.invite_token(text, info, parts), parts
+end
 -- Guests in a studio, with when each one's time is up, End now and Longer (owner and admins: a mark from anyone else doesn't count).
 local guests_at, guests_of = {}, {} -- (read every 2 s, not every frame: the marks are files)
+-- -> { { user, device, ends } } of the studio's guests (read at most every 2 s).
+function tools.guests(root)
+  if not guests_at[root] or reaper.time_precise() - guests_at[root] > 2 then guests_at[root], guests_of[root] = reaper.time_precise(), require("removal").guests(root, os.time()) end
+  return guests_of[root]
+end
+-- End now: `device`'s time as a guest ends in every studio here where `me` is in charge (elsewhere the mark is set aside). -> how many.
+function tools.guest_end(device, me, now)
+  local removal, groups, n = require("removal"), require("groups"), 0
+  -- (only where you're in charge: elsewhere your mark is set aside, and the trusted one was gone. Review, 0.58.96)
+  for _, x in ipairs(band.bands()) do if groups.may_manage(x.root, me) then removal.guest_ends(x.root, device, now or os.time()); n = n + 1 end end
+  guests_at = {}
+  return n
+end
 -- When `user`'s time as a guest of this studio is up, in words, or nil: they aren't one. (Who's here's clock icon, 0.59.32)
 function tools.guest_until(root, user)
   local removal = require("removal")
-  if not guests_at[root] or reaper.time_precise() - guests_at[root] > 2 then guests_at[root], guests_of[root] = reaper.time_precise(), removal.guests(root, os.time()) end
-  for _, g in ipairs(guests_of[root]) do if g.user == user then return removal.when(g.ends, os.time()) end end
+  for _, g in ipairs(tools.guests(root)) do if g.user == user then return removal.when(g.ends, os.time()) end end
 end
 function tools.guests_list(ctx, ImGui, root, may)
   local removal = require("removal")
   local now = os.time()
-  if not guests_at[root] or reaper.time_precise() - guests_at[root] > 2 then guests_at[root], guests_of[root] = reaper.time_precise(), removal.guests(root, now) end
-  for _, g in ipairs(guests_of[root]) do
+  for _, g in ipairs(tools.guests(root)) do
     ImGui.TextDisabled(ctx, string.format("Guest: %s, until %s", g.user, removal.when(g.ends, now)))
     if may then
       ImGui.SameLine(ctx)
       if ImGui.SmallButton(ctx, "End now##gend" .. g.device) and reaper.MB(g.user .. "'s time as a guest ends now: every computer stops syncing with theirs within a minute, in every studio" ..
           " of yours they're a guest in, and Tailscale lets them go too. Their copy stays with them.\n\nEnd it?", "StudioSync", 4) == 6 then
-        -- (only where you're in charge: elsewhere your mark is set aside, and the trusted one was gone. Review, 0.58.96)
-        for _, x in ipairs(band.bands()) do if require("groups").may_manage(x.root, reaper.GetExtState(band.SECTION, "user")) then removal.guest_ends(x.root, g.device, now) end end
-        guests_at[root] = nil
+        tools.guest_end(g.device, reaper.GetExtState(band.SECTION, "user"), now)
         band.log(g.user .. "'s time as a guest is over: nothing syncs with their computer from a minute from now")
       end
       ImGui.SameLine(ctx)
