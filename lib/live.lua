@@ -180,30 +180,13 @@ function live.channel_mode()
   if reaper.JS_Window_FindChild(con, "Voice Chat", false) then return "voice" end
 end
 
--- ReaNINJAM's metronome mute button (its "metromute" control, id 1014): one click toggles it. Its state isn't
--- readable, so the panel offers a toggle (an instance opened before live.configure ran keeps its own setting).
-function live.toggle_click()
-  local con = live.window()
-  if not con then return false end
-  reaper.JS_WindowMessage_Send(con, "WM_COMMAND", 1014, 0, 0, 0)
-  return true
-end
-
 -- ReaNINJAM has no scripting of its own: everything StudioSync knows or does goes through its windows, which only exist while its editor's open. So they're
--- open and out of sight, and what they say shows in the panel (James: no second window). Show it on the Play page brings them back, until Hide it.
+-- open and out of sight, and what they say shows in the panel (James: no second window). (Play/Jam's Show it went with D2: rt-wp79.)
 function live.keep_hidden(proj)
   if not reaper.JS_Window_Show or reaper.GetExtState(band.SECTION, "ninjam shown " .. tostring(proj)) ~= "" then return end
   local tr, i = live.fx(proj, false)
   for _, w in ipairs({ live.window() or false, tr and reaper.TrackFX_GetFloatingWindow(tr, i) or false }) do
     if w and reaper.JS_Window_IsVisible(w) then reaper.JS_Window_Show(w, "HIDE") end
-  end
-end
-function live.show_windows(proj, tr, i)
-  reaper.SetExtState(band.SECTION, "ninjam shown " .. tostring(proj), "1", false)
-  reaper.TrackFX_Show(tr, i, 3)
-  if not reaper.JS_Window_Show then return end
-  for _, w in ipairs({ live.window() or false, reaper.TrackFX_GetFloatingWindow(tr, i) or false }) do
-    if w then reaper.JS_Window_Show(w, "SHOW") end
   end
 end
 -- Disconnect as if by hand. Only a server going away shows ReaNINJAM's "Disconnected from host!" box, a MessageBox: on a Mac it holds every script, StudioSync's

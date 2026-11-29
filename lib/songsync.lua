@@ -116,6 +116,11 @@ end
 -- This machine's choices (persistent ExtState): the songs opened here, and "keep every song".
 local KEY, ALL, SEEN = "projects here", "projects keep all", "projects here checked"
 function songsync.keep_all() return reaper.GetExtState(band.SECTION, ALL) ~= "" end
+-- Keep every project on this computer, or not (the panel's box and the web view's: rt-wp79), and the ignore file written for it.
+function songsync.set_keep_all(cfg, on)
+  reaper.SetExtState(band.SECTION, ALL, on and "1" or "", true)
+  return songsync.apply(cfg)
+end
 -- Whether a song is here in more than its listing: any changes, takes, media or stems. (0.34.7 looked at events
 -- only, and an older song with takes but no events, like CompTest, read as not here: James's PC, 2026-11-01.)
 local function here_in_full(cfg, s)

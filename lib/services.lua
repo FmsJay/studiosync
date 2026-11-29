@@ -1618,22 +1618,6 @@ function services.firewall_knows_ninjam()
   local out = background("fw", [[powershell -NoProfile -Command "Get-NetFirewallApplicationFilter | Where-Object Program -like '*ninjamsrv*' | Get-NetFirewallRule | ForEach-Object Action"]], 60)
   return out == nil or (out:find("Allow", 1, true) ~= nil and not out:find("Block", 1, true))
 end
--- Nobody's using it, say: it otherwise runs until the computer restarts. Everyone on it is told first (live.json's `stopping`) and disconnects by hand, which shows
--- no box: a server just gone shows ReaNINJAM's, and on a Mac that held all of StudioSync until someone pressed OK (lib/live.lua). It stops 10 s later.
-function services.stop_ninjam(lfile)
-  local data = lfile and band.read_json(lfile)
-  if data then data.stopping = os.time(); band.write_json(lfile, data) end
-  require("live").disconnect()
-  local t0 = reaper.time_precise()
-  local function later()
-    if reaper.time_precise() - t0 < 10 then return reaper.defer(later) end
-    reaper.ExecProcess(WIN and "taskkill /F /IM ninjamsrv.exe" or "/usr/bin/pkill -x ninjamsrv", 5000)
-    band.log("stopped the NINJAM server on this computer")
-  end
-  band.log("stopping the NINJAM server on this computer in 10 s: whoever's on it disconnects first")
-  reaper.defer(later)
-end
-
 -- This song's NINJAM server, "name:port", or nil + why. One computer runs it: whichever needed it first and, if that one's gone, the next to ask for it.
 -- may_host: someone pressed Produce or Connect. Not whoever's only being heard: both taking over at once, each would end up alone on a server of their own.
 -- force: this computer takes it, whoever has it. shortcut: two people pressing within a sync of each other can still end up apart; pressing again settles it.

@@ -465,13 +465,6 @@ local TIPS = {
   ["##label"] = "A name for this version, then Save this version.",
   ["Save this version"] = "Save how the session is now (takes, where they sit, what plays) as a version anyone can go back to.",
   ["Update the folder now"] = "Send your plug-in list and rebuild the FX browser folder 'StudioSync (everyone has)' now.",
-  ["Time-sync (play along, in time with the project)"] = "Hear each other in time with the project, at any distance (a bar or two late). Needs the studio's NINJAM server.",
-  ["Real time (SonoBus, lowest delay)"] = "Hear each other right away, peer to peer (best on wired internet, not too far apart).",
-  ["Jam (NINJAM intervals)"] = "Classic NINJAM: everyone hears everyone one interval late.",
-  ["##server"] = "The host's Tailscale name and NINJAM port, e.g. my-pc.tail1234.ts.net:2049.",
-  ["Save for the studio"] = "Everyone's Connect uses this address.",
-  ["Send my audio (my whole mix)"] = "Off: you listen without sending anything.",
-  ["Show it"] = "Open ReaNINJAM's own window. It runs out of sight otherwise: you don't need it.",
   ["Open the full console"] = "REAPER's script console, with everything StudioSync has said.",
   ["start from"] = "Where everyone starts: the edit cursor or a region.",
   ["count-in bars"] = "Bars of count-in before the start point.",
@@ -1472,7 +1465,7 @@ local function home_play()
         or k[3]:format(string.format("%d bar%s", bars, bars == 1 and "" or "s"))
       ImGui.SetItemTooltip(ctx, says)
     end
-    if kind == "timesync" then ImGui.TextDisabled(ctx, "On: Time-sync through an outside NINJAM server (the Play/Jam tab).") end
+    if kind == "timesync" then ImGui.TextDisabled(ctx, "On: Time-sync through ReaNINJAM (turn it off, then pick In time: it's built in).") end
     if kind == "their" and livex.their_on(proj) then livex.their_ui(ctx, ImGui, proj) end
     ImGui.Unindent(ctx, 26)
   end
@@ -1507,7 +1500,6 @@ local function home_play()
     ImGui.TextDisabled(ctx, builtin and "Off: you still hear each other (the studio's live audio) and changes sync, but you don't follow each other's play and stop."
       or "Off: changes still sync, but you don't hear each other live or follow each other's play and stop.")
   end
-  if sb then require("page_hear").realtime(ctx, ImGui, proj, true) end
   local silent = reaper.GetExtState(band.SECTION, "rt silent " .. tostring(proj))
   if silent ~= "" then ImGui.TextColored(ctx, YELLOW, silent) end
   local trouble = reaper.GetExtState(band.SECTION, "rt trouble " .. tostring(proj))
@@ -1581,31 +1573,8 @@ local function home_who()
     next_to("Invite a guest")
     tools.guest_invite_button(ctx, ImGui, my_id, cfg.root)
   end
-  -- (someone with only the SonoBus app: it was under Real time mode as "Invite someone without REAPER", which read as the one that installs
-  -- REAPER. Here with the others, named for who it's for. James, 0.59.24)
-  if b and my_id and live.builtin_audio(cfg.root) then require("livex").guest_button(ctx, ImGui, cfg, my_id) -- (the studio's own live audio: rt-sonox)
-  elseif b then -- (a line of its own: beside the others it wrapped at some widths and not others. James, 0.59.27)
-  if ImGui.SmallButton(ctx, "Invite a SonoBus guest") then
-    local link, why = setup.sonobus(cfg, b, proj, true)
-    if not link then band.msg(why) else
-      rtmode.sb_link = link
-      if not same_room_on() then set_same_room(true) end
-      require("guest").set(proj, true)
-      local info = band.info(cfg.root)
-      tools.show_invite("Join me live in " .. tostring(info.name) .. " (" .. tostring(b.song) .. ") with SonoBus: you'll hear the song and me, and I'll hear and record you.\n\n" ..
-        "1. Install SonoBus, free: https://sonobus.net (Windows, Mac, iPhone, Android, Linux).\n" ..
-        "2. Open this link, and SonoBus joins us by itself:\n" .. link .. "\n" ..
-        "3. Wear headphones (speakers come back into your mic as an echo), and plug in your mic or instrument.\n" ..
-        "4. For the best recording, send uncompressed: in SonoBus press the gear (Options), and set Default Send Quality to PCM 24 bit. " ..
-        "On a weak connection (a phone on mobile data) leave it as it is.\n" ..
-        "Nothing else to install, no account needed.", info, ctx, ImGui)
-      band.log("a SonoBus guest invitation is on your clipboard; Real time mode and SonoBus Guest are on, so they'll hear the song and you")
-    end
-  end
-  ImGui.SetItemTooltip(ctx, "For someone with only the SonoBus app, no REAPER: a message with SonoBus's download and a link that joins your studio's live\n" ..
-    "audio. Turns on Real time mode and SonoBus Guest, so they hear your mix and what they play records here. (Invite a collaborator or a guest\n" ..
-    "sets up everything for someone new, REAPER included.)")
-  end -- (b: a studio project open)
+  -- (the studio's own live audio's guest; SonoBus's guest invitation went with decision D2: docs/rt/rt-wp79.md)
+  if b and my_id and live.builtin_audio(cfg.root) then require("livex").guest_button(ctx, ImGui, cfg, my_id) end -- (rt-sonox)
   tools.guests_list(ctx, ImGui, cfg.root, require("groups").may_manage(cfg.root, cfg.user))
   local people, armed = {}, {}
   for i = 0, reaper.CountTracks(proj) - 1 do
@@ -1655,7 +1624,6 @@ local function home_who()
           require("page_hear").produce_button(ctx, ImGui, proj, cfg, b, p.user)
         end
       end
-      if p.state ~= "here" then pcall(function() require("page_hear").person(ctx, ImGui, proj, p.name) end) end -- (hear them live or not)
       ui.person_claims(p.user, p.last_track, p.last_at)
       ui.leaving_row(p)
     end
@@ -1700,7 +1668,6 @@ local function home_who()
           require("page_hear").produce_button(ctx, ImGui, proj, cfg, b, p.user)
         end
       end
-      if p.state ~= "here" then pcall(function() require("page_hear").person(ctx, ImGui, proj, p.name) end) end -- (hear them live or not)
       ui.person_claims(p.user, p.last_track, p.last_at)
       ui.leaving_row(p)
       -- (a right-click anywhere on the card, not only on the name: James, 0.59.3)
@@ -2105,39 +2072,6 @@ local function studio_listen()
   end
   card_end()
 end
-local function studio_private_audio()
-  if not card("studio audio") then return end
-  local groups, services = require("groups"), require("services")
-  ImGui.SeparatorText(ctx, "Private live audio")
-  local shost = groups.sonobus_server(cfg.root)
-  ImGui.TextDisabled(ctx, shost and "On: Real time mode's audio travels inside Tailscale's encryption." or
-    "Off: Real time mode finds everyone through SonoBus's public server, and the audio itself isn't encrypted.")
-  if shost then
-    local mine = services.my_tailscale_name() == shost
-    ImGui.TextWrapped(ctx, mine and "This computer is where the band meets: keep SonoBus's own app open here (Start menu: SonoBus) while you play."
-      or ("The band meets through " .. shost .. ". Whoever's computer that is keeps SonoBus's own app open while you play."))
-    off_tailnet()
-  end
-  if studio_admin() then
-    if not shost and not needs_tailscale() and not off_tailnet() and ImGui.SmallButton(ctx, "Host it on this computer") then
-      local name = services.tailscale_address()
-      if name and name:find("%.ts%.net$") then
-        groups.set_sonobus_server(cfg.root, name .. ":10999")
-        groups.set_tailnet(cfg.root) -- (everyone on this network reaches it: Health tells those on another)
-        band.log("private live audio is on: everyone's SonoBus meets through this computer next time Real time mode connects. Keep SonoBus's own app open here (Start menu: SonoBus)")
-      else band.msg("Tailscale has its names turned off on this network (MagicDNS): turn them on at login.tailscale.com/admin/dns.") end
-    end
-    if not shost then
-      ImGui.SetItemTooltip(ctx, "This computer becomes where the band meets: open SonoBus's own app here (not the plug-in) and keep it open while you play.\n" ..
-        "Everyone's SonoBus then finds the others by their Tailscale addresses, so the audio goes inside Tailscale's encryption.")
-    end
-    if shost and ImGui.SmallButton(ctx, "Turn off (back to SonoBus's public server)") then
-      groups.set_sonobus_server(cfg.root, nil)
-      band.log("private live audio is off: SonoBus's public server again, next time Real time mode connects")
-    end
-  end
-  card_end()
-end
 -- Sync only through the studio's Tailscale network (services.pin_tailnet, 0.58.80): with a studio on each network, switching networks
 -- switches which studio syncs.
 local function studio_tailscale_sync()
@@ -2238,7 +2172,7 @@ local function studio_updates()
 end
 local function settings_studio()
   ImGui.TextDisabled(ctx, "For everyone in " .. band.info(cfg.root).name .. ". Only the owner and admins change these; everyone can use them.")
-  layout({ { studio_alerts, 360 }, { studio_call, 360 }, { studio_private_audio, 360 }, { studio_tailscale_sync, 360 }, { studio_updates, 360 },
+  layout({ { studio_alerts, 360 }, { studio_call, 360 }, { studio_tailscale_sync, 360 }, { studio_updates, 360 },
     { function() if card("studio prints") then require("prints").hops_ui(ctx, ImGui, cfg, studio_admin()); card_end() end end, 360 }, -- (chained prints, 0.59.49)
     { function() if card("studio direct") then require("direct").studio_ui(ctx, ImGui, cfg, studio_admin()); card_end() end end, 360 }, -- (the direct link: James, 0.60.0-rt)
     { function() if card("studio hub") then require("hub").studio_ui(ctx, ImGui, cfg, studio_admin()); card_end() end end, 360 }, -- (the studio's hub and the song's: lib/hub.lua. James, rt)
@@ -2407,7 +2341,7 @@ function ui.settings_advanced()
     end
     local cha, va = switch_row("##showadv", "Show advanced controls", ui.advanced(), "Side rooms, claiming regions and time, Solo and Produce, and the Plugins page.\nOff, each still shows when it's needed: a side room, a missing plug-in, someone you're producing.")
     if cha then reaper.SetExtState(band.SECTION, "show advanced", va and "1" or "0", true); ui.extra_at = -math.huge end
-    local ch0, v0 = switch_row("##showplay", "Show the Play/Jam tab (outside NINJAM server)", ui.play_shown(), "Starting together, plus Time-sync and Jam through ReaNINJAM and an outside NINJAM server the others can reach\n(REAPER needs a restart when ReaNINJAM's mode changes). Home's In time is built in and needs none of it; nor do Follow and Solo.")
+    local ch0, v0 = switch_row("##showplay", "Show the Play/Jam tab", ui.play_shown(), "Follow, on a page of its own. Home's In time is built in; Follow and Solo are on Home too.")
     if ch0 then reaper.SetExtState(band.SECTION, "show play", v0 and "1" or "", true) end
     local ch1, v1 = switch_row("##allactions", "Every StudioSync action in REAPER's Actions list", band.all_actions(),
       "For keyboard shortcuts and toolbar buttons: Claim selected tracks, Local mixing, Take control and the rest.\n" ..
@@ -2426,37 +2360,6 @@ function ui.settings_advanced()
     require("ablink").settings_ui(ctx, ImGui) -- (Ableton Link, only on this computer: lib/ablink.lua. James, rt)
     -- (the Tailscale token and tags: Settings > Studio for its owner and admins, here for anyone else. Review list, 0.59.32)
     if not require("groups").may_manage(cfg.root, cfg.user) then ui.tailscale_token() end
-    card_end()
-  end
-end
-function ui.settings_buffer()
-  if live.builtin_audio(cfg.root) then return end -- (SonoBus's settings: not while the studio's own live audio runs. rt-audit §1)
-  if card("rt buffer") then
-    heading("Real time buffer", 17)
-    ImGui.TextDisabled(ctx, "How much sound SonoBus keeps in hand, on this computer. More holds steadier and arrives later.")
-    local sonobus = require("sonobus")
-    local cur = reaper.GetExtState(band.SECTION, "rt buffer")
-    cur = cur ~= "" and cur or "steady"
-    for i, o in ipairs(sonobus.BUFFERS) do
-      if ui.short and i > 1 then next_to(o[2]) end
-      if ImGui.RadioButton(ctx, o[2], cur == o[1]) and cur ~= o[1] then
-        reaper.SetExtState(band.SECTION, "rt buffer", o[1], true)
-        if b and same_room_on() then setup.sonobus(cfg, b, proj, true) end
-      end
-    end
-    ImGui.SetItemTooltip(ctx, "If Their time won't stay lined up, or it crackles, go up one. Over the internet nothing's instant: Real time on Wi-Fi landed about 200-300 ms behind in our tests.")
-    heading("What you send", 15) -- (James, 0.58.87: uncompressed through SonoBus. lib/sonobus.lua sonobus.QUALITY)
-    local q = reaper.GetExtState(band.SECTION, "rt quality")
-    q = q ~= "" and q or "opus"
-    for _, o in ipairs(sonobus.QUALITY) do
-      if ImGui.RadioButton(ctx, o[2] .. "##rtq", q == o[1]) and q ~= o[1] then
-        reaper.SetExtState(band.SECTION, "rt quality", o[1], true)
-        if b and same_room_on() then setup.sonobus(cfg, b, proj, true) end
-      end
-    end
-    ImGui.SetItemTooltip(ctx, "The sound you send each person over SonoBus. Uncompressed is exactly what you play, at the cost of more internet: 24-bit is about\n" ..
-      "2.3 Mbit/s to each person (Opus 96, SonoBus's own, about 0.2). Fine on a home connection for a few people; if it starts to drop out, go back one.\n" ..
-      "For a finished take, Swap in their own file (SonoBus Guest) or the take that syncs is the real thing anyway.")
     card_end()
   end
 end
@@ -2510,7 +2413,7 @@ local function page_setup()
     if cfg and require("groups").may_manage(cfg.root, cfg.user) and card("tailscale token") then heading("Tailscale", 17); ui.tailscale_token(); card_end() end
   end); ImGui.EndTabItem(ctx) end
   if tab("Extras") then body("s pack", ui.settings_pack); ImGui.EndTabItem(ctx) end -- (the plug-in pack and its extras: lib/pack.lua, 0.59.22; named Extras, 0.59.27)
-  if tab("Advanced") then body("s advanced", function() layout({ { ui.settings_advanced, 360 }, { ui.settings_buffer, 420 },
+  if tab("Advanced") then body("s advanced", function() layout({ { ui.settings_advanced, 360 },
     { function() if card("latency") then require("calibrate").ui(ctx, ImGui); card_end() end end, 420 } }, true) end); ImGui.EndTabItem(ctx) end -- (Measure my latency: lib/calibrate.lua. James, rt)
   if tab("Console") then
     -- StudioSync's own log, newest first (REAPER's console only shows it while open)
@@ -2537,7 +2440,7 @@ local PAGES = {
   { "Projects", "This studio's projects, in their folders: open one, share one, file them, or free up space." },
   { "Home", "Who's here and what they're doing, real time mode, following and listening, and who changes what." },
   { "Rooms", "The project's rooms: make a side room to try things, have everyone come and see, and bring work back." },
-  { "Play/Jam", "Start together, Time-sync and Jam (an outside NINJAM server). Settings > Advanced shows or hides this tab." },
+  { "Play/Jam", "Follow, on a page of its own. Settings > Advanced shows or hides this tab." },
   { "Chat", "Messages, to-dos, notes and links for this room, this project or the whole studio." },
   { "Restore", "Every change, and three ways back: the whole project, the selected tracks, or one change." },
   { "Mixes", "Render the mix, export stems, compare two mixes, a credits draft, studio templates, a copy outside the studio, and the listening page." },
@@ -3132,8 +3035,7 @@ function F.page(t)
         else layout({ { page_rooms.squares, 900 }, { page_rooms.actions, 300 } }) end
       end)
     elseif page == "Play/Jam" then
-      if wide then layout({ { page_play.section_together, 380 }, { function() page_play.section_live("mode") end, 420 }, { function() page_play.section_live("rest") end, 520 } })
-      else layout({ { page_play.section_together, 380 }, { page_play.section_live, 480 } }) end
+      layout({ { page_play.section_together, 380 } }) -- (its SonoBus and NINJAM half went with decision D2: docs/rt/rt-wp79.md)
     elseif page == "Chat" then
       local chat_tabs = { { "All", function() -- (everything, newest first, with Go for what's on the timeline: James, 0.58.81)
           if reaper.time_precise() - notes_at > 4 then notes_at, notes = reaper.time_precise(), recall.notes(cfg, b.song, b.room) end

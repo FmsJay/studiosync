@@ -51,12 +51,12 @@ local rtm = src("lib/rtmode.lua") -- (Home's ways live there since rt-play2: the
 assert(rtm:find('{ "my", "My time", [^\n]*sonobus = true }') and rtm:find('{ "their", "Their time", [^\n]*sonobus = true }'), "the panel marks SonoBus's ways")
 assert(panel:find("ipairs(livex.offered(RT_KINDS, builtin, kind))", 1, true), "Home lists the offered ways (rt-sonox: livex.offered adds the built-in Their time)")
 assert(not panel:find('"Time-sync (recommended)"', 1, true) and rtm:find('"In time (NINJAM style)", "Recommended.', 1, true), "Home recommends the built-in In time")
-assert(panel:find("Show the Play/Jam tab (outside NINJAM server)", 1, true), "the outside path stays under Settings, labelled")
+assert(panel:find('"Show the Play/Jam tab"', 1, true) and not panel:find("outside NINJAM server", 1, true), "Play/Jam under Settings, with no NINJAM server since D2 (rt-wp79)")
 -- Chat > Call: SonoBus's Join the call (and its Pop out, its mic and volumes, all under it) only without live audio or while it's on
 assert(panel:find("local sb_call = on or not live.builtin_audio(cfg.root)", 1, true), "the call's SonoBus switch guarded")
 local call_tab = panel:match("function ui%.call_tab%(%)(.-)\nend\n")
 assert(call_tab and call_tab:find("if sb_call then\n  ImGui.BeginDisabled", 1, true) and call_tab:find("elseif sb_call then", 1, true), "Join the call and its words hidden with live audio")
-assert(panel:find("function ui.settings_buffer()\n  if live.builtin_audio(cfg.root) then return end", 1, true), "SonoBus's buffer card hidden with live audio")
+assert(not panel:find("function ui.settings_buffer()", 1, true), "SonoBus's buffer card is gone (decision D2, rt-wp79)")
 
 -- twice: said once, with a way off
 assert(live.twice_note("P", false, true) == nil and live.twice_note("P", true, false) == nil, "only both at once")

@@ -573,7 +573,7 @@ function pg.draw_projects(env)
     ImGui.PushStyleVar(ctx, ImGui.StyleVar_FramePadding, 4, 1)
     local ch, v = ImGui.Checkbox(ctx, "Keep every project on this computer", all)
     ImGui.PopStyleVar(ctx)
-    if ch then reaper.SetExtState(band.SECTION, "projects keep all", v and "1" or "", true); ss.apply(cfg) end
+    if ch then ss.set_keep_all(cfg, v) end
     ImGui.SetItemTooltip(ctx, "Downloads every project in full, not just the ones you open: good for a computer that stays on, so new collaborators always have a source. A project you delete here stays away.\n" ..
       "Off: every project's listing comes, and a project in full once you open it here.")
   end
@@ -648,7 +648,10 @@ function pg.draw_projects(env)
         local here_songs = {}
         for _, r in ipairs(list) do if ss.is_here(cfg, r.song) then here_songs[#here_songs + 1] = r.song end end
         if ImGui.MenuItem(ctx, "Delete my local copies of what's in it...", nil, false, #here_songs > 0) then ask_delete(root, cfg.user, here_songs) end
-        if ImGui.MenuItem(ctx, "Remove this folder", nil, false, #list == 0) then band.remove(folders_file(root) .. "/" .. f .. ".json") end
+        if ImGui.MenuItem(ctx, "Remove this folder", nil, false, #list == 0) then
+          local ok, why = require("weblobby").remove_folder(cfg, f)
+          if not ok then band.msg(tostring(why)) end
+        end
         ImGui.EndPopup(ctx)
       end
       if open then

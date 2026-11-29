@@ -76,6 +76,18 @@ function weblobby.folder_of(cfg, song)
   local f = (band.read_json(band.song_dir(cfg, song) .. "/folder.json") or {}).folder
   return type(f) == "string" and f ~= "" and f or nil
 end
+-- The panel's Remove this folder (rt-wp79): only a folder with no project in it (every project's, not just the ones a guest sees), only one
+-- _band/folders lists (so a name is never a path). -> true, or nil + why.
+function weblobby.remove_folder(cfg, name)
+  local found = false
+  for _, f in ipairs(band.files(cfg.root .. "/_band/folders", ".json")) do found = found or f:sub(1, -6) == name end
+  if type(name) ~= "string" or not found then return nil, "that folder is gone (or it only exists while a project is in it)" end
+  for _, s in ipairs(band.songs({ root = cfg.root, user = "" })) do
+    if weblobby.folder_of(cfg, s) == name then return nil, "move its projects out first: a folder with projects in it stays" end
+  end
+  band.remove(cfg.root .. "/_band/folders/" .. name .. ".json")
+  return true
+end
 
 -- ---- your studios ---------------------------------------------------------------------------------------------------------------------
 -- The studios this computer is in and hasn't left (or had closed by its owner): the panel's live groups (lib/page_groups.lua).
@@ -221,7 +233,37 @@ function weblobby.build(cfg, now)
     m.people = okp and p or nil
   end
   if L.box and os.time() - L.box.at < weblobby.BOX_FOR then m.box = L.box end
+  if cfg then -- (Projects' own: templates, Keep every project, a delete running. rt-wp79)
+    pcall(function()
+      m.templates = {}
+      for k, t in ipairs(require("extras").templates(cfg)) do if k <= 50 then m.templates[k] = t end end
+    end)
+    m.keep_all = require("songsync").keep_all() or nil
+  end
+  if L.copy then m.copy = { words = L.copy.words } end -- (song names only: the job's question names local folders, so REAPER asks it)
   return m
+end
+
+-- ---- Delete my local copy, started from the page (rt-wp79): lib/localcopy.lua's job, a slice each pass of whoever answers the page --------
+-- As the panel's local_copy_job: its question in REAPER's own box (it names this computer's folders: never on a topic), its result in the said line.
+-- -> true when what the page shows changed.
+function weblobby.copy_step()
+  if not L.copy then return false end
+  local copy = require("localcopy")
+  local j = copy.job
+  if j then copy.tick(); j = copy.job end
+  if j and j.ask then copy.answer(reaper.MB(j.ask, "StudioSync", 4) == 6); j = copy.job end
+  if not j or j.finished then -- (or the panel finished it, or Stop)
+    local lines = {}
+    if j and #j.done > 0 then lines[#lines + 1] = "Deleted this computer's copy of " .. table.concat(j.done, ", ") .. "." end
+    if j and #j.skipped > 0 then lines[#lines + 1] = "Left as it was: " .. table.concat(j.skipped, "; ") .. "." end
+    if j then copy.cancel() end
+    L.copy = nil
+    if #lines > 0 then L.said = { ok = #j.done > 0 or nil, text = table.concat(lines, " "), at = os.time() }; band.log(L.said.text) end
+    return true
+  end
+  if j.words ~= L.copy.words then L.copy.words = j.words; return true end
+  return false
 end
 
 -- ---- what the page sends: { topic = "home", lobby = { ... } } -------------------------------------------------------------------------------
@@ -359,6 +401,50 @@ function weblobby.people_act(cfg, x)
   return false, nil
 end
 
+-- ---- Projects' own (rt-wp79, WP7): New from template, Keep every project, Remove this folder, Delete my local copy, each the panel's call ----
+local PROJ_LOCAL = { "template", "keep_all", "rmfolder", "local_delete", "local_stop" }
+function weblobby.projects_act(cfg, x)
+  if x.template ~= nil then -- (a new untitled tab from the studio's template: extras.open_template, as the panel's New from template)
+    for _, t in ipairs(require("extras").templates(cfg)) do
+      if t == x.template then
+        if not require("extras").open_template(cfg, t) then return false, "couldn't open the template " .. t end
+        return true, "a new tab from the template " .. t .. ": name it, then Share it with the studio"
+      end
+    end
+    return false, "the web page named a template this studio doesn't have"
+  end
+  if x.keep_all ~= nil then
+    require("songsync").set_keep_all(cfg, x.keep_all == true)
+    return true, x.keep_all == true and "every project comes to this computer in full now" or "a project comes to this computer in full once you open it here"
+  end
+  if x.rmfolder ~= nil then
+    if x.sure ~= true then return false, "Remove this folder wasn't sure: nothing done" end -- (the page asks first)
+    local ok, why = weblobby.remove_folder(cfg, x.rmfolder)
+    return ok == true, ok and ("removed the folder " .. x.rmfolder) or why
+  end
+  local copy = require("localcopy")
+  if x.local_stop ~= nil then
+    if not L.copy then return false, "no delete is running from the web page" end
+    copy.cancel()
+    return true, "stopped deleting this computer's copy (what's gone already stays in the Recycle Bin or Trash)"
+  end
+  -- local_delete = { song } or { folder }: lib/localcopy.lua's job, which asks in REAPER project by project (weblobby.copy_step)
+  if copy.job then return false, "a delete is running already: wait for it, or Stop it" end
+  local r, ss, songs = type(x.local_delete) == "table" and x.local_delete or {}, require("songsync"), {}
+  if r.song ~= nil then
+    if not (str(r.song) and known_song(cfg, r.song)) then return false, "the web page named a project this studio doesn't have" end
+    if not ss.is_here(cfg, r.song) then return false, "only " .. r.song .. "'s listing is on this computer: opening it brings the rest" end
+    songs[1] = r.song
+  elseif type(r.folder) == "string" then
+    for _, s in ipairs(band.songs(cfg)) do if weblobby.folder_of(cfg, s) == r.folder and ss.is_here(cfg, s) then songs[#songs + 1] = s end end
+    if #songs == 0 then return false, "nothing in that folder is on this computer in full" end
+  else return false, "the web page didn't say what to delete" end
+  local ok, why = copy.start(cfg.root, cfg.user, songs)
+  if not ok then return false, tostring(why) end
+  L.copy = { words = "Getting ready" }
+  return true, "deleting this computer's copy of " .. table.concat(songs, ", ") .. ": REAPER asks first, project by project"
+end
+
 -- cfg: the studio shown (weblobby.cfg); x: the lobby table; here: a page on this computer sent it (StudioSync_WebUIPollHere). Starting,
 -- joining and sharing change this computer and may open REAPER's own boxes: this computer only. -> ok, words for the log and the page.
 function weblobby.act(cfg, x, here)
@@ -367,6 +453,12 @@ function weblobby.act(cfg, x, here)
     if x[k] ~= nil then
       if not here then return false, "inviting, renaming, leaving or deleting a studio is done on the computer itself, not from another device" end
       return weblobby.people_act(cfg, x)
+    end
+  end
+  for _, k in ipairs(PROJ_LOCAL) do -- (a new tab, this computer's downloads, a folder, this computer's files: the computer itself only. rt-wp79)
+    if x[k] ~= nil then
+      if not here then return false, "templates, Keep every project, removing a folder and deleting a local copy are done on the computer itself, not from another device" end
+      return weblobby.projects_act(cfg, x)
     end
   end
   if x.use ~= nil then -- (switch studio: the one this computer works in from now on, as the panel's Open on a studio card)

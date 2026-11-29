@@ -190,3 +190,9 @@ main.has-home { grid-template-columns: minmax(300px, 1.25fr) minmax(280px, 1fr);
 .people .ptext { width: 100%; min-height: 120px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12px; }
 .people .plinkout { flex: 1 1 260px; font-family: ui-monospace, monospace; font-size: 12px; }
 .people .hline { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+/* Projects leftovers (rt-wp79): templates, Keep every project, a delete running, a folder heading's buttons */
+.htmpl { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+.hkeepall { font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.hcopy { font-size: 13px; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.hfolderhead { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.hfolderhead button { font-size: 12px; padding: 2px 8px; }

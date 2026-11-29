@@ -281,7 +281,8 @@ function webhome.build(proj, cfg, b, now)
     local names = band.subdirs(sdir .. "/rooms")
     if #names == 0 then names = { "main" } end
     local p = { name = song, stage = extras.stage(cfg.root, song), current = song == b.song or nil, rooms = #names, online = {},
-      folder = weblobby.folder_of(cfg, song), pinned = pinned[song], archived = archived[song] }
+      folder = weblobby.folder_of(cfg, song), pinned = pinned[song], archived = archived[song],
+      full = require("songsync").is_here(cfg, song) or nil } -- (in full on this computer, not just its listing: Delete my local copy. rt-wp79)
     if #names > 1 then
       p.roomnames = {}
       for i, r in ipairs(names) do if i <= weblobby.ROOMS_MAX then p.roomnames[i] = r end end
@@ -450,6 +451,8 @@ function webhome.action(proj, cfg, b, a)
 end
 -- Each tick in front, while a page looks (lib/webui.lua).
 function webhome.tick(proj, cfg, b, publish, now)
+  -- (a delete of this computer's copy the page started: a slice each tick while a page looks, as the panel's each frame. rt-wp79)
+  if require("weblobby").copy_step() then S.at = -math.huge end
   local gen = require("page_chat").seen_gen -- (read in the chat here: the unread count goes again at once, not up to 25 s on. rt-people)
   if gen ~= S.seen_gen then
     if S.seen_gen ~= nil then S.chat, S.at = nil, -math.huge end

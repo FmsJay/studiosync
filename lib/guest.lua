@@ -112,33 +112,4 @@ function guest.read_back(proj, from, to)
   return out, sr, it
 end
 
--- Line a guest's takes up: the Real time track's items (what came back from them) move to a band track of the
--- guest's name, earlier by the measured round trip, so they sit where they were sung. They're sent to the band then.
-function guest.line_up(proj, name)
-  local ms = guest.delay(proj)
-  local rt = live.rt_track(proj, false)
-  if not ms or not rt then return 0 end
-  local label = "Guest: " .. (name ~= "" and name or "singer")
-  local tr
-  for t = 0, reaper.CountTracks(proj) - 1 do
-    local x = reaper.GetTrack(proj, t)
-    if select(2, reaper.GetTrackName(x)) == label then tr = x end
-  end
-  reaper.Undo_BeginBlock2(proj)
-  if not tr then
-    reaper.InsertTrackInProject(proj, reaper.CountTracks(proj) - 1, 0) -- (above the Real time track)
-    tr = reaper.GetTrack(proj, reaper.CountTracks(proj) - 2)
-    reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", label, true)
-  end
-  local moved = 0
-  for k = reaper.CountTrackMediaItems(rt) - 1, 0, -1 do
-    local it = reaper.GetTrackMediaItem(rt, k)
-    reaper.MoveMediaItemToTrack(it, tr)
-    reaper.SetMediaItemInfo_Value(it, "D_POSITION", math.max(0, reaper.GetMediaItemInfo_Value(it, "D_POSITION") - ms / 1000))
-    moved = moved + 1
-  end
-  reaper.Undo_EndBlock2(proj, "StudioSync: line up the guest's takes", -1)
-  return moved, label
-end
-
 return guest

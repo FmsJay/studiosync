@@ -153,7 +153,7 @@ websettings.ROWS = {
   { id = "show_advanced", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show advanced controls (the panel)",
     get = function() return ext("show advanced") == "1" end,
     set = function(_, v) put("show advanced", v and "1" or "0"); return v and "the panel shows advanced controls" or "the panel hides advanced controls" end },
-  { id = "show_play", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show the Play/Jam tab (outside NINJAM server, the panel)",
+  { id = "show_play", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show the Play/Jam tab (Follow, the panel)",
     get = function() return ext("show play") == "1" end,
     set = function(_, v) put("show play", v and "1" or ""); return v and "the panel shows Play/Jam" or "the panel hides Play/Jam" end },
   { id = "debug_report", sec = "advanced", grp = "Debug", kind = "button", label = "Save a debug report now",

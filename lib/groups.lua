@@ -178,7 +178,6 @@ function groups.sonobus_server(root)
   local host, port = s:match("^(.+):(%d+)$")
   return host, tonumber(port)
 end
-function groups.set_sonobus_server(root, s) save(root, function(j) j.sonobus_server = groups.server_ok(s) and s or nil end) end
 -- The Tailscale network the studio's Tailscale features use (band.json "tailnet": { name, suffix }): set from the computer that sets one of
 -- them up (a guest invitation, private live audio, the listening page). -> it, or nil. Pure but for the read.
 function groups.tailnet(root)
