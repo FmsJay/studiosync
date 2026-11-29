@@ -179,7 +179,7 @@ def cost(ctx):
     _song(ctx, w)
     start(ctx, w)
     # (something to redraw: a long pen stroke across V, given in client pixels; without it the zoom measured an empty room)
-    pts = [where(ctx, w, "V", t / 4, 0.3 + 0.4 * (k % 2)) for k, t in enumerate(range(0, 40))]
+    pts = [where(ctx, w, "V", t / 8, 0.3 + 0.4 * (k % 2)) for k, t in enumerate(range(0, 40))]
     prev = st(ctx, w).get("injected")
     ctx.do(w, f"""reaper.SetExtState("{SEC}", "draw inject", {lua_str(json.dumps({"kind": "pen", "pts": [[q[0], q[1]] for q in pts]}))}, false)
 return LV.out(true)""")
