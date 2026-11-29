@@ -1,4 +1,4 @@
-version 0.66.3
+version 0.66.4
 StudioSync - Autostart.lua	25920	44dab1d13db1e8d5
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	28530	69861b104a44a33e
@@ -31,7 +31,7 @@ lib/ai.lua	41233	07f9d72ca8940838
 lib/alerts.lua	4108	92d3618fe772d5a2
 lib/api.lua	7417	dfb073705ab490d3
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	134022	63e4dcb201034a8c
+lib/band.lua	134022	f8a562d9d72084c3
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -94,7 +94,7 @@ lib/localcopy.lua	27511	0812c67afde3b53c
 lib/look.lua	137703	ba5b7af2445045e8
 lib/marks.lua	11679	9e1e0d8a14a80693
 lib/midiview.lua	4574	5d606c07d1928700
-lib/mirror.lua	356203	0194bf3fe6ba6115
+lib/mirror.lua	357178	154c0acb4d895014
 lib/mirror_merge.lua	42207	4187ae313a183161
 lib/mixlayer.lua	1668	7a53f6a1e0e1cfb4
 lib/nat.lua	40009	62c9c7ce52db2ba9
@@ -203,7 +203,7 @@ sha256 e027eeddfeda5a1e8847b05b9df78fd49e67c138a1b76d6fcae02dfe59c8ee34 lib/ai.l
 sha256 9178f966b2a5be07cc7a72c3595717685029776292d2c0a0a4228fe6caef4277 lib/alerts.lua
 sha256 c928a94f333dc30fb0531dedf0805f7a634e012d2b5350187fbd59d152413211 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 d3043ac8f0e06389f9422f06a9a4b41e7d218d0793ab7d67269cbd04ed0ab37c lib/band.lua
+sha256 2c22f9339dec7e9ebc6d28d13ae064eb755e9908ea5c88769d1d8be0cd547e6f lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
@@ -266,7 +266,7 @@ sha256 c69b12038f1f6ff720b355afae6b0f28629ed9ec1ea33ebcc500973e6166f866 lib/loca
 sha256 28b6ae1a09c4d151cff6b24ed580093f8a3577a9e575e87cabec1c580b9aaa26 lib/look.lua
 sha256 6954596f8b06d2c318a37a6f9ce47e237370f9a85ce19073eafc89eeffd22b40 lib/marks.lua
 sha256 2da7657ed2859f7fc2b80b04c61d307bf32a60d46f3912e5f14d7dce7d0c6363 lib/midiview.lua
-sha256 d544b0f2c118682077e45abb34984a60f34cf45fe5cdee5b470edbc2bebb3262 lib/mirror.lua
+sha256 0cf9751a34e4d1c5de84747509953a30abc8ab3eb15cf31067b23ae384d72f15 lib/mirror.lua
 sha256 aa89113ff250a61ecaff24fc010d6e1821249930e7b10250347585149396e3a5 lib/mirror_merge.lua
 sha256 5cfe7a75ef98b5e770f0cc9679fa0e4b7fea604bc5396e79fb9c2ad09441499f lib/mixlayer.lua
 sha256 9938797d7683c537d21ca261497ce0514e0175db05106e69ac3a24131d7f606f lib/nat.lua
