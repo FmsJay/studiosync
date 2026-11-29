@@ -1,4 +1,4 @@
-**Repo:** `J:\Portable Workstation\Projects\Music\StudioSync\studiosync-realtime`, branch `realtime`. This is StudioSync, a REAPER collaboration tool: Lua scripts (`StudioSync - Live sync.lua`, `lib/*.lua`), a native extension (`extension/*.cpp`, Windows/Mac/Linux), and a web UI served by the extension (`lib/webui/*`, pages built by `lib/web*.lua` / `lib/page_*.lua`). `docs/realtime-roadmap.md` is the plan; read the sections named in your task first.
+**Repo:** `J:\Portable Workstation\Agent Workspace\Projects\Music\StudioSync\studiosync-realtime`, branch `realtime`. This is StudioSync, a REAPER collaboration tool: Lua scripts (`StudioSync - Live sync.lua`, `lib/*.lua`), a native extension (`extension/*.cpp`, Windows/Mac/Linux), and a web UI served by the extension (`lib/webui/*`, pages built by `lib/web*.lua` / `lib/page_*.lua`). `docs/realtime-roadmap.md` is the plan; read the sections named in your task first.
 
 **Your doc:** write what you built, how to use it, what's untested and review-later security items to a NEW file `docs/rt/<your-name>.md`. Do NOT edit `docs/realtime-roadmap.md`; I link your file into it.
 

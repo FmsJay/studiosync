@@ -17,7 +17,7 @@ DEV_X = "/home/studio/REAPER/Scripts/MIDI Control Center/midi_control_center/dev
 NAMES = {"d": "desktop", "l": "laptop", "x": "LinuxBox"}
 # Where each computer runs StudioSync's actions from (Open session, Undo, Redo...): the desktop from its main checkout; the others from the
 # studio folder's _tools/studiosync (None). SS_DESKTOP_SCRIPTS overrides the desktop's.
-SCRIPTS = {"d": os.environ.get("SS_DESKTOP_SCRIPTS", "J:/Portable Workstation/Projects/Music/StudioSync/studiosync")}
+SCRIPTS = {"d": os.environ.get("SS_DESKTOP_SCRIPTS", "J:/Portable Workstation/Agent Workspace/Projects/Music/StudioSync/studiosync")}
 SSH = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR"]
 STALE_LOCK = 600  # a lock older than this is a dead holder's (as every earlier runner: run.sh, lap_eval.sh, reval.sh)
 
