@@ -1028,13 +1028,16 @@ end
 function mirror.entry_lane(entries, i)
   local e = entries[i]
   if e.lane_seen == nil then
+    -- (an event's state is read from its file at each ask (lib/recall.lua's lazy events): read once per event here. Asked every step, a deleted
+    -- track's walk back read its last event's file thousands of times: History's first build held REAPER 295 s on LV Checks. rt-onepanel1)
     local from = e
+    local st = from.state
     for j = i - 1, 1, -1 do
-      if type(from.state) == "string" then break end
+      if type(st) == "string" then break end
       if not e.gone then break end
-      if entries[j].oid == e.oid then from = entries[j] end
+      if entries[j].oid == e.oid then from = entries[j]; st = from.state end
     end
-    e.lane_seen = type(from.state) == "string" and tonumber(from.state:match("BANDLANE (%d+)")) or false
+    e.lane_seen = type(st) == "string" and tonumber(st:match("BANDLANE (%d+)")) or false
     e.lane_time = from.time
   end
   return e.lane_seen or nil
@@ -1046,6 +1049,7 @@ end
 -- also deletes its copies in the comp, and undoing them together put old copies over newer comp pieces: Mac, 0.42.10. So those
 -- are rows of their own, each naming its lane: mirror.lane_words.)
 -- shortcut: same second only, so an act that straddles one shows as two rows; a per-act id on events would settle it.
+local acts_ix, acts_n = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" }) -- (entries list -> act -> its indexes; its length then)
 function mirror.same_moment(entries, i)
   local e, out = entries[i], { i }
   if not (e and e.kind == "obj" and e.oid) then return out end
@@ -1062,7 +1066,15 @@ function mirror.same_moment(entries, i)
   -- (and the rest of its act, the look that sent it (mirror.watch's `act`): other tracks and kinds too, in any second. Deletions on different
   -- lanes stay apart, as above. rt-edits)
   if e.act then
-    for j, p in ipairs(entries) do
+    -- (through an index of each act's entries, built once per list: every row scanning the whole list was 0.6 s a History build. rt-onepanel1)
+    local ix = acts_ix[entries]
+    if not ix or acts_n[entries] ~= #entries then -- (a list grown since: indexed again)
+      ix = {}
+      for j, p in ipairs(entries) do if p.act ~= nil then local l = ix[p.act]; if not l then l = {}; ix[p.act] = l end; l[#l + 1] = j end end
+      acts_ix[entries], acts_n[entries] = ix, #entries
+    end
+    for _, j in ipairs(ix[e.act] or {}) do
+      local p = entries[j]
       if not had[j] and p.act == e.act and p.kind == "obj" and p.oid ~= e.oid and p.user == e.user and (not p.restored) == (not e.restored)
         and not (e.gone and p.gone and mirror.entry_lane(entries, j) ~= mirror.entry_lane(entries, i)) then out[#out + 1] = j; had[j] = true end
     end

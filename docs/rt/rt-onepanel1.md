@@ -67,6 +67,25 @@ message read back then deleted, hold, an unknown verb in the log, history in the
 - A request made while the studio tab's Live sync can't run (another REAPER syncs the song, it failed to start) waits until a Live sync
   for the tab in front runs; with no studio tab in front Autostart drops a script's request within 2 s.
 
+## Live fix: History's first build held REAPER 295 s (2026-11-29)
+
+onepanel1 on 0.66.3: op5 (radial Real time) right after op4 got no answer from the laptop for minutes, then op6 and op7 too. Not Real time
+mode, and not the desktop: it reproduces on the laptop alone with a freshly started REAPER (`--on l -k op4 -k op5`), and with Live sync's
+tick timings on (ExtState "perf stats") the stall reads `295090 ms ... start/webui 294102`. op4 opens the web view at History > Changes; the
+page wants History for 30 s, Live sync reads the room's changes a little each tick, and once all are read (LV Checks: 3,927) it builds the
+rows once (`webrestore.rows`). `mirror.entry_lane` walks back from each deleted change to the last event of its object and asked for
+`from.state` at every step; `lib/recall.lua` keeps events without their state and reads it from the file at each ask (by design, for
+memory), so a deleted track's walk re-read one file up to thousands of times. Measured on the laptop with its real events: the rows build was
+293 s cold; with the fix 1.1 s cold and 22 ms after (the old repeat build was ~0.65 s every 4 s while History is shown, from
+`same_moment` scanning the whole list for every row's act). op5 failed only because it ran while op4's History want was still building; a REAPER
+that had already built once (all my earlier runs) passed.
+
+Fix (`lib/mirror.lua`): `entry_lane` reads each event's state once (same answers); `same_moment` finds an act's other changes through an index
+of the list (built once per list, again if it grew), in the same order. Test `tests/test_0_61_rt_lazylane.lua` (fails without: 1,501 reads of
+one file for one deleted track; the index against the old scan on a random list, before and after it grows). Not verified live in Live sync
+itself: that needs the release (the laptop runs 0.66.3's lib from the studio folder). After it: `start_laptop.ps1 -Restart`, `live.py song
+--on l`, then `live.py run onepanel1 --on l -k op4 -k op5` must pass on the fresh REAPER, with no tick over a second in "tick stats".
+
 ## Review later (security)
 
 - `api.request` verbs now run from Live sync's tick on any computer where a local script writes the ExtState: same trust as before (a local
