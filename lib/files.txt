@@ -1,7 +1,7 @@
-version 0.66.6
+version 0.66.7
 StudioSync - Autostart.lua	26072	0c178b9d73bafe07
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
-StudioSync - Draw.lua	32312	0000987517124961
+StudioSync - Draw.lua	32728	4829ad6e9c90bb01
 StudioSync - Final mix.lua	5932	284f3a2ed056c70a
 StudioSync - Keep selected tracks local.lua	926	cee1a656e37dd144
 StudioSync - Live audio deafen.lua	718	1ebe0bf446b4139f
@@ -31,7 +31,7 @@ lib/ai.lua	41233	07f9d72ca8940838
 lib/alerts.lua	4108	92d3618fe772d5a2
 lib/api.lua	7417	dfb073705ab490d3
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	134022	4c8d5ac275557829
+lib/band.lua	134022	8a872ca254174250
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -148,7 +148,7 @@ lib/suggest.lua	19101	df5df56c922c509c
 lib/sync.lua	166034	c9c55cf4e69dc4e7
 lib/theme.lua	8224	c3d2e15f74d0d441
 lib/together.lua	16159	405347bba08c97a5
-lib/tools.lua	55773	7e77943453e86f9b
+lib/tools.lua	55886	5fe439c686856291
 lib/trim.lua	14640	7d84a47b10a91cb8
 lib/trust.lua	32764	0cdc71b9f06b073c
 lib/undo.lua	30920	88350cd06150b71b
@@ -163,7 +163,7 @@ lib/weblobby.lua	18863	99c127582c8c3438
 lib/weblog.lua	1856	487b39f2593bffb5
 lib/webmixer.lua	16873	aacb534fc6c87b13
 lib/webmixes.lua	7999	bb5ba834c2710b82
-lib/webnotes.lua	18562	4b179fb1399ab405
+lib/webnotes.lua	19257	027eb13c958116c3
 lib/webpages.lua	20376	b39635088c5061e8
 lib/webplugins.lua	15545	10de7e11be5defb3
 lib/webrestore.lua	20100	cb6d7b077cc808f4
@@ -174,7 +174,7 @@ lib/websettings.lua	25656	3027b0e6159e9706
 lib/webui.lua	27143	8eca6a271430ba7b
 sha256 ca0c97847a4ee00b1c3061d2e813f226c9237b82f4fe9acd1790e75c4b985f50 StudioSync - Autostart.lua
 sha256 5c9f68209f397dea2597f59178d5e6a025d1d86de6878ddb561f6bbd5ad3bb1d StudioSync - Claim selected tracks.lua
-sha256 eb5b40e53af2e12fce9fb4909be5002dc388b256ded65b0e2143b4b5ef0cc85f StudioSync - Draw.lua
+sha256 2c3ce5e2b82ee9db4485329608aac9efe91bf6c63469ec10f7c39b607fbc7293 StudioSync - Draw.lua
 sha256 02bcad0a97595b55351debfd7ec98ae2ca77bea3d163b49a0f6e38f25b22ab9a StudioSync - Final mix.lua
 sha256 e273fbbb353630deb944f7640e1030d8cf92911641e47240537bbadfb9862b91 StudioSync - Keep selected tracks local.lua
 sha256 50e4222c8c74f449e73f395ca51a486b0a71a018a131004b4826a1e3359822ed StudioSync - Live audio deafen.lua
@@ -204,7 +204,7 @@ sha256 e027eeddfeda5a1e8847b05b9df78fd49e67c138a1b76d6fcae02dfe59c8ee34 lib/ai.l
 sha256 9178f966b2a5be07cc7a72c3595717685029776292d2c0a0a4228fe6caef4277 lib/alerts.lua
 sha256 c928a94f333dc30fb0531dedf0805f7a634e012d2b5350187fbd59d152413211 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 8b0669f89d553a65e3e4fc17f427fcf652b3f07b7f054f8a9329d773ce6e1a43 lib/band.lua
+sha256 74122439090f2ec6cde0660540dcbad2507cd6e7b2da38d460a4970fb6750882 lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
@@ -321,7 +321,7 @@ sha256 2c017e7fe32cf9fb29cc5bdfddbe77af91b8188f70ceaeb33c17eac6893596a4 lib/sugg
 sha256 5dd0dd31b190ac8ae0adebbdcd8f4dbeede47415a7d06b297dacdb93f2637143 lib/sync.lua
 sha256 0008b8d3c4fddda5aeeec15a443fe294c8c89e68e1a0407680b90bf0687b3313 lib/theme.lua
 sha256 66e6998ed7dd4bf46464525e9f275afbb004b77a8a9cc8b6fbb57165bba3ed67 lib/together.lua
-sha256 8f8e7b4fc52cdd143779be4ccabcd61651e3224a8e6d59147e0232a9b45a5dd6 lib/tools.lua
+sha256 d25ae7f21eaeaf91d3ef8bc0472b94e37c4009d442a16d088fa9f7bf5e4d261f lib/tools.lua
 sha256 42e2d95fe369f6bc8eb72be154caed10b2c067ecf5f39c598b13bd53c7f2da15 lib/trim.lua
 sha256 171287fa97fbdc82dd6561bca6f00a9dc4eb5b144711d504839e05d5a5b77848 lib/trust.lua
 sha256 a84fceec7227be29d339c3e49d128df2a39731fbe33f7381444feba8cfdc0d9d lib/undo.lua
@@ -336,7 +336,7 @@ sha256 4454a5699cd05cf75838b47148d117b7fcc21e4e7cfcfa7d82ae9fb50cfea518 lib/webl
 sha256 5a4440b5a4a8e22331edf978ccb97b8e971bbc8f0117aca878df1757f96b1421 lib/weblog.lua
 sha256 2f2b31fab566b10290be4db258fad8775c3431abd8fa64da5efa10b327d80d2a lib/webmixer.lua
 sha256 7fc905a2e99c0b7aeb7edd757e233ed0ff1bb2fabfe98ad8bdc78c7c7d860d2a lib/webmixes.lua
-sha256 5c54fa7a5bd983da85ca67146c5a6a9ab0848aa3d59ff18e052b316ab6d6ec35 lib/webnotes.lua
+sha256 6271fed3ab44d8a8e2cb67a1c81de491e4c678b7387bb9163eedeb059c4ecec9 lib/webnotes.lua
 sha256 6bcdf4f15925b52789e503bee4edd5c38ef58ce6d90582272b35bb46f9a67f2f lib/webpages.lua
 sha256 43340e35bcae42827397048d8493a75ec21f56d15badf6874d90b5906d8c1693 lib/webplugins.lua
 sha256 c8866fc42290495a2a34a308f2d4faf2f2fa3609c6ea50feee3ed601e3b6ac46 lib/webrestore.lua
@@ -408,7 +408,7 @@ sha256 ba6ffb9a4758b7a5bdc3f8d1b92bb95181f8495116e8d94d5fa477c45f6a5970 lib/webu
 sha256 77883bb0f9124dbb685ea6277060ed8541d35969f991b4f0c57aa4dea9b31f40 lib/webui/mixer.css
 sha256 35a199b3a184e79f3a6f7ac1af64a7214aa28483171432548d864ee52f7d2892 lib/webui/mixer.js
 sha256 4685cd2100b4aec4b27440f3bb8e8a77fbb3f73b80d26c328e60a31e32440a60 lib/webui/notes.css
-sha256 0dbb135ad05176d13cfcf6f9964887da8f15bd6dca44fdd5b372daca85353006 lib/webui/notes.js
+sha256 edb0cde4926d9a767a401bc08c2cffce901c0c542b9fe798d21b3061c647a387 lib/webui/notes.js
 sha256 61a04337c2f424333d0037d319a506cb4d571e1f36e57adf59a1671ca9450e7d lib/webui/pages.css
 sha256 c86411337af26017a92efbd821b65ff3384834dbb45bbdc1e7944fe4d7a29aca lib/webui/phone-icon-192.png
 sha256 98aea54e6423a4c08bc640cb3ae358e85d9628dab516645aed88078497517423 lib/webui/phone-icon-512.png
