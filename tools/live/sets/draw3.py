@@ -203,7 +203,7 @@ return LV.out(ok and list or "")"""
     ctx.do(w, f'reaper.SetExtState("{SEC}", "draw on", "1", false) return LV.out(true)')
     held = ctx.wait("the overlay drawing", lambda: st(ctx, w).get("drawing") and ctx.do(w, probe), timeout=10, every=0.5)
     ctx.note(f"while drawing, the arrange view's intercepts: {held}")
-    ctx.check("WM_LBUTTONDOWN" in held and "WM_MOUSEMOVE" in held, f"the clicks aren't held: {held}")
+    ctx.check("WM_LBUTTONDOWN" in held and ("WM_MOUSEMOVE" in held or "WM_MOUSEFIRST" in held), f"the clicks aren't held: {held}")
     ctx.check("WM_MOUSEWHEEL" not in held, "the wheel is held (REAPER should still zoom and scroll)")
     ctx.do(w, f'reaper.DeleteExtState("{SEC}", "draw on", false) return LV.out(true)')
     ctx.wait("drawing off", lambda: not st(ctx, w).get("drawing"), timeout=10, every=0.5)

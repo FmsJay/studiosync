@@ -55,8 +55,14 @@ function LV.lib()
 end
 
 -- ---- StudioSync's actions, as a person runs them ----
--- The folder this computer runs StudioSync's actions from: LV_SCRIPTS (live.py sets it: the desktop's main checkout), else the studio's copy.
-function LV.scripts_dir() return LV_SCRIPTS or (LV.studio_root() .. "/_tools/studiosync") end
+-- The folder this computer runs StudioSync's actions from: the running copy's (its web UI folder, which webui.lua writes), else LV_SCRIPTS
+-- (live.py: the desktop's main checkout), else the studio's copy. (11-29: with both studios getting releases, the desktop's folder updates
+-- moved its actions to Chilio's _tools; toggling the main checkout's Panel.lua then started a different script and never closed the panel.)
+function LV.scripts_dir()
+  local web = reaper.GetExtState("BandSync", "web ui folder"):gsub("[/\\]lib[/\\]webui$", "")
+  if web ~= "" and reaper.file_exists(web .. "/StudioSync - Panel.lua") then return web end
+  return LV_SCRIPTS or (LV.studio_root() .. "/_tools/studiosync")
+end
 function LV.run_script(name)
   local id = reaper.AddRemoveReaScript(true, 0, LV.scripts_dir() .. "/" .. name, true)
   if not id or id <= 0 then error("couldn't register " .. name, 0) end
