@@ -662,12 +662,17 @@ function double.options(ctx, ImGui)
     "track, lined up as it was played (by the song's bars when the transport ran, else by the studio's shared clock, each computer's input\n" ..
     "latency taken off), and reaches everyone as any new recording does. MIDI tracks keep the MIDI you play; a track\n" ..
     "recording its own sound isn't copied (use Record).")
-  if not double.on() then return end
-  local t = told()
-  if t.state == "recording" then ImGui.TextDisabled(ctx, tostring(t.text))
-  elseif t.state == "done" then ImGui.TextDisabled(ctx, "Last jam: " .. tostring(t.text))
-  elseif t.why then ImGui.TextDisabled(ctx, "Not recording: " .. tostring(t.why)) end
-  for _, s in ipairs(type(t.skipped) == "table" and t.skipped or {}) do ImGui.TextDisabled(ctx, "Not copied: " .. tostring(s)) end
+  for _, l in ipairs(double.status_lines()) do ImGui.TextDisabled(ctx, l) end
+end
+-- What the switch's lines under it say (the panel and the web view's Settings: rt-settings2): {} while it's off.
+function double.status_lines()
+  if not double.on() then return {} end
+  local t, out = told(), {}
+  if t.state == "recording" then out[1] = tostring(t.text)
+  elseif t.state == "done" then out[1] = "Last jam: " .. tostring(t.text)
+  elseif t.why then out[1] = "Not recording: " .. tostring(t.why) end
+  for _, s in ipairs(type(t.skipped) == "table" and t.skipped or {}) do out[#out + 1] = "Not copied: " .. tostring(s) end
+  return out
 end
 -- Health's row (lib/page_health.lua), none while it's off.
 function double.health_rows()

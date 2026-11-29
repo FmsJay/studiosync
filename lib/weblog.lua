@@ -16,9 +16,17 @@ function weblog.model(lines, days)
   return { lines = out, days = days }
 end
 
--- a: "want" | "files"; here: the page is on this computer (StudioSync_WebUIPollHere). -> words for the log, or nil.
+-- Clear: empty the list (the panel's Console and the web's Log: the log files keep everything). rt-settings2
+function weblog.clear() reaper.DeleteExtState(band.SECTION, band.LOG_KEY, false) end
+-- a: "want" | "files" | "clear"; here: the page is on this computer (StudioSync_WebUIPollHere). -> words for the log, or nil.
 function weblog.action(a, here, now)
   if a == "want" then S.want, S.at = now + weblog.WANT_FOR, -math.huge; return end
+  if a == "clear" then
+    if not here then return "the web page's Log Clear was refused: only from this computer's own page" end
+    weblog.clear()
+    S.at = -math.huge
+    return
+  end
   if a == "files" then
     if not here then return "the web page's Log files was refused: only from this computer's own page" end
     reaper.RecursiveCreateDirectory(band.log_dir(), 0)

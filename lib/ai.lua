@@ -56,7 +56,7 @@ function ai.key_shown(k)
 end
 ai.TOOLS = { demucs = "demucs", whisper = "whisper.cpp", basic_pitch = "Basic Pitch" }
 
--- ---- this computer's settings (ExtState, kept): only the panel changes them, never a page ---------------------------------------------
+-- ---- this computer's settings (ExtState, kept): the panel, or Settings on this computer's own page (ai.conf_ok); never another device -----
 ai.KEYS = { url = "ai url", model = "ai model", demucs = "ai demucs", whisper = "ai whisper", whisper_model = "ai whisper model",
   basic_pitch = "ai basic pitch", phone_yes = "ai phone yes" }
 function ai.conf()
@@ -66,6 +66,22 @@ function ai.conf()
   return c
 end
 function ai.set_conf(k, v) reaper.SetExtState(band.SECTION, ai.KEYS[k], v == true and "1" or v == false and "" or tostring(v), true) end
+-- The settings the panel's AI card and Settings in the web view show: { key, what }.
+ai.FIELDS = { { "url", "Chat model's address, e.g. http://127.0.0.1:4000" }, { "model", "Chat model's name" },
+  { "demucs", "demucs program (stems)" }, { "whisper", "whisper-cli program (words)" }, { "whisper_model", "whisper model file (ggml-...bin)" },
+  { "basic_pitch", "basic-pitch program (MIDI)" } }
+-- Settings in the web view (this computer's page only: rt-settings2) sets one only when it's empty or sane: the address a plain http(s) one, the
+-- model's name plain text, a program or model file one that's there (a page never names a program that isn't on this computer). -> value, or
+-- nil and why. (The panel's own boxes take what's typed, as before.)
+function ai.conf_ok(k, v)
+  if type(v) ~= "string" or #v > 500 or v:find("[%c\"`]") then return nil, "not plain text of up to 500 characters" end
+  v = v:match("^%s*(.-)%s*$")
+  if v == "" then return v end
+  if k == "url" then return ai.url_ok(v) and v or nil, "that isn't a plain http(s) address" end
+  if k == "model" then return v end
+  if ai.KEYS[k] and k ~= "phone_yes" then return reaper.file_exists(v) and v or nil, "there's no such file on this computer" end
+  return nil, "not one of the AI settings"
+end
 function ai.studio_on(root) local ok, on = pcall(function() return require("groups").ai(root) end); return ok and on == true end
 
 -- ---- pure: addresses ---------------------------------------------------------------------------------------------------------------------
@@ -670,10 +686,7 @@ function ai.studio_ui(ctx, ImGui, cfg, may)
   if not on then return end
   ImGui.TextDisabled(ctx, "This computer (only here, never from a page):")
   local c = ai.conf()
-  local fields = { { "url", "Chat model's address, e.g. http://127.0.0.1:4000" }, { "model", "Chat model's name" },
-    { "demucs", "demucs program (stems)" }, { "whisper", "whisper-cli program (words)" }, { "whisper_model", "whisper model file (ggml-...bin)" },
-    { "basic_pitch", "basic-pitch program (MIDI)" } }
-  for _, fd in ipairs(fields) do if ai.key_shown(fd[1]) then -- (only the tools the AI tab offers: ai.SHOWN)
+  for _, fd in ipairs(ai.FIELDS) do if ai.key_shown(fd[1]) then -- (only the tools the AI tab offers: ai.SHOWN)
     ImGui.SetNextItemWidth(ctx, -1)
     local ch, v = ImGui.InputTextWithHint(ctx, "##ai" .. fd[1], fd[2], c[fd[1]])
     if ch then ai.set_conf(fd[1], (v:gsub("^%s+", ""):gsub("%s+$", ""))) end

@@ -689,9 +689,9 @@ local function section_drive()
     local svc = drive.service()
     ImGui.SetNextItemWidth(ctx, 190)
     if ImGui.BeginCombo(ctx, "##driveservice", svc == "" and "Whichever is here" or drive.label(svc)) then
-      if ImGui.Selectable(ctx, "Whichever is here", svc == "") then reaper.DeleteExtState(band.SECTION, "drive service", true); drive.forget(); drive_at = -math.huge end
+      if ImGui.Selectable(ctx, "Whichever is here", svc == "") then drive.set_service(""); drive_at = -math.huge end
       for _, s in ipairs(drive.SERVICES) do
-        if ImGui.Selectable(ctx, s[2], svc == s[1]) then reaper.SetExtState(band.SECTION, "drive service", s[1], true); drive.forget(); drive_at = -math.huge end
+        if ImGui.Selectable(ctx, s[2], svc == s[1]) then drive.set_service(s[1]); drive_at = -math.huge end
       end
       ImGui.EndCombo(ctx)
     end
@@ -700,10 +700,10 @@ local function section_drive()
   end
   local off = reaper.GetExtState(band.SECTION, "drive_root") == "off"
   local dch, don = check("Keep the studio's copy on " .. drive.name(cfg), drive_root ~= nil)
-  if dch then reaper.SetExtState(band.SECTION, "drive_root", don and "" or "off", true); drive_at = -math.huge end
+  if dch then drive.set_keep(don); drive_at = -math.huge end
   local mch, mon = check("Make a cloud folder for each studio I start", drive.wanted(),
     "On, each studio you start gets its folder in your cloud drive. You share it with the others there. Off: nothing's made, and you can make one here later.")
-  if mch then reaper.SetExtState(band.SECTION, "drive make", mon and "" or "off", true) end
+  if mch then drive.set_make(mon) end
   ImGui.SetItemTooltip(ctx, drive_root and ("Each room is copied to " .. drive_root .. " (every few minutes, while stopped): what someone " ..
     "does alone reaches the studio whenever they next open the project, and every end-of-session saved version is kept there.")
     or off and "Off on this machine." or ("No " .. drive.name(cfg) .. " folder found here (is its desktop app installed and signed in?)."))
@@ -719,8 +719,7 @@ local function section_drive()
       "Make a folder called " .. folder .. " there and share it with everyone, able to edit.")
     ImGui.PopTextWrapPos(ctx)
     if require("groups").role(cfg.root, cfg.user) == "owner" and ImGui.SmallButton(ctx, "Make it now") then
-      local made = drive.make(folder)
-      band.log(made and ("made " .. folder .. " in your " .. drive.name(cfg) .. ": share it with the others there, able to edit") or "no cloud drive found here")
+      band.log(drive.make_now(cfg))
       drive_at = -math.huge
     end
   end
@@ -2041,10 +2040,7 @@ local function studio_alerts()
     ImGui.SameLine(ctx)
     if ImGui.SmallButton(ctx, "Copy##alerts") then band.copy(channel, ctx, ImGui) end
     ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Send a test##alerts") then
-      band.log(alerts.send(cfg, "test", "StudioSync: test", cfg.user .. " sent a test alert. If this reached your phone, alerts work.") and
-        "a test alert went to the studio's channel" or "a test was sent less than a minute ago: wait a moment")
-    end
+    if ImGui.SmallButton(ctx, "Send a test##alerts") then band.log((alerts.test(cfg))) end
   elseif not studio_admin() then
     ImGui.TextDisabled(ctx, "Off. The studio's owner or an admin turns them on here.")
   end
@@ -2326,31 +2322,18 @@ end
 local persona_at, persona_file = -math.huge, nil
 function ui.persona_row()
   if reaper.time_precise() - persona_at > 5 then -- (looked for every few seconds, not every frame)
-    persona_at, persona_file = reaper.time_precise(), nil
-    local base = reaper.GetResourcePath() .. "/Scripts/ReaPersona"
-    for _, f in ipairs({ base .. "/ReaPersona.lua", base .. "/Workflow/ReaPersona.lua", base .. "/ReaPersona/ReaPersona.lua" }) do
-      if not persona_file and reaper.file_exists(f) then persona_file = f end
-    end
+    persona_at, persona_file = reaper.time_precise(), require("tools").persona_file()
   end
   ImGui.Spacing(ctx)
   ImGui.AlignTextToFramePadding(ctx)
   ImGui.Text(ctx, "Coming from another DAW?")
   ImGui.SameLine(ctx)
   if persona_file then
-    if ImGui.SmallButton(ctx, "Open ReaPersona") then
-      local id = reaper.AddRemoveReaScript(true, 0, persona_file, true)
-      if id > 0 then reaper.Main_OnCommand(id, 0) end
-    end
+    if ImGui.SmallButton(ctx, "Open ReaPersona") then require("tools").open_persona() end
     ImGui.SetItemTooltip(ctx, "ReaPersona makes REAPER's shortcuts, mouse and look feel like the app you know: Pro Tools, Logic, Ableton, FL Studio,\n" ..
       "Cubase, Nuendo, Studio One, GarageBand and more. Free, by the same people; switch back to plain REAPER any time.")
   elseif reaper.APIExists("ReaPack_AddSetRepository") then
-    if ImGui.SmallButton(ctx, "Get ReaPersona") then
-      local ok, err = reaper.ReaPack_AddSetRepository("ReaPersona", "https://raw.githubusercontent.com/FmsJay/ReaPersona/main/index.xml", true, 1)
-      reaper.ReaPack_ProcessQueue(true)
-      local sync = reaper.NamedCommandLookup("_REAPACK_SYNC")
-      if ok and sync ~= 0 then reaper.Main_OnCommand(sync, 0) end
-      band.log(ok and "ReaPersona is on its way: ReaPack brings it in a minute, then this button says Open ReaPersona" or ("couldn't add ReaPersona to ReaPack: " .. tostring(err)))
-    end
+    if ImGui.SmallButton(ctx, "Get ReaPersona") then local w, why = require("tools").get_persona(); band.log(w or why) end
     ImGui.SetItemTooltip(ctx, "ReaPersona makes REAPER's shortcuts, mouse and look feel like the app you know (Pro Tools, Logic, Ableton, FL Studio and more).\n" ..
       "Free, by the same people, through ReaPack like StudioSync; switch back to plain REAPER any time.")
   else
@@ -2372,11 +2355,7 @@ function ui.tailscale_token()
     next_to(label)
     if ImGui.SmallButton(ctx, label) then
       local ok, t = reaper.GetUserInputs("StudioSync: Tailscale access token", 1, "Token (tskey-api-...),extrawidth=260", "")
-      t = ok and t:match("^%s*(tskey%-api%-[%w%-]+)%s*$")
-      if t then
-        local net, why = services.add_tailscale_token(t)
-        band.log(net and ("Tailscale access token for " .. net .. " saved on this computer") or ("couldn't save the token: " .. tostring(why)))
-      elseif ok then band.log("that isn't a Tailscale access token: it starts tskey-api-") end
+      if ok then local w, why = services.token_add(t); band.log(w or why) end
     end
     ImGui.SetItemTooltip(ctx, "Kept for the Tailscale network it belongs to (Tailscale says which), so each studio's guests go on that studio's network.")
   end
@@ -2389,10 +2368,7 @@ function ui.tailscale_token()
       ImGui.Text(ctx, net == "" and "Tailscale access token saved (StudioSync checks which network it's for the first time it's used)"
         or ("Tailscale access token for " .. net .. (net == here and " (this computer is on it)" or "")))
       next_to("Forget")
-      if ImGui.SmallButton(ctx, "Forget##tstok" .. net) then
-        services.set_tailscale_token("", net)
-        band.log("Tailscale access token" .. (net ~= "" and (" for " .. net) or "") .. " forgotten on this computer")
-      end
+      if ImGui.SmallButton(ctx, "Forget##tstok" .. net) then band.log((services.token_forget(net))) end
     end
     add_button("Add a token for another network")
     next_to("Set up the tags")
@@ -2403,15 +2379,8 @@ function ui.tailscale_token()
       band.msg(here and ("This computer is on " .. here .. ", and there's no access token for it here" .. (#have > 0 and (" (only for " .. table.concat(have, ", ") .. ")") or "") ..
         ".\n\nSwitch Tailscale to the network your token is for, or add a token for this one.") or "Tailscale isn't on here: turn it on (or sign in) first.")
      else
-      local ok, how = services.tailscale_add_tags(function()
-        return reaper.MB("Your Tailscale network lets every computer on it reach every other one, guests included.\n\n" ..
-          "StudioSync can change that one rule so guests reach only its file sharing (Syncthing) and jams (NINJAM) on your computers. " ..
-          "Your own computers and your collaborators' stay as they are.\n\nIf a later StudioSync needs more than that, its notes will say so.\n\nLimit what guests can reach?", "StudioSync", 4) == 6
-      end, here)
-      band.log(not ok and ("couldn't set up the tags: " .. tostring(how))
-        or (how == "limited" or how == "has it") and "Tailscale's policy has StudioSync's tags, and guests reach only its file sharing and jams on your computers"
-        or how == "own rules" and "Tailscale's policy has StudioSync's tags. It has rules of its own, so StudioSync left those alone: guests reach whatever they allow"
-        or "Tailscale's policy has StudioSync's tags; guests can still reach whatever your policy allows")
+      local w, why = services.setup_tags(function() return reaper.MB(services.TAGS_ASK, "StudioSync", 4) == 6 end)
+      band.log(w or why)
      end
     end
     ImGui.SetItemTooltip(ctx, "Adds the tagOwners lines to the Tailscale network's policy: computers StudioSync's installer signs in then stay signed in,\n" ..

@@ -33,16 +33,22 @@ function paneldo.claim(cfg, b, tracks, regions)
   for _, n in ipairs(regions) do if c.auto then c.auto["regions:" .. n:lower()] = nil end end
   sync.set_claims(cfg, b.song, b.room, c)
 end
--- Keep selected tracks local: nothing on them goes to the others (or shared again).
-function paneldo.keep_local(proj)
+-- Keep selected tracks local: nothing on them goes to the others (or shared again). -> words for the log (or nil), and what to tell the
+-- person (or nil). (Settings in the web view shows the second on its page instead of a box: rt-settings2)
+function paneldo.keep_local_words(proj)
   local list = {}
   for i = 0, reaper.CountSelectedTracks(proj) - 1 do list[#list + 1] = reaper.GetSelectedTrack(proj, i) end
-  if #list == 0 then return band.msg("Select the tracks you want to keep on this computer first.") end
+  if #list == 0 then return nil, "Select the tracks you want to keep on this computer first." end
   local n, shared, kept, helpers = require("mirror").keep_local(proj, list)
-  if helpers > 0 and n == 0 and shared == 0 then return band.log("those are StudioSync's own tracks on this computer: they never go out anyway") end
-  if n > 0 then band.log(kept and (n .. " track(s) stay on this computer: nothing on them goes to the others") or (n .. " track(s) shared with the others again")) end
-  if shared > 0 then band.msg(shared .. " of them already went to the others (or are a folder whose tracks aren't all selected), so they stay shared: made local they'd vanish for everyone.\n\n" ..
-    "To keep a copy of your own, duplicate the track and keep the copy local.") end
+  if helpers > 0 and n == 0 and shared == 0 then return "those are StudioSync's own tracks on this computer: they never go out anyway" end
+  local words = n > 0 and (kept and (n .. " track(s) stay on this computer: nothing on them goes to the others") or (n .. " track(s) shared with the others again")) or nil
+  return words, shared > 0 and (shared .. " of them already went to the others (or are a folder whose tracks aren't all selected), so they stay shared: made local they'd vanish for everyone.\n\n" ..
+    "To keep a copy of your own, duplicate the track and keep the copy local.") or nil
+end
+function paneldo.keep_local(proj)
+  local words, tell = paneldo.keep_local_words(proj)
+  if words then band.log(words) end
+  if tell then band.msg(tell) end
 end
 -- Local mixing: your faders and pan stay yours (not sent, not overwritten). Off again: adopt the studio's mix, or send yours.
 function paneldo.set_local_mix(proj, cfg, b, v)

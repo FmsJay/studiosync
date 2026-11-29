@@ -7,6 +7,7 @@ local midiview = {}
 midiview.RECENT = 60 -- seconds: catching up on an old change opens nothing
 
 function midiview.on() return reaper.GetExtState(require("band").SECTION, "show midi edits") == "on" end
+function midiview.set(on) reaper.SetExtState(require("band").SECTION, "show midi edits", on and "on" or "", true) end -- (the panel and the web view's Settings)
 
 -- Is this event's time (UTC, "2026-11-01T17:54:51Z") within RECENT of `now` (os.time of UTC's date, as here)?
 function midiview.recent(time, now)
@@ -80,7 +81,7 @@ end
 
 function midiview.options(ctx, ImGui)
   local rv, v = ImGui.Checkbox(ctx, "Open collaborators' MIDI edits as they happen##midiview", midiview.on())
-  if rv then reaper.SetExtState(require("band").SECTION, "show midi edits", v and "on" or "", true) end
+  if rv then midiview.set(v) end
   ImGui.SetItemTooltip(ctx, "When someone's change to a MIDI part reaches you, it opens in the MIDI editor with the notes they changed selected.\n" ..
     "A MIDI editor you opened yourself is left alone. Only on this computer.")
 end

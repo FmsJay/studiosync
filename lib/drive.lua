@@ -191,6 +191,29 @@ end
 -- Whoever starts a studio makes its folder (James, 2026-11-04): the others add it as a shortcut once it's shared with them, so this is never done for someone joining.
 -- -> its path, or nil when there's no My Drive here. shortcut: the first My Drive found, with several Google accounts signed in; it can be moved at drive.google.com.
 function drive.wanted() return reaper.GetExtState(band.SECTION, "drive make") ~= "off" and reaper.GetExtState(band.SECTION, "drive_root") ~= "off" end
+-- This computer's cloud copy choices (the panel's Settings > Options > Cloud copy and the web view's Settings: rt-settings2). -> words for the log.
+function drive.set_service(svc) -- ("" = whichever is here, Google Drive first; else one of drive.SERVICES)
+  if svc == "" then reaper.DeleteExtState(band.SECTION, "drive service", true) else reaper.SetExtState(band.SECTION, "drive service", svc, true) end
+  drive.forget()
+  return "the studio's cloud copy: " .. (svc == "" and "whichever cloud drive is here" or drive.label(svc)) .. " on this computer"
+end
+function drive.keep_on() return reaper.GetExtState(band.SECTION, "drive_root") ~= "off" end
+function drive.set_keep(on)
+  reaper.SetExtState(band.SECTION, "drive_root", on and "" or "off", true)
+  drive.forget()
+  return on and "this computer keeps the studio's cloud copy" or "this computer no longer keeps the studio's cloud copy"
+end
+function drive.set_make(on)
+  reaper.SetExtState(band.SECTION, "drive make", on and "" or "off", true)
+  return on and "each studio you start gets a cloud folder" or "studios you start get no cloud folder (you can make one later)"
+end
+-- Make it now (the studio's owner, with no folder yet: the caller checks who). -> words for the log.
+function drive.make_now(cfg)
+  local folder = band.info(cfg.root).drive
+  local made = drive.make(folder)
+  drive.forget()
+  return made and ("made " .. folder .. " in your " .. drive.name(cfg) .. ": share it with the others there, able to edit") or "no cloud drive found here"
+end
 function drive.make(name)
   for _, md in ipairs(places(drive.service())) do
     if not drive.extra[md] and (reaper.EnumerateSubdirectories(md, 0) ~= nil or reaper.EnumerateFiles(md, 0) ~= nil) then

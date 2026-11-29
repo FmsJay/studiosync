@@ -377,17 +377,20 @@ function people.track_options(ctx, ImGui)
   end
   for i, m in ipairs(people.MODES) do
     if i > 1 then next_to(m[2]) end
-    if ImGui.RadioButton(ctx, m[2] .. "##trackcolours", people.mode() == m[1]) then reaper.SetExtState(band.SECTION, "colour base", m[1], true) end
+    if ImGui.RadioButton(ctx, m[2] .. "##trackcolours", people.mode() == m[1]) then people.set_mode(m[1]) end
     ImGui.SetItemTooltip(ctx, m[3] .. "\nYour view, in every project and studio on this computer. Nobody else's colours change.")
   end
   ImGui.BeginDisabled(ctx, people.mode() ~= "band")
   for i, w in ipairs(people.SHOWS) do -- (on top of the studio's colours, one or both: James, 0.58.79)
     if i > 1 then next_to(w[2]) end
     local ch, v = ImGui.Checkbox(ctx, w[2] .. "##colour" .. w[1], people.shows(w[1]))
-    if ch then reaper.SetExtState(band.SECTION, "colour " .. w[1], v and "on" or "off", true) end
+    if ch then people.set_shows(w[1], v) end
     ImGui.SetItemTooltip(ctx, w[3] .. "\nYour view, in every project and studio on this computer.")
   end
   ImGui.EndDisabled(ctx)
 end
+-- This computer's track colours (the panel's and the web view's Settings: rt-settings2): people.MODES' key, and SHOWS' "working" / "new".
+function people.set_mode(m) reaper.SetExtState(band.SECTION, "colour base", m == "people" and "people" or "band", true) end
+function people.set_shows(what, on) reaper.SetExtState(band.SECTION, "colour " .. what, on and "on" or "off", true) end
 
 return people

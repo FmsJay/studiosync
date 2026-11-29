@@ -830,4 +830,28 @@ function tools.toolbar_button_blocked()
   end
 end
 
+-- Coming from another DAW: ReaPersona (REAPER set up to feel like it, by the same people). The panel's You card and the web view's Settings
+-- (rt-settings2). -> its script, or nil (not installed here).
+function tools.persona_file()
+  local base = reaper.GetResourcePath() .. "/Scripts/ReaPersona"
+  for _, f in ipairs({ base .. "/ReaPersona.lua", base .. "/Workflow/ReaPersona.lua", base .. "/ReaPersona/ReaPersona.lua" }) do
+    if reaper.file_exists(f) then return f end
+  end
+end
+function tools.open_persona()
+  local f = tools.persona_file()
+  if not f then return nil, "ReaPersona isn't on this computer" end
+  local id = reaper.AddRemoveReaScript(true, 0, f, true)
+  if id > 0 then reaper.Main_OnCommand(id, 0) end
+  return id > 0 and "opened ReaPersona" or nil, "couldn't register ReaPersona as an action"
+end
+function tools.get_persona()
+  if not reaper.APIExists("ReaPack_AddSetRepository") then return nil, "ReaPersona comes through ReaPack: install ReaPack first (reapack.com)" end
+  local ok, err = reaper.ReaPack_AddSetRepository("ReaPersona", "https://raw.githubusercontent.com/FmsJay/ReaPersona/main/index.xml", true, 1)
+  reaper.ReaPack_ProcessQueue(true)
+  local sync = reaper.NamedCommandLookup("_REAPACK_SYNC")
+  if ok and sync ~= 0 then reaper.Main_OnCommand(sync, 0) end
+  return ok and "ReaPersona is on its way: ReaPack brings it in a minute, then this button says Open ReaPersona" or nil, "couldn't add ReaPersona to ReaPack: " .. tostring(err)
+end
+
 return tools

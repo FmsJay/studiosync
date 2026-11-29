@@ -1110,25 +1110,44 @@ function prints.printer(track, author, here, printers, can)
 end
 
 -- Claims card: "Print selected tracks here", and who prints what. (In this file: the panel is near Lua's limit.)
-function prints.printing_ui(ctx, ImGui, cfg, b, proj, who)
+-- "Print selected tracks here" / "Stop printing them" (the panel and Settings in the web view: rt-settings2). -> words for the log, or nil and why.
+local function save_prints(cfg, b, fn)
   local sync = require("sync")
-  local function save(fn)
-    local c, why = sync.my_claims(cfg, b.song, b.room)
-    if not c then return band.msg(why) end
-    c.prints = c.prints or {}
-    fn(c)
-    sync.set_claims(cfg, b.song, b.room, c)
-  end
+  local c, why = sync.my_claims(cfg, b.song, b.room)
+  if not c then return nil, why end
+  c.prints = c.prints or {}
+  fn(c)
+  sync.set_claims(cfg, b.song, b.room, c)
+  return true
+end
+function prints.print_here(cfg, b, proj)
+  if reaper.CountSelectedTracks(proj) == 0 then return nil, "select the tracks you want to print first" end
+  local n_added = 0
+  local ok, why = save_prints(cfg, b, function(c)
+    local sync = require("sync")
+    for i = 0, reaper.CountSelectedTracks(proj) - 1 do
+      local n = sync.base_name(select(2, reaper.GetTrackName(reaper.GetSelectedTrack(proj, i))))
+      local dup = false
+      for _, x in ipairs(c.prints) do dup = dup or x:lower() == n:lower() end
+      if not dup then c.prints[#c.prints + 1] = n; n_added = n_added + 1 end
+    end
+  end)
+  if not ok then return nil, why end
+  return n_added .. " track(s) more print here, with your plug-ins"
+end
+function prints.stop_printing(cfg, b)
+  local ok, why = save_prints(cfg, b, function(c) c.prints = {} end)
+  return ok and "you stop printing the tracks you'd taken on" or nil, why
+end
+-- The tracks this computer's person said they print (their claims' prints), or {}.
+function prints.mine_printing(cfg, b)
+  local c = require("sync").my_claims(cfg, b.song, b.room)
+  return type(c) == "table" and type(c.prints) == "table" and c.prints or {}
+end
+function prints.printing_ui(ctx, ImGui, cfg, b, proj, who)
   if ImGui.Button(ctx, "Print selected tracks here") then
-    if reaper.CountSelectedTracks(proj) == 0 then return band.msg("Select the tracks you want to print first.") end
-    save(function(c)
-      for i = 0, reaper.CountSelectedTracks(proj) - 1 do
-        local n = sync.base_name(select(2, reaper.GetTrackName(reaper.GetSelectedTrack(proj, i))))
-        local dup = false
-        for _, x in ipairs(c.prints) do dup = dup or x:lower() == n:lower() end
-        if not dup then c.prints[#c.prints + 1] = n end
-      end
-    end)
+    local w, why = prints.print_here(cfg, b, proj)
+    if not w then return band.msg(why:sub(1, 1):upper() .. why:sub(2) .. ".") end
   end
   ImGui.SetItemTooltip(ctx, "Their prints are rendered here, with your plug-ins, whoever changes them: while you're in the project\n" ..
     "and have every plug-in they play through. Otherwise whoever changed them prints, or someone here who has the plug-ins.")
@@ -1139,7 +1158,7 @@ function prints.printing_ui(ctx, ImGui, cfg, b, proj, who)
   table.sort(mine); table.sort(others)
   if #mine > 0 then
     ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Stop printing them") then save(function(c) c.prints = {} end) end
+    if ImGui.SmallButton(ctx, "Stop printing them") then prints.stop_printing(cfg, b) end
     ImGui.TextDisabled(ctx, "You print: " .. table.concat(mine, ", "))
   end
   if #others > 0 then ImGui.TextDisabled(ctx, "Printed by: " .. table.concat(others, ", ")) end
@@ -1147,16 +1166,25 @@ end
 
 -- Settings > Options: how background rendering is going here. Whether it's used is this computer's own (bgrender.default_on): the
 -- "Render prints in the background" checkbox is gone, as nobody needed the choice (rt-audit §5).
-function prints.options(ctx, ImGui)
-  local on = require("bgrender").default_on()
+-- How background rendering is going, in words (nil: nothing to say), and whether it gave up (Try in the background again then). (The panel and
+-- Settings in the web view: rt-settings2)
+function prints.bg_words()
   -- (how it's going, from Live sync: lib/bgrender.lua. Given up, prints render here in front: James, 0.58.86, "it should show")
-  local st = on and prints.bg_state()
+  local st = require("bgrender").default_on() and prints.bg_state()
   if st and st.gave_up then
-    ImGui.TextColored(ctx, require("theme").YELLOW, string.format("The background renderer failed %d times (%s), so prints render here, in front.", st.failed or 0, st.why or "no reason given"))
+    return string.format("The background renderer failed %d times (%s), so prints render here, in front.", tonumber(st.failed) or 0, tostring(st.why or "no reason given")), true
+  elseif st and (tonumber(st.failed) or 0) > 0 then
+    return string.format("Background renders: %d done, %d failed (%s). It keeps trying until %d fail with none done.", tonumber(st.done) or 0, tonumber(st.failed), tostring(st.why or "?"), require("bgrender").GIVE_UP)
+  end
+end
+function prints.options(ctx, ImGui)
+  local text, gave_up = prints.bg_words()
+  if gave_up then
+    ImGui.TextColored(ctx, require("theme").YELLOW, text)
     if ImGui.SmallButton(ctx, "Try in the background again##bgretry") then prints.bg_retry() end
     ImGui.SetItemTooltip(ctx, "Starts the hidden second REAPER again for the next print. Each failure is in the log (Console > Log files).")
-  elseif st and (st.failed or 0) > 0 then
-    ImGui.TextDisabled(ctx, string.format("Background renders: %d done, %d failed (%s). It keeps trying until %d fail with none done.", st.done or 0, st.failed, st.why or "?", require("bgrender").GIVE_UP))
+  elseif text then
+    ImGui.TextDisabled(ctx, text)
   end
 end
 -- Settings > Studio: "Plug-in hand-overs for prints" (chained prints, James 0.59.49). `may`: the owner or an admin, who change it.

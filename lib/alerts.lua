@@ -65,5 +65,11 @@ end
 function alerts.set(root, on, quiet)
   return require("groups").edit(root, function(j) j.alerts = on and ("studiosync-" .. require("band").secret(20)) or nil end, quiet)
 end
+-- Send a test (anyone in the studio, from the panel or this computer's Settings page: rt-settings2). -> words for the log.
+function alerts.test(cfg)
+  if not alerts.channel(cfg.root) then return nil, "phone alerts are off for the studio" end
+  return alerts.send(cfg, "test", "StudioSync: test", cfg.user .. " sent a test alert. If this reached your phone, alerts work.") and
+    "a test alert went to the studio's channel" or "a test was sent less than a minute ago: wait a moment"
+end
 
 return alerts

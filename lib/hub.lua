@@ -803,6 +803,13 @@ local function members(root)
   members_c = { at = reaper.time_precise(), root = root, list = list }
   return list
 end
+hub.members = members -- (Settings in the web view offers the same names: rt-settings2)
+-- The preferred studio hub (band.json "hub"), or nil; and setting it (owner and admins: the caller checks) -> words for the log.
+function hub.pref(root) local p = require("groups").trusted(root).hub; return type(p) == "string" and p ~= "" and p or nil end
+function hub.set_pref(root, user)
+  require("groups").set_hub(root, user or nil)
+  return user and ("the studio's preferred hub is " .. user .. "'s computer: it takes the role whenever it's online") or "no preferred hub: the computer online longest is the studio's hub"
+end
 local function pick(ctx, ImGui, id, label, cur, names, none)
   local chosen
   if ImGui.BeginCombo(ctx, id, label) then
@@ -817,14 +824,10 @@ function hub.studio_ui(ctx, ImGui, cfg, may)
   ImGui.TextDisabled(ctx, "One online computer is the studio's hub and each project has one (whoever shared it, unless it's handed on). A project's hub keeps its " ..
     "restore points while that REAPER isn't playing or recording. Nothing depends on a hub: with none online, everyone still syncs directly and the cloud copy stands in. " ..
     "A hub that drops is replaced within seconds over the direct link (within a minute or two without it). Guests are never a hub, and a handover counts only from its hander's own computer.")
-  local pref = require("groups").trusted(cfg.root).hub
-  pref = type(pref) == "string" and pref or nil
+  local pref = hub.pref(cfg.root)
   if may then
     local ch = pick(ctx, ImGui, "Preferred studio hub##hubpref", pref or "None: the computer online longest", pref, members(cfg.root), "None: the computer online longest")
-    if ch ~= nil then
-      require("groups").set_hub(cfg.root, ch or nil)
-      band.log(ch and ("the studio's preferred hub is " .. ch .. "'s computer: it takes the role whenever it's online") or "no preferred hub: the computer online longest is the studio's hub")
-    end
+    if ch ~= nil then band.log(hub.set_pref(cfg.root, ch or nil)) end
     ImGui.SetItemTooltip(ctx, "Owner and admins. Usually the computer that's on most, with the best connection.")
   else ImGui.Text(ctx, "Preferred studio hub: " .. (pref or "none (the computer online longest)")) end
   local front = band.binding(reaper.EnumProjects(-1))

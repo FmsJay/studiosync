@@ -969,6 +969,43 @@ function colours.health_row(cfg, b, proj)
     "Colours aren't the same everywhere: " .. table.concat(said, "; ") .. ". Themes stay each person's own; the colour settings are under Settings > Studio > Colour parity." }
 end
 
+-- The colour settings not chosen yet take this computer's own values (not the studio's that may be in force here). Owner and admins: the
+-- caller checks. (The panel and Settings in the web view: rt-settings2)
+function colours.share_mine(root)
+  local groups, sp = require("groups"), require("sharedprefs")
+  local set = sp.chosen(root)
+  for _, x in ipairs(sp.PREFS) do if x.group == "colour" and set[x[1]] == nil then set[x[1]] = sp.mine(x[1]) end end
+  groups.set_shared_prefs(root, set)
+  return "the studio shares this computer's colour settings"
+end
+-- The switch; on also shares this computer's colour settings where none are chosen yet. -> words for the log.
+function colours.set_parity(root, v)
+  require("groups").set_colour_parity(root, v)
+  if v then colours.share_mine(root) end
+  return v and "colour parity is on for the studio: the same colours on every computer" or "colour parity is off for the studio: each computer shows colours its own way"
+end
+-- What the studio's theme colour settings are, in words, or nil (none shared).
+function colours.theme_words(root)
+  local sp = require("sharedprefs")
+  local tc = sp.theme_clean(require("groups").trusted(root).theme_colours)
+  if not tc then return nil end
+  local _, mine = sp.theme_params()
+  local n = 0
+  for _ in pairs(tc.params) do n = n + 1 end
+  return string.format("The theme's colour settings (%d, for %s): %s", n, tc.theme,
+    mine == tc.theme and "in force here." or "not here: this computer uses another theme, which stays its own.")
+end
+-- This theme's colour settings for everyone on the same theme (on = true), or none (false). -> words for the log, or nil and why.
+function colours.share_theme(root, on)
+  local groups, sp = require("groups"), require("sharedprefs")
+  if not on then groups.set_theme_colours(root, nil); return "the studio no longer shares a theme's colour settings" end
+  local have, mine = sp.theme_params()
+  local params = {}
+  for k in pairs(have) do params[k] = sp.mine("theme:" .. k) end
+  if not next(params) then return nil, "this theme has no colour settings StudioSync can share (tints, coloured names)" end
+  groups.set_theme_colours(root, { theme = mine, params = params })
+  return "the studio shares this theme's colour settings with everyone on the same theme (" .. mine .. ")"
+end
 -- Settings > Studio: the switch (owner and admins), the colour preferences it shares, and the theme's colour settings.
 function colours.parity_ui(ctx, ImGui, cfg, may)
   local groups, sp = require("groups"), require("sharedprefs")
@@ -977,18 +1014,10 @@ function colours.parity_ui(ctx, ImGui, cfg, may)
   ImGui.TextDisabled(ctx, on and ("On: every computer shows the project's own colours. Who's working shows in Who's here and in claim regions, never by " ..
     "recolouring tracks, and the colour settings ticked here are the same everywhere while a project of this studio is in front.") or
     "Off: each computer may paint who's working over the tracks (Settings > Colours) and keeps its own colour settings.")
-  local function share_mine() -- (this computer's own values, not the studio's that may be in force here)
-    local set = sp.chosen(cfg.root)
-    for _, x in ipairs(sp.PREFS) do if x.group == "colour" and set[x[1]] == nil then set[x[1]] = sp.mine(x[1]) end end
-    groups.set_shared_prefs(cfg.root, set)
-  end
+  local function share_mine() colours.share_mine(cfg.root) end
   if may then
     local ch, v = ImGui.Checkbox(ctx, "Colour parity##studioparity", on)
-    if ch then
-      groups.set_colour_parity(cfg.root, v)
-      if v then share_mine() end
-      band.log(v and "colour parity is on for the studio: the same colours on every computer" or "colour parity is off for the studio: each computer shows colours its own way")
-    end
+    if ch then band.log(colours.set_parity(cfg.root, v)) end
     ImGui.SetItemTooltip(ctx, "Owner and admins. Turning it on also shares this computer's colour settings where none are chosen yet.")
   end
   if not on then return end
@@ -996,28 +1025,18 @@ function colours.parity_ui(ctx, ImGui, cfg, may)
   for _, x in ipairs(sp.PREFS) do any = any or (x.group == "colour" and chosen[x[1]] ~= nil) end
   sp.rows_ui(ctx, ImGui, cfg, may, "colour")
   if may and not any and ImGui.SmallButton(ctx, "Share this computer's colour settings##parityprefs") then share_mine() end
-  local tc = sp.theme_clean(groups.trusted(cfg.root).theme_colours)
-  local have, mine = sp.theme_params()
-  if tc then
-    local n = 0
-    for _ in pairs(tc.params) do n = n + 1 end
-    ImGui.TextDisabled(ctx, string.format("The theme's colour settings (%d, for %s): %s", n, tc.theme,
-      mine == tc.theme and "in force here." or "not here: this computer uses another theme, which stays its own."))
-  end
+  local tw = colours.theme_words(cfg.root)
+  if tw then ImGui.TextDisabled(ctx, tw) end
   if may then
     if ImGui.SmallButton(ctx, "Share my theme's colour settings##paritytheme") then
-      local params = {}
-      for k in pairs(have) do params[k] = sp.mine("theme:" .. k) end
-      if next(params) then
-        groups.set_theme_colours(cfg.root, { theme = mine, params = params })
-        band.log("the studio shares this theme's colour settings with everyone on the same theme (" .. mine .. ")")
-      else band.msg("This theme has no colour settings StudioSync can share (tints, coloured names).") end
+      local w, why = colours.share_theme(cfg.root, true)
+      if w then band.log(w) else band.msg(why:sub(1, 1):upper() .. why:sub(2) .. ".") end
     end
     ImGui.SetItemTooltip(ctx, "Owner and admins. Tint strengths and coloured track names from your theme's own settings, for those on the same theme.\n" ..
       "The theme itself, layout and zoom stay each person's own.")
-    if tc then
+    if tw then
       ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "Stop##paritytheme0") then groups.set_theme_colours(cfg.root, nil); band.log("the studio no longer shares a theme's colour settings") end
+      if ImGui.SmallButton(ctx, "Stop##paritytheme0") then band.log(colours.share_theme(cfg.root, false)) end
     end
   end
 end

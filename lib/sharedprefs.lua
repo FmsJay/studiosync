@@ -230,33 +230,42 @@ function sp.words(k, v) -- "0.01 s", "Shape 2"
   if k:find("shape$") then return "Shape " .. (math.floor(n) + 1) end
   return tostring(math.tointeger(n) or n)
 end
+-- One preference shared for the studio (with this computer's own value) or not (owner and admins: the caller checks). -> words for the log,
+-- or nil and why. (The panel and Settings in the web view: rt-settings2)
+function sp.share(root, k, on)
+  local x = INFO[k]
+  if not x then return nil, "not a preference StudioSync shares" end
+  local set, mine = sp.chosen(root), sp.mine(k)
+  if on and mine == nil then return nil, "this REAPER (or its SWS) doesn't have that setting, so it can't be the studio's from here" end
+  set[k] = on and mine or nil
+  require("groups").set_shared_prefs(root, set)
+  return (on and "the studio shares " or "the studio no longer shares ") .. x[3] .. (on and (": " .. sp.words(k, mine)) or "")
+end
+-- The ticked ones of a group (nil: recording and editing; "colour") take this computer's own values. -> words for the log.
+function sp.use_mine(root, group)
+  local set = sp.chosen(root)
+  for k in pairs(set) do local m = sp.mine(k); if m ~= nil and INFO[k].group == group then set[k] = m end end
+  require("groups").set_shared_prefs(root, set)
+  return "the studio's shared preferences are this computer's own now"
+end
 -- The ticks for one group of the list (nil: recording and editing; "colour": Colour parity's card, lib/colours.lua parity_ui).
 function sp.rows_ui(ctx, ImGui, cfg, may, group)
-  local set, groups = sp.chosen(cfg.root), require("groups")
+  local set = sp.chosen(cfg.root)
   for _, x in ipairs(sp.PREFS) do
     local k, on = x[1], set[x[1]] ~= nil
     if x.group == group then
       if may then
         local ch, v = ImGui.Checkbox(ctx, x[3] .. "##sp" .. k, on)
         if ch then
-          local mine = sp.mine(k)
-          if v and mine == nil then band.msg("This REAPER (or its SWS) doesn't have that setting, so it can't be the studio's from here.")
-          else
-            set[k] = v and mine or nil
-            groups.set_shared_prefs(cfg.root, set)
-            band.log((v and "the studio shares " or "the studio no longer shares ") .. x[3] .. (v and (": " .. sp.words(k, mine)) or ""))
-          end
+          local w, why = sp.share(cfg.root, k, v)
+          if w then band.log(w) else band.msg(why:sub(1, 1):upper() .. why:sub(2) .. ".") end
         end
       elseif on then ImGui.Text(ctx, x[3]) end
       if on then ImGui.SameLine(ctx); ImGui.TextDisabled(ctx, sp.words(k, set[k])) end
     end
   end
   if may then
-    if ImGui.SmallButton(ctx, "Use mine as the studio's##spmine" .. (group or "")) then
-      for k in pairs(set) do local m = sp.mine(k); if m ~= nil and INFO[k].group == group then set[k] = m end end
-      groups.set_shared_prefs(cfg.root, set)
-      band.log("the studio's shared preferences are this computer's own now")
-    end
+    if ImGui.SmallButton(ctx, "Use mine as the studio's##spmine" .. (group or "")) then band.log(sp.use_mine(cfg.root, group)) end
     ImGui.SetItemTooltip(ctx, "Owner and admins. The ticked preferences take this computer's own values (not the studio's that may be in force here).")
   end
 end

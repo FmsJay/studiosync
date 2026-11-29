@@ -1089,6 +1089,43 @@ function services.add_tailscale_token(token)
   services.set_tailscale_token(token, net)
   return net
 end
+-- The panel's and the web view's Settings (rt-settings2): what's typed, checked, kept for its network. Never says the token back. -> words
+-- for the log, or nil and why.
+services.TOKEN_MAX = 200
+function services.token_add(typed)
+  local t = type(typed) == "string" and #typed <= services.TOKEN_MAX and typed:match("^%s*(tskey%-api%-[%w%-]+)%s*$")
+  if not t then return nil, "that isn't a Tailscale access token: it starts tskey-api-" end
+  local net, why = services.add_tailscale_token(t)
+  if not net then return nil, "couldn't save the token: " .. tostring(why) end
+  return "Tailscale access token for " .. net .. " saved on this computer"
+end
+function services.token_forget(net)
+  local known = false
+  for _, n in ipairs(services.tailscale_token_nets()) do known = known or n == net end
+  if not known then return nil, "there's no token for that network here" end
+  services.set_tailscale_token("", net)
+  return "Tailscale access token" .. (net ~= "" and (" for " .. net) or "") .. " forgotten on this computer"
+end
+-- Set up the tags on the network this computer is on, with its token; `limit`: the yes to limiting guests (the web page asks first, in
+-- TAGS_ASK's words), or a function asking only when Tailscale's starting policy can be limited (the panel).
+-- -> words for the log, or nil and why.
+services.TAGS_ASK = "Your Tailscale network lets every computer on it reach every other one, guests included.\n\n" ..
+  "StudioSync can change that one rule so guests reach only its file sharing (Syncthing) and jams (NINJAM) on your computers. " ..
+  "Your own computers and your collaborators' stay as they are.\n\nIf a later StudioSync needs more than that, its notes will say so.\n\nLimit what guests can reach?"
+function services.setup_tags(limit)
+  local here = select(2, services.tailnet_now())
+  if services.tailscale_token(here) == "" then
+    local have = {}
+    for _, n in ipairs(services.tailscale_token_nets()) do if n ~= "" then have[#have + 1] = n end end
+    return nil, here and ("this computer is on " .. here .. ", and there's no access token for it here" .. (#have > 0 and (" (only for " .. table.concat(have, ", ") .. ")") or "") ..
+      ". Switch Tailscale to the network your token is for, or add a token for this one") or "Tailscale isn't on here: turn it on (or sign in) first"
+  end
+  local ok, how = services.tailscale_add_tags(function() if type(limit) == "function" then return limit() end; return limit == true end, here)
+  if not ok then return nil, "couldn't set up the tags: " .. tostring(how) end
+  return (how == "limited" or how == "has it") and "Tailscale's policy has StudioSync's tags, and guests reach only its file sharing and jams on your computers"
+    or how == "own rules" and "Tailscale's policy has StudioSync's tags. It has rules of its own, so StudioSync left those alone: guests reach whatever they allow"
+    or "Tailscale's policy has StudioSync's tags; guests can still reach whatever your policy allows"
+end
 -- The older token (saved before tokens were per network): which network it's for, and moved there. -> that network, or nil.
 function services.check_old_token(old)
   local code, _, out = ts_call(old, "GET", "/tailnet/-/devices")

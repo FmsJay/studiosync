@@ -145,7 +145,7 @@ await open(LOCAL + '#health/checks');
 await push(PROJECT);
 await push({ topics: { env: ENVC, health: HEALTH } });
 ok(await route() === 'health/checks', 'the deep link opens Health > Checks');
-ok(await okSubs('health') === 'checks,log,updates,hear,feedback', 'this computer: Checks, Log, Updates, Can’t hear?, Send feedback (' + await okSubs('health') + ')');
+ok(await okSubs('health') === 'checks,log,updates,hear,feedback,prepare', 'this computer: Checks, Log, Updates, Can’t hear?, Send feedback, Prepare this project (rt-settings2) (' + await okSubs('health') + ')');
 ok(await until(() => sent((a) => a.topic === 'health' && a.want === true)), 'Health says it shows');
 ok(await shownRows() === 'folder,compat red,conflicts,skipped,compat script X,tailscale stays,update 0.61.0,compat,audio', 'the switch on: every row but the hidden one (' + await shownRows() + ')');
 ok(await ev('document.querySelector(".hother").checked') && await ev('document.querySelector(".hshowhidden").textContent') === 'Show hidden (1)', 'the switch is on; Show hidden (1)');

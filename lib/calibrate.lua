@@ -317,51 +317,73 @@ function cal.health_row()
   return row
 end
 
+-- What Settings shows (the panel's card and the web view's rows, rt-settings2): { name (the interface in use, or nil), input (the input the
+-- bursts come back on, 1-based), running, said (why the last start failed), last (the last check in words), list = { { key, text, fix } } (each
+-- interface kept here; fix: the number to type when SWS can't set it) }.
+function cal.model()
+  local key, name = cal.here()
+  local m = { name = key and name or nil, input = math.max(1, math.floor(tonumber(reaper.GetExtState(band.SECTION, cal.KEY_IN)) or 1)), running = run ~= nil, said = said, list = {} }
+  local r, off = cal.last(), cal.offset()
+  if r and not run then
+    local sr, late = tonumber(r.sr) or 48000, tonumber(r.late) or 0
+    local drv = (tonumber(r.din) or 0) + (tonumber(r.dout) or 0)
+    m.last = string.format("Last check, %s: recordings landed %s. Your driver reports %d samples (%d in + %d out); with REAPER's input offset of %d " ..
+      "then, the round trip measured %d samples (%.2f ms).", ago(r.at), cal.words(late, sr), drv, tonumber(r.din) or 0, tonumber(r.dout) or 0, tonumber(r.off) or 0,
+      drv + (tonumber(r.off) or 0) + late, (drv + (tonumber(r.off) or 0) + late) / sr * 1000)
+  end
+  local all, keys = cal.offsets(), {}
+  for k in pairs(all) do keys[#keys + 1] = k end
+  table.sort(keys)
+  for _, k in ipairs(keys) do
+    local e = all[k]
+    m.list[#m.list + 1] = { key = k, text = string.format("%s, %d Hz: %d samples (%s %s%s)%s", e.name or k, tonumber(e.sr) or 0, tonumber(e.off) or 0, e.typed and "set in Preferences" or "measured",
+      day(e.typed or e.at), tonumber(e.buf) and (", buffer " .. e.buf) or "", k == key and ", in use" or ""),
+      fix = k == key and off ~= tonumber(e.off) and not reaper.SNM_SetIntConfigVar and ("SWS isn't installed, so StudioSync can't set it: " .. type_it(tonumber(e.off) or 0) .. ".") or nil,
+      from = k == key and tonumber(e.from) or nil }
+  end
+  return m
+end
+cal.LOUD = "Turn speakers and headphones down if it's a cable: the bursts are loud."
+function cal.set_input(n) reaper.SetExtState(band.SECTION, cal.KEY_IN, tostring(math.max(1, math.floor(n))), true) end
+-- Play the bursts on input `ch` (the caller asked first: they're loud on a cable). -> true, or nil and why (kept for the model too).
+function cal.measure_now(ch)
+  local ok, why = cal.start(ch)
+  said = not ok and why or nil
+  return ok, why
+end
+
 local confirm = false
 function cal.ui(ctx, ImGui)
   ImGui.SeparatorText(ctx, "Recording latency")
   ImGui.TextDisabled(ctx, "REAPER lines up what you record by the latency your audio interface reports, and StudioSync covers the internet. Some drivers " ..
     "misreport by a few ms: this checks yours, so what you record against a bandmate lands on the grid. Loop an output to an input with a cable (or hold " ..
     "a mic to a speaker); three short bursts play through the master's outputs. What it finds is kept for that interface and set in REAPER whenever you use it.")
-  local key, name = cal.here()
-  ImGui.Text(ctx, key and ("This interface: " .. name) or "REAPER's audio device isn't running.")
-  local ch = math.floor(tonumber(reaper.GetExtState(band.SECTION, cal.KEY_IN)) or 1)
+  local m = cal.model()
+  ImGui.Text(ctx, m.name and ("This interface: " .. m.name) or "REAPER's audio device isn't running.")
+  local ch = m.input
   ImGui.SetNextItemWidth(ctx, 110)
   local chg, v = ImGui.InputInt(ctx, "input it comes back on##latin", ch)
-  if chg then reaper.SetExtState(band.SECTION, cal.KEY_IN, tostring(math.max(1, v)), true) end
+  if chg then cal.set_input(v) end
   if run then ImGui.Text(ctx, "Measuring...")
   elseif confirm then
-    ImGui.TextWrapped(ctx, "Turn speakers and headphones down if it's a cable: the bursts are loud.")
+    ImGui.TextWrapped(ctx, cal.LOUD)
     if ImGui.Button(ctx, "Play the bursts##latgo") then
       confirm = false
-      local ok, why = cal.start(ch)
-      if not ok then said = why end
+      cal.measure_now(ch)
     end
     ImGui.SameLine(ctx)
     if ImGui.Button(ctx, "Cancel##latno") then confirm = false end
   elseif ImGui.Button(ctx, "Measure my latency##latm") then confirm = true end
   if said then ImGui.TextWrapped(ctx, said) end
-  local r, off = cal.last(), cal.offset()
-  if r and not run then
-    local sr, late = tonumber(r.sr) or 48000, tonumber(r.late) or 0
-    local drv = (tonumber(r.din) or 0) + (tonumber(r.dout) or 0)
-    ImGui.TextWrapped(ctx, string.format("Last check, %s: recordings landed %s. Your driver reports %d samples (%d in + %d out); with REAPER's input offset of %d " ..
-      "then, the round trip measured %d samples (%.2f ms).", ago(r.at), cal.words(late, sr), drv, tonumber(r.din) or 0, tonumber(r.dout) or 0, tonumber(r.off) or 0,
-      drv + (tonumber(r.off) or 0) + late, (drv + (tonumber(r.off) or 0) + late) / sr * 1000))
-  end
+  if m.last then ImGui.TextWrapped(ctx, m.last) end
   -- every interface measured on this computer, with Forget; REAPER's Input manual offset (Preferences > Audio > Recording) is set to the one in use
-  local all, keys = cal.offsets(), {}
-  for k in pairs(all) do keys[#keys + 1] = k end
-  table.sort(keys)
-  for i, k in ipairs(keys) do
-    local e = all[k]
-    ImGui.Text(ctx, string.format("%s, %d Hz: %d samples (%s %s%s)%s", e.name or k, tonumber(e.sr) or 0, tonumber(e.off) or 0, e.typed and "set in Preferences" or "measured",
-      day(e.typed or e.at), tonumber(e.buf) and (", buffer " .. e.buf) or "", k == key and ", in use" or ""))
+  for i, e in ipairs(m.list) do
+    ImGui.Text(ctx, e.text)
     ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Forget##latf" .. i) then cal.forget(k) end
-    ImGui.SetItemTooltip(ctx, "StudioSync stops setting REAPER's input offset for this interface." .. (k == key and tonumber(e.from) and
-      string.format("\nIt's the one in use: REAPER's goes back to %d, what it was before the first measurement.", tonumber(e.from)) or ""))
-    if k == key and off ~= tonumber(e.off) and not reaper.SNM_SetIntConfigVar then ImGui.TextWrapped(ctx, "SWS isn't installed, so StudioSync can't set it: " .. type_it(tonumber(e.off) or 0) .. ".") end
+    if ImGui.SmallButton(ctx, "Forget##latf" .. i) then cal.forget(e.key) end
+    ImGui.SetItemTooltip(ctx, "StudioSync stops setting REAPER's input offset for this interface." .. (e.from and
+      string.format("\nIt's the one in use: REAPER's goes back to %d, what it was before the first measurement.", e.from) or ""))
+    if e.fix then ImGui.TextWrapped(ctx, e.fix) end
   end
 end
 

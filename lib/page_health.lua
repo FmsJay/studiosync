@@ -515,6 +515,7 @@ function H.web_act(id, here)
     return "Update StudioSync"
   end
   if id == "@update reaper" then return require("tools").update_reaper() end
+  if id == "@get tailscale" then band.open_url("https://tailscale.com/download"); return "Get Tailscale: tailscale.com/download in the browser" end -- (Can't hear?, rt-settings2)
   for _, r in ipairs(H.maint_rows()) do
     if r[1] == id then
       if not r[2] and id == "keys" then require("undo").bind_keys(dir); H.maint_at = 0; return "Set " .. require("undo").key_name() end
