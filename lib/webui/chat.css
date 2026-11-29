@@ -24,3 +24,9 @@
 .cfstate { font-size: 12px; }
 .cfbtns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 @media (max-width: 600px) { .clabel { min-width: 0; width: 100%; } .cadmin { margin-left: 0; } }
+/* notes and likes in All, and the Everyone box (rt-chathist) */
+.conly { font-size: 13px; }
+.cnoteform { flex-wrap: wrap; }
+.cnoteform .cnotesel { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; }
+.clist .cgo { padding: 1px 7px; font-size: 12px; }
+.clist li.cresolved { opacity: .55; }

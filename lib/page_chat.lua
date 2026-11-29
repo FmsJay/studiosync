@@ -9,6 +9,11 @@ local cache, cache_at, cache_key = nil, -math.huge, ""
 
 -- Whose things show (the Chat page's Everyone box; the notes and the drawings go by it too). "" for everyone's.
 function chat.only() return reaper.GetExtState(band.SECTION, "show only") end
+-- Set it: a name, or "" / nil for everyone's (this computer only, until REAPER closes). The panel's box and the web chat's (rt-chathist).
+function chat.set_only(name)
+  if type(name) == "string" and name ~= "" then reaper.SetExtState(band.SECTION, "show only", name, false)
+  else reaper.DeleteExtState(band.SECTION, "show only", false) end
+end
 
 -- Direct messages and channels (rt-chat2): a scope "dm:<16 hex>" (a 1:1 or small group conversation, its id the hash of its members' names)
 -- or "ch:<12 hex>" (one of the studio's named text channels). -> "dm" or "ch", the id; nil for anything else.
@@ -354,6 +359,75 @@ function chat.topic_of(sc) -- the web UI's topic for a DM or a channel ("chat_dm
   return kind and ("chat_" .. kind .. "_" .. id) or nil
 end
 
+-- ---- notes and likes on the timeline: the panel's Notes and Likes tabs and the web chat's All (chat.web_action) both go through these -------
+-- The selected take: an id for it (its take id, an older one, or "item <mirror id>" for a part in mirror sync: a take in lanes, a MIDI part,
+-- had no take id and likes went nowhere. James, 0.58.98), its item, its take, the item's mirror id. nil with no take selected.
+function chat.sel_take(proj)
+  local it = reaper.GetSelectedMediaItem(proj, 0)
+  local tk = it and reaper.GetActiveTake(it)
+  if not tk then return nil end
+  local id = band.take_id(tk) or (band.take_ext(tk, "band_dry") ~= "" and band.take_ext(tk, "band_dry")) or nil
+  local oid = require("mirror").item_oid(it)
+  if not id and oid ~= "" then id = "item " .. oid end
+  return id, it, tk, oid ~= "" and oid or nil
+end
+-- A note (kind "note", text) or a like ("like") for everyone in the room: on the selected take, else at the edit cursor (a like needs a take).
+-- -> the event posted, or nil + why.
+function chat.mark(proj, cfg, b, kind, text)
+  local sync = require("sync")
+  if kind ~= "note" and kind ~= "like" then return nil, "not a note or a like" end
+  if kind == "note" and (type(text) ~= "string" or text == "") then return nil, "a note needs words" end
+  local id, it = chat.sel_take(proj)
+  if kind == "like" and not id then return nil, "select a take to like it" end
+  local pos = reaper.GetCursorPositionEx(proj)
+  -- (a time selection over the selected take: the note covers it, shaded across those bars where REAPER has take marker lengths, 7.86.
+  -- James, 0.58.67: "see if the REAPER update can help build the other features")
+  local len
+  local s0, s1 = reaper.GetSet_LoopTimeRange2(proj, false, false, 0, 0, false)
+  if it and kind == "note" and s1 > s0 then
+    local i0 = reaper.GetMediaItemInfo_Value(it, "D_POSITION")
+    local a, z = math.max(s0, i0), math.min(s1, i0 + reaper.GetMediaItemInfo_Value(it, "D_LENGTH"))
+    if z > a then pos, len = a, z - a end
+  end
+  -- (a like at the cursor landed past the part when the cursor wasn't over it: at its start then)
+  if it and not len then
+    local i0 = reaper.GetMediaItemInfo_Value(it, "D_POSITION")
+    if pos < i0 or pos > i0 + reaper.GetMediaItemInfo_Value(it, "D_LENGTH") then pos = i0 end
+  end
+  local oid = id and id:match("^item (.+)$")
+  local ev = { type = kind, text = kind == "note" and text or nil, take = not oid and id or nil, item = oid, pos = pos, len = len,
+    track = it and sync.base_name(select(2, reaper.GetTrackName(reaper.GetMediaItem_Track(it)))) or nil }
+  if kind == "note" then require("review").stamp(proj, ev, require("recall").list(cfg, b.song, b.room)) end -- (the version it's made on, and its region: James, rt)
+  sync.post(cfg, b.song, b.room, ev)
+  if it then sync.mark_item(it, pos, (kind == "like" and "+1 " or "") .. cfg.user .. (ev.text and (": " .. ev.text) or ""), len) end -- as everyone else gets it
+  return ev
+end
+-- Which notes someone has ticked off (<Song>/chat/resolved/<note id>.json, for everyone): id -> true.
+local function resolved_dir(cfg, b) return band.song_dir(cfg, b.song) .. "/chat/resolved" end
+function chat.resolved(cfg, b)
+  local out = {}
+  for _, f in ipairs(band.files(resolved_dir(cfg, b), ".json")) do out[f:sub(1, -6)] = true end
+  return out
+end
+-- Tick a note off (on) or open it again, for everyone. id: a note event's id (letters, digits, - and _ only: it names a file).
+function chat.resolve(cfg, b, id, on)
+  if type(id) ~= "string" or not id:match("^[%w_%-]+$") or #id > 200 then return false end
+  local rdir = resolved_dir(cfg, b)
+  if on then reaper.RecursiveCreateDirectory(rdir, 0); band.write_json(rdir .. "/" .. id .. ".json", { by = cfg.user, time = os.date("!%Y-%m-%dT%H:%M:%SZ") })
+  else os.remove(rdir .. "/" .. id .. ".json") end
+  return true
+end
+-- Go: the edit cursor to a note or like (its spot, or its take's start).
+function chat.go(proj, e)
+  local it = e.take and band.find_take(proj, e.take)
+  reaper.SetEditCurPos2(proj, tonumber(e.pos) or (it and reaper.GetMediaItemInfo_Value(it, "D_POSITION")) or 0, true, false)
+end
+-- One of this room's notes or likes by its id (from recall.notes: only what's in the room's history, never an id a page made up), or nil.
+function chat.note_of(cfg, b, id)
+  if type(id) ~= "string" or not id:match("^[%w_%-]+$") or #id > 200 or not (b and b.song) then return nil end
+  for _, e in ipairs(require("recall").notes(cfg, b.song, b.room)) do if e.id == id then return e end end
+end
+
 -- One of a scope's messages, to-dos or links, named by its file's name (what lib/webui.lua's chat_model gives the pages as its id): only what
 -- that scope's own listing holds can be touched, never a path a page made up.
 function chat.find(cfg, b, sc, kind, id)
@@ -368,8 +442,41 @@ local notes_want = -math.huge -- (a page shows All for This room or This project
 -- seen (you've read the scope), want (a DM or channel shown), dm = { names } (open a DM), channel = { new | id, name | archive } (admins),
 -- file = { id (POST /api/upload's), name, size }, save / download = a message's id (into = "project": an audio file to the project's folder) }.
 -- The page acts as this computer's user, as the panel does: anyone ticks a to-do, only the writer deletes. -> words for the log, or nil.
-function chat.web_action(cfg, b, a)
+-- Notes and likes (rt-chathist): mark = { kind = "note" | "like", text }, resolve = note id + on, go = note or like id, only = a name or ""
+-- (the Everyone box): from this computer's own page only (here: StudioSync_WebUIPollHere, asked when not given), as they act on this REAPER
+-- or change what everyone sees.
+function chat.web_action(cfg, b, a, here)
   local clean = require("webui").clean_text
+  if a.mark ~= nil or a.resolve ~= nil or a.go ~= nil or a.only ~= nil then
+    if here == nil then here = reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1 end
+    if not here then return "the web page's note, like, resolve, Go or Everyone filter was refused: only from this computer's own page" end
+    web_dirty = true
+    local proj = reaper.EnumProjects(-1)
+    if a.only ~= nil then
+      local name = a.only == "" and "" or clean(a.only)
+      if not name or #name > 64 then return "the web page's Everyone filter: not a name" end
+      chat.set_only(name)
+      return nil
+    end
+    if not (b and b.song) then return "the web page's note or like: no studio project open" end
+    if type(a.mark) == "table" then
+      local kind = (a.mark.kind == "note" or a.mark.kind == "like") and a.mark.kind or nil
+      local text = kind == "note" and clean(a.mark.text) or nil
+      if not kind or (kind == "note" and not text) then return "the web page's note wasn't made: it needs one line of words, up to " .. require("webui").TEXT_MAX .. " letters" end
+      local ev, why = chat.mark(proj, cfg, b, kind, text)
+      if not ev then return "the web page's " .. kind .. " wasn't made: " .. why end
+      return nil
+    end
+    local e = chat.note_of(cfg, b, a.resolve or a.go)
+    if not e then return "the web page named a note that isn't in this room's history" end
+    if a.resolve ~= nil then
+      if e.type ~= "note" then return "the web page's resolve: only a note is resolved" end
+      chat.resolve(cfg, b, e.id, a.on == true)
+      return nil
+    end
+    chat.go(proj, e)
+    return nil
+  end
   if type(a.dm) == "table" then
     web_dirty = true
     local id, why = chat.dm_open(cfg, a.dm)
@@ -613,7 +720,7 @@ end
 function chat.index_model(cfg, b)
   local x, files = chat.index(cfg, b), require("chatfiles")
   return { me = cfg.user, admin = require("groups").may_manage(cfg.root, cfg.user) == true, people = chat.people(cfg), total = x.total,
-    mentions = x.mentions, convs = x.convs, file_max = files.MAX, file_ext = files.EXTS, dm_max = chat.DM_MAX }
+    mentions = x.mentions, convs = x.convs, file_max = files.MAX, file_ext = files.EXTS, dm_max = chat.DM_MAX, only = chat.only() }
 end
 -- Live sync's web UI tick (lib/webui.lua): files on their way (always), and while a page looks, the index and each DM or channel a page shows,
 -- every 2 s or at once after an action.
@@ -621,17 +728,25 @@ local web_at = -math.huge
 -- The room's notes and likes for the web chat's All (topic "chat_notes"), as the panel's All shows them: newest first, NOTES_MAX at most, only
 -- what a page needs (rt-ui9, docs/rt/ui-web-plan.md 1.3 "Notes and Likes join Chat's All"). notes: recall.notes's. Pure.
 chat.NOTES_MAX, chat.NOTE_TEXT_MAX = 100, 2000
-function chat.notes_model(song, room, notes)
+-- resolved: chat.resolved's (each note says so, rt-chathist); sel: the selected take for Note on / Like ({ track, bar }), or nil.
+function chat.notes_model(song, room, notes, resolved, sel)
   local out = {}
   for _, e in ipairs(type(notes) == "table" and notes or {}) do
     if #out >= chat.NOTES_MAX then break end
     if type(e) == "table" and (e.type == "note" or e.type == "like") then
       out[#out + 1] = { id = type(e.id) == "string" and e.id or nil, type = e.type, user = tostring(e.user or "?"),
         time = type(e.time) == "string" and e.time or nil, text = e.type == "note" and tostring(e.text or ""):sub(1, chat.NOTE_TEXT_MAX) or nil,
-        track = type(e.track) == "string" and e.track:sub(1, 200) or nil, pos = tonumber(e.pos) }
+        track = type(e.track) == "string" and e.track:sub(1, 200) or nil, pos = tonumber(e.pos),
+        resolved = e.type == "note" and type(resolved) == "table" and resolved[e.id] == true or nil }
     end
   end
-  return { song = song, room = room or "main", notes = out }
+  return { song = song, room = room or "main", notes = out, sel = sel }
+end
+-- The selected take as the web's Note on / Like shows it: { track, bar }, or nil.
+function chat.sel_model(proj)
+  local id, it = chat.sel_take(proj)
+  if not id then return nil end
+  return { track = require("sync").track_name(it):sub(1, 200), bar = require("together").bar_of(reaper.GetMediaItemInfo_Value(it, "D_POSITION")) }
 end
 function chat.web_tick(cfg, b, publish, now, look)
   local ok, e = pcall(require("chatfiles").tick, cfg, now)
@@ -643,7 +758,9 @@ function chat.web_tick(cfg, b, publish, now, look)
   web_at, web_dirty = now, false
   publish("chat_index", chat.index_model(cfg, b))
   if noting then
-    local okn, m = pcall(function() return chat.notes_model(b.song, b.room, require("recall").notes(cfg, b.song, b.room)) end)
+    local okr, resolved = pcall(chat.resolved, cfg, b) -- (each its own: the notes still go if one of these fails)
+    local oks, sel = pcall(chat.sel_model, reaper.EnumProjects(-1))
+    local okn, m = pcall(function() return chat.notes_model(b.song, b.room, require("recall").notes(cfg, b.song, b.room), okr and resolved or nil, oks and sel or nil) end)
     if okn then publish("chat_notes", m) end
   end
   local webui = require("webui")
@@ -810,9 +927,9 @@ function chat.draw(ctx, ImGui, cfg, b, tabs)
     fits(150, 24)
     ImGui.SetNextItemWidth(ctx, 150)
     if ImGui.BeginCombo(ctx, "##only", only == "" and "Everyone" or only) then
-      if ImGui.Selectable(ctx, "Everyone", only == "") then reaper.DeleteExtState(band.SECTION, "show only", false) end
+      if ImGui.Selectable(ctx, "Everyone", only == "") then chat.set_only(nil) end
       for _, n in ipairs(names) do
-        if ImGui.Selectable(ctx, n, n == only) then reaper.SetExtState(band.SECTION, "show only", n, false) end
+        if ImGui.Selectable(ctx, n, n == only) then chat.set_only(n) end
       end
       ImGui.EndCombo(ctx)
     end

@@ -18,6 +18,7 @@ webrestore.ROWS_MAX = 300    -- changes sent at most (the newest that match)
 webrestore.ASK_FOR = 120     -- seconds an ask's yes stays good (histhear.ASK_FOR)
 webrestore.LABEL_MAX = 80    -- a saved version's name, a filter's words
 webrestore.TRACKS_MAX = 200
+webrestore.RECAP_LINES = 40  -- the last session's lines sent at most
 -- The kind filter, as lib/page_restore.lua's KINDS: a label, and a test on the change or a set of event kinds.
 webrestore.KINDS = {
   { "Every kind" }, { "Items (recordings, MIDI, moves, edits)", function(e) return e.obj == "item" and not e.gone end },
@@ -35,9 +36,10 @@ function webrestore.filter(f)
   f = type(f) == "table" and f or {}
   local function s(x) return type(x) == "string" and #x <= webrestore.LABEL_MAX and x or "" end
   local k = math.tointeger(tonumber(f.kind)) or 1
-  return { who = s(f.who), kind = (k >= 1 and k <= #webrestore.KINDS) and k or 1, track = s(f.track), text = s(f.text) }
+  return { who = s(f.who), kind = (k >= 1 and k <= #webrestore.KINDS) and k or 1, track = s(f.track), text = s(f.text), since = f.since == true or nil }
 end
--- The rows for a page: entries (sorted, oldest first), filter f, o = { describe(e), lane(i) -> words, moment(i) -> indices of its act }.
+-- The rows for a page: entries (sorted, oldest first), filter f, o = { describe(e), lane(i) -> words, moment(i) -> indices of its act, and for
+-- f.since: since (UTC ISO: "last here") and me (only the others' changes after it, as the panel's "See what changed": rt-chathist) }.
 -- -> rows newest first (at most ROWS_MAX: { id, t, who, words, tint, n, undo }), how many more matched, the people and tracks to filter by. Pure.
 function webrestore.rows(entries, f, o)
   local epoch = require("webhistory").epoch
@@ -55,6 +57,7 @@ function webrestore.rows(entries, f, o)
     local ok = not e.auto and (f.who == "" or e.user == f.who)
       and (not want or (type(want) == "function" and want(e)) or (type(want) == "table" and want[e.kind]))
       and (f.track == "" or (e.name or e.track or ""):lower() == f.track:lower())
+      and (not f.since or (o.since ~= nil and (e.time or "") > o.since and e.user ~= o.me))
     local line, lane
     if ok then
       line, lane = o.describe(e), o.lane(i)
@@ -241,7 +244,8 @@ local function yes(proj, cfg, b, a)
 end
 
 -- A page's { changes = {...} }: { want, filter } (I'm looking), { go = id }, { undo = id }, { restore = { to = id | file, tracks } }, { letgo = kept id }
--- (each an ask), { yes = ask id, confirm = true }, { save = { label, keep } }, { before = true }, { putback = kept id }. here: the page is on this
+-- (each an ask), { yes = ask id, confirm = true }, { save = { label, keep } }, { before = true }, { putback = kept id }, { open = { to = id | file,
+-- fork = a name (else a side room to check it) } } (this computer only, rt-chathist). here: the page is on this
 -- computer. -> words for the log, or nil.
 function webrestore.action(proj, cfg, b, a, here)
   if a.want ~= nil then
@@ -276,6 +280,31 @@ function webrestore.action(proj, cfg, b, a, here)
     S.said = "Your automation on " .. tostring(k.name) .. " is back: it goes to the others as your change, if it's yours to change now."
     return "History page: " .. S.said
   end
+  if type(a.open) == "table" then -- (Open in side room / Fork from here: a new room put back to that point, rt-chathist)
+    if not here then S.said = "That opens a room in REAPER on the studio's computer: do it there."; return nil end
+    local o, entries = a.open, entries_of(cfg, b)
+    local i, point, what
+    if o.file ~= nil then
+      point = version(cfg, b, o.file)
+      if not point then S.said = "That saved version isn't there any more."; return nil end
+      i, what = webrestore.upto(entries, point), "at '" .. tostring(point.label) .. "'"
+    else
+      i = webrestore.find(entries, o.to)
+      if not i then S.said = "That change isn't in History any more."; return nil end
+      what = "right after " .. tostring(entries[i].user) .. "'s change at " .. tostring(entries[i].time)
+    end
+    if i < 1 then S.said = "This version is older than every change kept in History, so it can't be rebuilt from it."; return nil end
+    local name, extra = "Check " .. os.date("%H%M%S"), nil
+    if o.fork ~= nil then
+      name = require("webui").clean_text(o.fork)
+      if not name then S.said = "Give the fork a name."; return nil end
+      extra = { fork = { from = b.room, version = point and point.file, label = point and point.label or ("as it was " .. what) } }
+    end
+    local _, _, session, driver = rules(cfg, b)
+    local p, words = panel(proj, cfg, b, entries, session, driver).open_at(i, point, what, name, extra)
+    S.said = tostring(words)
+    return p and ("History page: " .. S.said) or nil
+  end
   if a.go ~= nil or a.before == true then
     if not here then S.said = "That shows it in REAPER on the studio's computer: do it there."; return nil end
     if a.before == true then
@@ -308,13 +337,25 @@ function webrestore.tick(proj, cfg, b, publish, now)
   for i, k in ipairs(webrestore.KINDS) do m.kinds[i] = k[1] end
   if S.ask then m.ask = { id = S.ask.id, what = S.ask.what, words = S.ask.words, n = S.ask.n, change = S.ask.change, file = S.ask.file } end
   local entries = warm and entries_of(cfg, b) or {}
+  local epoch = require("webhistory").epoch
+  local since = reaper.GetExtState(band.SECTION, "last here " .. key) -- (lib/extras.lua's away: when this computer last had the room open)
+  m.since = since ~= "" and epoch(since) or nil
   if not warm then m.warm = { read = read, total = total }
   else
-    m.rows, m.more, m.users, m.tracks = webrestore.rows(entries, S.f, { describe = describe,
+    m.rows, m.more, m.users, m.tracks = webrestore.rows(entries, S.f, { describe = describe, since = since ~= "" and since or nil, me = cfg.user,
       lane = function(i) return mirror.lane_words(entries, i) end, moment = function(i) return mirror.same_moment(entries, i) end })
   end
+  do -- the last session in a few lines (lib/recap.lua: the panel's "Last session")
+    local recap = require("recap")
+    local ok, r = pcall(recap.last, cfg, b.song, b.room)
+    if ok and r then
+      local lines = recap.lines(r)
+      for k = #lines, webrestore.RECAP_LINES + 1, -1 do lines[k] = nil end
+      for k, l in ipairs(lines) do lines[k] = tostring(l):sub(1, 300) end
+      m.recap = { t = epoch(r.from), by = r.by, lines = lines }
+    end
+  end
   m.versions = {}
-  local epoch = require("webhistory").epoch
   for _, p in ipairs(recall.list(cfg, b.song, b.room)) do
     m.versions[#m.versions + 1] = { file = p.file, t = epoch(p.time), label = p.label, by = p.by, keep = p.keep or nil, takes = (p.takes or 0) > 0 and p.takes or nil,
       behind = p.behind or nil, old = warm and webrestore.upto(entries, p) < 1 or nil }

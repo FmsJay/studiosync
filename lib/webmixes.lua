@@ -42,7 +42,24 @@ local function rows(cfg, b)
   return webmixes.list(band.files(mixes_dir(cfg, b)), webhome.mix_of),
     webmixes.list(band.subdirs(band.song_dir(cfg, b.song) .. "/stems"), webhome.stems_of)
 end
-local HERE_ONLY = { render = true, stems = true, copy = true, ab = true }
+local HERE_ONLY = { render = true, stems = true, copy = true, ab = true, review = true } -- (review: a client link's folder, its comments into Notes: rt-chathist)
+webmixes.REVIEW_CHECK = 60 -- seconds between looks for client comments on your own links while a page shows Mixes (the panel's)
+-- A song's client links for a page (lib/review.lua), newest first: { name, mix, by, mine, from }. versions: recall.list's for the room. Pure but
+-- for review's helpers.
+function webmixes.review_rows(links, me, room, versions)
+  local review, out = require("review"), {}
+  for _, l in ipairs(links) do
+    if #out >= webmixes.LIST_MAX then break end
+    local n = l.room == room and review.version_n(versions, { ver = l.ver, time = l.time }) or nil
+    out[#out + 1] = { name = l.name, mix = l.mix, by = tostring(l.by), mine = l.by == me or nil,
+      from = n and (n == 0 and "before the first saved version" or ("version " .. n)) or ("from " .. tostring(l.room)) }
+  end
+  return out
+end
+local function link_of(cfg, b, name)
+  if type(name) ~= "string" or #name > 300 then return nil end
+  for _, l in ipairs(require("review").links(cfg, b.song)) do if l.name == name then return l end end
+end
 
 -- A page's { mixes = {...} }: { want }, { render = true }, { stems = { dry } }, { bounce = { what = "track" | "folder" | "mix", sel } },
 -- { credits = true }, { template = { name } }, { copy = { wav } }, { ab = { play = "a" | "b", a, b } | { stop = true } }. -> words for the log, or nil.
@@ -92,6 +109,29 @@ function webmixes.action(proj, cfg, b, a, here)
     S.said = file and ("Saved a plain copy: " .. file) or nil
     return nil
   end
+  if type(a.review) == "table" then -- (the panel's Client review links, lib/review.lua)
+    local review, r = require("review"), a.review
+    if r.make ~= nil then
+      local mix = webmixes.pick((rows(cfg, b)), r.make)
+      if not mix then S.said = "Pick one of the project's mixes (Render current mix first)."; return nil end
+      local folder, link = review.make(cfg, b, mix)
+      if not folder then S.said = tostring(link); return nil end
+      band.open_url(folder)
+      S.said = "The client's folder is ready in " .. require("drive").name(cfg) .. ": " .. folder .. ". Share that one folder there as 'anyone with the link' " ..
+        "(Editor, so they can add to comments.txt), and send the client the link. They play the mix and add their comments; StudioSync brings them into Notes, with their name and this version."
+      return "History page: client link folder made: " .. folder
+    end
+    local link = link_of(cfg, b, r.open or r.check)
+    if not link then S.said = "That client link isn't there any more."; return nil end
+    if r.open ~= nil then
+      local f = review.folder(cfg, link)
+      if f then band.open_url(f); S.said = nil else S.said = "There's no cloud folder on this computer." end
+      return nil
+    end
+    local n, why = review.check(cfg, b, proj, link)
+    S.said = n and string.format("%d new client comment(s) on %s.", n, link.mix) or tostring(why)
+    return n and n > 0 and ("History page: " .. S.said) or nil
+  end
   if type(a.ab) == "table" then
     local histhear = require("histhear")
     if a.ab.stop == true then histhear.rp_stop(); return nil end
@@ -125,11 +165,28 @@ function webmixes.tick(proj, cfg, b, publish, now)
   local on = playing and playing.on
   if not on and not S.was_on and now - S.at < webmixes.BUILD_EVERY then return end -- (playing: where it is, every tick; and once as it stops)
   S.was_on = on
-  if now - S.at >= webmixes.BUILD_EVERY then S.at, S.mixes, S.stems = now, rows(cfg, b) end
+  if now - S.at >= webmixes.BUILD_EVERY then
+    S.at, S.mixes, S.stems = now, rows(cfg, b)
+    local okr, review = pcall(function()
+      local rv, links = require("review"), require("review").links(cfg, b.song)
+      if now - (S.checked or -math.huge) >= webmixes.REVIEW_CHECK then -- (your own links' comments come into Notes, as the panel's Mixes page does)
+        S.checked = now
+        for _, l in ipairs(links) do
+          if l.by == cfg.user then
+            local ok, n = pcall(rv.check, cfg, b, proj, l)
+            if ok and (n or 0) > 0 then band.log(string.format("%d client comment(s) on %s came into Notes", n, l.mix)) end
+          end
+        end
+      end
+      local drive = require("drive")
+      return { cloud = drive.root(cfg) and drive.name(cfg) or nil, links = webmixes.review_rows(links, cfg.user, b.room, require("recall").list(cfg, b.song, b.room)) }
+    end)
+    S.review = okr and review or nil
+  end
   local ok, line = pcall(require("bounces").panel_line, cfg)
   publish("hmixes", { key = key, mixes = S.mixes, stems = S.stems, bounce = ok and line or nil, sws = histhear.rp_can() or nil,
     ab = { a = S.a, b = S.b, play = playing and playing.key or nil, pos = playing and playing.pos or nil, len = playing and playing.len or nil,
-      on = playing and playing.on or nil }, said = S.said })
+      on = playing and playing.on or nil }, review = S.review, said = S.said })
 end
 
 return webmixes

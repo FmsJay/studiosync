@@ -148,6 +148,23 @@ local function undo_change(i, opts)
   end
   return mirror.revert(proj, cfg, b.song, b.room, (undo_plan(i)), opts)
 end
+-- A new room put back to History's point i (a saved version's `point`, or nil), touching nobody's work: a look (archive it on Rooms when
+-- heard), or a fork to work on (`extra`: the fork's origin for its room.json; lib/forks.lua, James, rt: "fork from a restore point"). what:
+-- words for the point ("at 'label'"). Its Live sync is started. The panel's Open in side room / Fork from here and the web's History
+-- (lib/webrestore.lua, rt-chathist). -> the project, words for the log; or nil, why.
+local function scripts_dir() return dir or debug.getinfo(1, "S").source:match("^@?(.*)[/\\]lib[/\\][^/\\]+$") or "." end
+function R.open_at(i, point, what, name, extra)
+  local b, cfg, proj, view = E.b(), E.cfg(), E.proj(), E.view()
+  local p, why = require("rooms").create(proj, cfg, b, name, nil, extra)
+  if not p then return nil, why end
+  local room_can = sync.authority(cfg, b.song, name, view.session)
+  local plan = plan_for(i, point, nil, true)
+  sync.restore_timeline(p, cfg, b.song, name, entries, i, view.session, b.room)
+  local words = "'" .. name .. "' is the project as it was " .. what .. ": " .. tostring(mirror.revert(p, cfg, b.song, name, plan, { at_once = true, can = room_can, mode = "claims", exact = true }))
+  local beat = tonumber(reaper.GetExtState(band.SECTION, "live " .. tostring(p)))
+  if not (beat and reaper.time_precise() - beat < 5) then band.start_live(scripts_dir()) end
+  return p, words
+end
 R.test = { plan_for = plan_for, entries = function(list) entries = list end, restore_whole = restore_whole, restore_tracks = restore_tracks, undo_change = undo_change, undo_plan = undo_plan } -- (tests/test_0_60_rt_histhear_panel.lua, test_0_60_rt_answers.lua)
 local function back_button(i, what, single, point)
   local b, cfg, proj, view, wide, points, can, who = E.b(), E.cfg(), E.proj(), E.view(), E.wide(), E.points(), E.can(), E.who()
@@ -207,14 +224,9 @@ local function back_button(i, what, single, point)
   -- a new room put back to that moment, touching nobody's work: a look (archive it on Rooms when heard), or a fork to work on (lib/forks.lua,
   -- James, rt: "fork from a restore point"). `extra`: the fork's origin for its room.json.
   local function open_at(name, extra)
-    local p, why = require("rooms").create(proj, cfg, b, name, nil, extra)
-    if not p then band.msg(why) else
-      local room_can = sync.authority(cfg, b.song, name, view.session)
-      local plan = plan_for(i, point, nil, true)
-      sync.restore_timeline(p, cfg, b.song, name, entries, i, view.session, b.room)
-      band.log("'" .. name .. "' is the project as it was " .. what .. ": " .. tostring(mirror.revert(p, cfg, b.song, name, plan, { at_once = true, can = room_can, mode = "claims", exact = true })))
-      local beat = tonumber(reaper.GetExtState(band.SECTION, "live " .. tostring(p)))
-      if not (beat and reaper.time_precise() - beat < 5) then band.start_live(dir) end
+    local p, words = R.open_at(i, point, what, name, extra)
+    if not p then band.msg(words) else
+      band.log(words)
       reaper.SetExtState(band.SECTION, "panel page", "Rooms", false)
     end
   end

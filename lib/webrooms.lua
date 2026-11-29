@@ -11,6 +11,7 @@ local webrooms = {}
 webrooms.WANT_FOR = 30      -- seconds a page counts as showing Rooms after it last said so
 webrooms.EVERY = 2          -- seconds between list builds while shown
 webrooms.INVITES_EVERY = 3  -- seconds between reading the come-and-see asks while any page looks
+webrooms.CHANGES_MAX = 200  -- Bring into's changes listed with a tick each (the panel's), at most
 
 local S = { want = -math.huge, at = -math.huge, n = 0 }
 local function scripts_dir() return debug.getinfo(1, "S").source:match("^@?(.*)[/\\]lib[/\\][^/\\]+$") or "." end
@@ -39,6 +40,19 @@ function webrooms.model(o)
     out.parent_driver = o.parent_driver
     out.may_bring = o.parent_driver == o.me or nil
     out.merge = o.merge
+    out.sel = o.sel -- (how many items are selected here: Send selected's count, the panel's ask)
+  end
+  return out
+end
+
+-- Bring into's changes for the page's ticks: { { id (the object's), words } }, the first CHANGES_MAX, in the plan's order. bring:
+-- mirror.bring_plan's. Pure but for recall's words.
+function webrooms.changes(bring)
+  local describe, out = require("recall").describe, {}
+  for _, ev in ipairs(bring or {}) do
+    if #out >= webrooms.CHANGES_MAX then break end
+    local ok, words = pcall(describe, { kind = "obj", obj = ev.obj, name = ev.name, rev = ev.rev, gone = ev.gone, pos = ev.pos })
+    out[#out + 1] = { id = ev.oid, words = ok and words or (tostring(ev.obj) .. " " .. tostring(ev.name or "")) }
   end
   return out
 end
@@ -54,7 +68,8 @@ local function known_room(cfg, b, name)
   if type(name) ~= "string" or name == "" or #name > 64 then return nil end
   for _, r in ipairs(require("rooms").list(cfg, b.song)) do if r.name == name then return r end end
 end
--- r: { want, go = <room>, create = <name> with fork = bool, comesee, archive = <room>, unarchive = <room>, send, look, bring, adopt }.
+-- r: { want, go = <room>, create = <name> with fork = bool, comesee, archive = <room>, unarchive = <room>, send, look, bring (with pick = the
+-- ticked changes' ids, from this computer's page only: rt-chathist), adopt }.
 function webrooms.action(proj, cfg, b, r, here)
   local rooms, sync = require("rooms"), require("sync")
   if r.want then S.want, S.at = reaper.time_precise() + webrooms.WANT_FOR, -math.huge end
@@ -111,14 +126,22 @@ function webrooms.action(proj, cfg, b, r, here)
       local theirs = meta.time and forks.theirs(mirror.room_newest(pdir, meta.time), b.room) or {}
       local rows = forks.by_track(bring, clash, theirs)
       for i = #rows, 41, -1 do rows[i] = nil end -- (the first 40 tracks: the page lists them)
-      S.merge = { parent = parent, room = b.room, bring = #bring, clash = #clash, tracks = rows }
+      S.merge = { parent = parent, room = b.room, bring = #bring, clash = #clash, tracks = rows, changes = webrooms.changes(bring) }
       if r.look then return said("compared '" .. b.room .. "' with '" .. parent .. "'") end
       if sync.driver(cfg, b.song, parent, s) ~= cfg.user then return no("Bring into was refused: whoever is in control of '" .. parent .. "' brings it in") end
       local chosen, has = {}, {}
-      for _, ev in ipairs(bring) do chosen[ev.oid] = true end
+      if r.pick ~= nil then -- (only the ticked ones, as the panel's ticks: ids from this plan only)
+        if not here then return no("Bring into with ticks was refused: only from this computer's own page") end
+        if type(r.pick) ~= "table" or #r.pick > #bring then return no("Bring into: not a list of its changes") end
+        local want = {}
+        for _, id in ipairs(r.pick) do if type(id) == "string" then want[id] = true end end
+        for _, ev in ipairs(bring) do if want[ev.oid] then chosen[ev.oid] = true end end
+      else
+        for _, ev in ipairs(bring) do chosen[ev.oid] = true end
+      end
       for oid, ev in pairs(mirror.room_newest(pdir)) do if not ev.gone then has[oid] = true end end
       local picked = forks.pick(bring, chosen, has)
-      if #picked == 0 then return no("Bring into: no new changes here for '" .. parent .. "'") end
+      if #picked == 0 then return no(r.pick ~= nil and "Bring into: nothing ticked" or ("Bring into: no new changes here for '" .. parent .. "'")) end
       local list, refused = mirror.allowed_into(cfg, b.song, parent, picked, s)
       local ok, n = pcall(mirror.post_into, cfg, b.song, b.room, parent, list, rooms.tab(b.song, parent))
       S.merge = nil
@@ -145,7 +168,10 @@ function webrooms.tick(proj, cfg, b, publish, now)
     if full then
       o.list, o.people = rooms.list(cfg, b.song), {}
       for _, r in ipairs(o.list) do if not r.binned or r.name == b.room then o.people[r.name] = rooms.people(cfg, b.song, r.name) end end
-      if type(o.meta) == "table" and o.meta.parent then o.parent_driver = require("sync").driver(cfg, b.song, o.meta.parent, session_of(cfg, b)) end
+      if type(o.meta) == "table" and o.meta.parent then
+        o.parent_driver = require("sync").driver(cfg, b.song, o.meta.parent, session_of(cfg, b))
+        o.sel = reaper.CountSelectedMediaItems(proj)
+      end
       o.merge = S.merge and S.merge.room == b.room and S.merge or nil
     end
     return webrooms.model(o)

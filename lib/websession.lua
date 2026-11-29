@@ -87,6 +87,21 @@ local function selection(proj)
   return tracks, regions, to - from >= 0.01 and { from = from, to = to } or nil
 end
 
+-- Who's away (the panel's "Show who's away", decision D9: a fold under Who's here, rt-chathist): everyone with a status file in this room who
+-- isn't here, nor taken out of the studio, with how long since they were. all: presence.all's; here, gone: name -> true. Pure but band.age.
+function websession.offline(all, here, gone, me)
+  local out, seen = {}, {}
+  for _, st in ipairs(type(all) == "table" and all or {}) do
+    local u = type(st) == "table" and st.user
+    if type(u) == "string" and u ~= me and not here[u] and not (gone or {})[u] and not seen[u] then
+      seen[u] = true
+      local age = band.age(st.time)
+      out[#out + 1] = { user = u, ago = age < 1e9 and math.floor(age) or nil }
+    end
+  end
+  table.sort(out, function(a, z) return a.user:lower() < z.user:lower() end)
+  return out
+end
 local function take_words(mode) return require("live").driving(mode).take end -- (what taking control means in this mode, the panel's tooltip)
 -- The topic. who: sync.authority's second answer from webui's presence build (nil before the first).
 function websession.build(proj, cfg, b, who)
@@ -119,6 +134,9 @@ function websession.build(proj, cfg, b, who)
   for w, n in pairs(require("tools").ideas(proj)) do ideas[#ideas + 1] = { who = w, n = n } end
   table.sort(ideas, function(a, z) return a.who < z.who end)
   local away_d = reaper.GetExtState(band.SECTION, "driver_away " .. key)
+  local okg, gone = pcall(removal.gone, cfg.root)
+  local oka, all = pcall(function() return require("presence").all(cfg, b.song, b.room) end)
+  local offline = websession.offline(oka and all or {}, here, okg and gone or {}, me)
   return { me = me, role = groups.role(cfg.root, me), mode = mode, modes = modes, may_set = manage or nil, driver = driver,
     driving = driver == me or nil, away = away_d ~= "" and driver ~= me and away_d or nil, alone = alone or nil,
     take = take_words(mode),
@@ -127,7 +145,7 @@ function websession.build(proj, cfg, b, who)
     followdriver = reaper.GetExtState(band.SECTION, "follow driver") ~= "" or nil,
     localmix = select(2, reaper.GetProjExtState(proj, band.SECTION, "local_mix")) == "1" or nil,
     claims = mine, locked = mode == "admins" and not manage or nil, release = driver == me and #away > 0 and away or nil,
-    sel = { tracks = tracks, regions = regions, time = time }, people = people, ideas = ideas, said = S.said }
+    sel = { tracks = tracks, regions = regions, time = time }, people = people, ideas = ideas, offline = offline, said = S.said }
 end
 -- ---- what the page sends ----------------------------------------------------------------------------------------------------------------
 local function said(text, ok, extra)

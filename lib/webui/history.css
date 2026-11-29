@@ -119,3 +119,8 @@
 .hckept { margin-top: 12px; }
 .hhopts { margin-top: 6px; }
 .hhrp .hsrange { flex: 1 1 160px; margin: 0; }
+/* the last session (rt-chathist) */
+.hcrecap { margin: 4px 0 10px; }
+.hcrecap[hidden] { display: none; }
+.hcrecap ul { margin: 4px 0 0 18px; padding: 0; }
+.hcrecap li.hcsub { margin-left: 18px; list-style: circle; }

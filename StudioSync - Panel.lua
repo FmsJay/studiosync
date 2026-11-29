@@ -1203,15 +1203,7 @@ end
 local note_text = ""
 -- -> an id for the selected take (an older take id), its item, its take, and the item's mirror id. A part in mirror sync (a take in lanes, a
 -- MIDI part) has no take id, only the item's: likes and notes went nowhere on them, the button greyed out. James, 0.58.98.
-local function sel_take()
-  local it = reaper.GetSelectedMediaItem(proj, 0)
-  local tk = it and reaper.GetActiveTake(it)
-  if not tk then return nil end
-  local id = band.take_id(tk) or (band.take_ext(tk, "band_dry") ~= "" and band.take_ext(tk, "band_dry")) or nil
-  local oid = require("mirror").item_oid(it)
-  if not id and oid ~= "" then id = "item " .. oid end
-  return id, it, tk, oid ~= "" and oid or nil
-end
+local function sel_take() return require("page_chat").sel_take(proj) end -- (the web chat's too: rt-chathist)
 local notes_at, notes = 0, {}
 local ideas_at, ideas = 0, {}
 -- The Chat page's Notes tab (`kind` "note") or Likes tab ("like"): they were one card beside the chat (James, 0.58.79: separate tabs).
@@ -1231,27 +1223,9 @@ local function section_notes(kind)
     or (kind == "note" and "No take selected: notes go at the edit cursor." or "Select a take to like it.")
   if kind == "like" then whereto = whereto:gsub("%. With a time selection.*$", "") end
   if ui.short then ImGui.SetItemTooltip(ctx, whereto); if kind == "note" then ImGui.SameLine(ctx) end else ImGui.TextDisabled(ctx, whereto) end
-  local function mark(kind, text)
-    local pos = reaper.GetCursorPositionEx(proj)
-    -- (a time selection over the selected take: the note covers it, shaded across those bars where REAPER has take marker lengths, 7.86.
-    -- James, 0.58.67: "see if the REAPER update can help build the other features")
-    local len
-    local s0, s1 = reaper.GetSet_LoopTimeRange2(proj, false, false, 0, 0, false)
-    if it and kind == "note" and s1 > s0 then
-      local i0 = reaper.GetMediaItemInfo_Value(it, "D_POSITION")
-      local a, z = math.max(s0, i0), math.min(s1, i0 + reaper.GetMediaItemInfo_Value(it, "D_LENGTH"))
-      if z > a then pos, len = a, z - a end
-    end
-    -- (a like at the cursor landed past the part when the cursor wasn't over it: at its start then)
-    if it and not len then
-      local i0 = reaper.GetMediaItemInfo_Value(it, "D_POSITION")
-      if pos < i0 or pos > i0 + reaper.GetMediaItemInfo_Value(it, "D_LENGTH") then pos = i0 end
-    end
-    local oid = id and id:match("^item (.+)$")
-    local ev = { type = kind, text = text, take = not oid and id or nil, item = oid, pos = pos, len = len, track = it and sync.base_name(select(2, reaper.GetTrackName(reaper.GetMediaItem_Track(it)))) or nil }
-    if kind == "note" then require("review").stamp(proj, ev, recall.list(cfg, b.song, b.room)) end -- (the version it's made on, and its region: James, rt)
-    sync.post(cfg, b.song, b.room, ev)
-    if it then sync.mark_item(it, pos, (kind == "like" and "+1 " or "") .. cfg.user .. (text and (": " .. text) or ""), len) end -- as everyone else gets it
+  local function mark(kind, text) -- (lib/page_chat.lua's, which the web chat uses too: rt-chathist)
+    local ev, why = require("page_chat").mark(proj, cfg, b, kind, text)
+    if not ev then band.log(kind .. " not made: " .. tostring(why)) end
     notes_at = 0
   end
   if kind == "note" then
@@ -1268,8 +1242,7 @@ local function section_notes(kind)
     notes_at, notes = reaper.time_precise(), recall.notes(cfg, b.song, b.room)
     -- ("made on version N", and whether that spot changed since, from the changes already read: lib/review.lua, James, rt)
     ui.note_marks = require("review").marks(notes, recall.list(cfg, b.song, b.room), recall.read_so_far(cfg, b.song, b.room))
-    ui.resolved = {} -- (which notes someone has ticked off: <Song>/chat/resolved/<note id>.json. Asked for most in other tools: 0.58.47)
-    for _, f in ipairs(band.files(band.song_dir(cfg, b.song) .. "/chat/resolved", ".json")) do ui.resolved[f:sub(1, -6)] = true end
+    ui.resolved = require("page_chat").resolved(cfg, b) -- (which notes someone has ticked off: <Song>/chat/resolved/<note id>.json. Asked for most in other tools: 0.58.47)
   end
   -- (docked, the list takes the column's height, as the versions do; a 90 px box left the rest of a tall column empty)
   -- (the list takes the tab's height)
@@ -1284,18 +1257,13 @@ local function section_notes(kind)
       if e.type == "note" then
         local ch, v = ImGui.Checkbox(ctx, "##resolved", done == true)
         if ch then
-          local rdir = band.song_dir(cfg, b.song) .. "/chat/resolved"
-          if v then reaper.RecursiveCreateDirectory(rdir, 0); band.write_json(rdir .. "/" .. e.id .. ".json", { by = cfg.user, time = os.date("!%Y-%m-%dT%H:%M:%SZ") })
-          else os.remove(rdir .. "/" .. e.id .. ".json") end
+          require("page_chat").resolve(cfg, b, e.id, v)
           ui.resolved[e.id] = v or nil
         end
         ImGui.SetItemTooltip(ctx, done and "Resolved. Untick to open it again, for everyone." or "Resolved: tick it off, for everyone.")
         ImGui.SameLine(ctx)
       end
-      if ImGui.SmallButton(ctx, "Go") then
-        local it2 = e.take and band.find_take(proj, e.take)
-        reaper.SetEditCurPos2(proj, e.pos or (it2 and reaper.GetMediaItemInfo_Value(it2, "D_POSITION")) or 0, true, false)
-      end
+      if ImGui.SmallButton(ctx, "Go") then require("page_chat").go(proj, e) end
       ImGui.SetItemTooltip(ctx, "Put the edit cursor there.")
       ImGui.SameLine(ctx)
       local words = string.format("%s  %s: %s%s%s%s", local_time(e.time):sub(7), e.user, describe(e), e.take and e.pos and (" (bar " .. bar_of(e.pos) .. ")") or "",

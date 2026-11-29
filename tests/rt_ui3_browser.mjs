@@ -163,7 +163,7 @@ ok(await until(() => sent(m, (a) => a.changes && a.changes.want && a.changes.fil
 ok(await shown('.hchanges button', 'Clear filters'), 'and Clear filters shows');
 await click('.hchanges .hchead', (await texts('.hchanges .hchead')).split('|')[0]);
 await sleep(100);
-ok(await texts('.hchanges .hcopts button') === 'Go to it|Undo this change|Restore the whole project to here|Restore chosen tracks to here…', 'a change\'s options, Go to it here');
+ok(await texts('.hchanges .hcopts button') === 'Go to it|Undo this change|Restore the whole project to here|Restore chosen tracks to here…|Open in side room|Fork from here…', 'a change\'s options, Go to it here (and Open in side room / Fork from here: rt-chathist)');
 m = mark();
 await click('.hchanges .hcopts button', 'Undo this change');
 ok(await until(() => sent(m, (a) => a.changes && a.changes.undo === 'e3').length === 1), 'Undo asks Live sync first');
