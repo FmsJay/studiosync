@@ -249,4 +249,34 @@ assert(webnotes.toast_tick({ "10:01 3 change(s) went to the others", "10:01 clai
 t = webnotes.toast_tick({ "10:02 mirror sync: boom", "10:01 3 change(s) went to the others" }, T + 10)
 assert(t.text:find("^Something went wrong while syncing"), "an error from inside the sync: in words (" .. t.text .. ")")
 
+-- ---- the toast on the topic only while it's said, by the server's clock (a page's own clock is never asked: the laptop's page ran 6.6 s
+-- ahead in the live checks and dropped every toast, 0.66.6); a new one goes at once, not at the next build ---------------------------------------
+assert(webnotes.toast_shown({ id = 1, at = T }, T + 5).id == 1 and webnotes.toast_shown({ id = 1, at = T }, T + 6) == nil and webnotes.toast_shown(nil, T) == nil, "said for 6 s by this computer's clock")
+webnotes._reset()
+local pubs = {}
+local function publish(topic, v) if topic == "notes" then pubs[#pubs + 1] = v end end
+local logl = { "10:00 old" }
+band.activity = function() return logl end
+webnotes.tick(P, J, B, publish, clock, true)
+local n0 = #pubs
+assert(n0 == 1 and pubs[1].toast == nil, "the first build: no toast (where the log is, noted)")
+logl = { "10:01 LV toast line", "10:00 old" }
+webnotes.tick(P, J, B, publish, clock + 0.1, true) -- (well inside the half second between builds)
+assert(#pubs == 2 and pubs[2].toast and pubs[2].toast.text == "LV toast line", "a new toast is published at once")
+webnotes.tick(P, J, B, publish, clock + 0.2, true)
+assert(#pubs == 2, "and the builds go back to their pace")
+T = T + 7
+webnotes.tick(P, J, B, publish, clock + 1, true)
+assert(pubs[#pubs].toast == nil, "after 6 s the topic has no toast")
+
+-- ---- the panel's toast: an error from the sync in words, past the log line's "HH:MM " (its patterns never matched before) -------------------------
+local drawn
+local ImGui = setmetatable({ GetContentRegionAvail = function() return 10000 end, CalcTextSize = function(_, s) return #s end, DrawList_AddText = function(_, _, _, _, s) drawn = s end },
+  { __index = function() return function() return 0 end end })
+package.loaded.theme = { TOAST = 0 }
+tools.toast_show({}, ImGui, "10:02 mirror sync: boom")
+assert(drawn and drawn:find("^Something went wrong while syncing"), "the panel's toast says it in words: " .. tostring(drawn))
+tools.toast_show({}, ImGui, "10:03 claimed Bass")
+assert(drawn == "claimed Bass", "an ordinary line as it was: " .. tostring(drawn))
+
 print("ok rt-notes: every note kind built from the bars' state, each answer through the panel's own call, another device refused, join's second step in Autostart")

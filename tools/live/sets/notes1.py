@@ -216,8 +216,16 @@ def toast(ctx):
     for w in ctx.on:
         with page(ctx, w, "session/here") as p:
             p.pg.wait_for_timeout(1500)  # (the first look only notes where the log is)
+            # (every toast the page is sent and shows, kept: a line logged just after ours replaces it, as the panel's toast does, and the
+            # report says what was seen instead)
+            p.ev("""() => { window.__lvToasts = []; const t = document.querySelector('.sstoast');
+              new MutationObserver(() => { if (!t.hidden) window.__lvToasts.push(t.textContent); }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true }); }""")
             words = f"LV notes1 {STAMP} toast on {w}"
             lv(ctx, w, f"band.log({lua_str(words)}) return LV.out(true)")
-            p.wait("the toast", "(t) => { const e = document.querySelector('.sstoast'); return !e.hidden && e.textContent === t; }", words, timeout=10)
+            try:
+                p.wait("the toast", "(t) => window.__lvToasts.includes(t)", words, timeout=10)
+            except Fail:
+                ctx.note(f"{NAMES[w]}'s page showed: {p.ev('() => window.__lvToasts')}; its notes topic's toast: {p.topic('notes') and p.topic('notes').get('toast')}")
+                raise
             p.wait("the toast to go", "() => document.querySelector('.sstoast').hidden", timeout=12)
             p.no_errors()

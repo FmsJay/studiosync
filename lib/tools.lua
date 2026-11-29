@@ -164,7 +164,7 @@ end
 -- What StudioSync just did, for a few seconds. Exactly one line is held for it: a toast that wrapped moved the page under the mouse and back (Mac, 0.51.9),
 -- so a longer one lies over the page, on its own background, and what's under it stays put and clickable.
 function tools.toast_show(ctx, ImGui, line, place)
-  line = tools.toast_words(line) -- (an error from inside the sync, in words: UX review, 0.59.14)
+  line = line and line:sub(1, 6) .. tools.toast_words(line:sub(7)) -- (an error from inside the sync, in words: UX review, 0.59.14. Matched after the log's "HH:MM ", which the patterns never saw past: rt-notes)
   local x, y = ImGui.GetCursorScreenPos(ctx)
   local w, lh = (ImGui.GetContentRegionAvail(ctx)), ImGui.GetTextLineHeight(ctx)
   if place then x, y, w = place.x, place.y, place.w else ImGui.Dummy(ctx, 0, lh) end

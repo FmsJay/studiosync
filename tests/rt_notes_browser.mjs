@@ -218,6 +218,9 @@ await sleep(6400);
 ok(!(await visible('.sstoast')), 'and goes after six seconds');
 await push({ topics: { notes: { notes: [], undo: true, toast: { id: 7, text: 'claimed Bass', at: now() } } } });
 ok(!(await visible('.sstoast')), 'the same toast isn’t said twice');
+// (the computer's clock behind this browser's: the laptop's was 6.6 s behind the desktop's Chrome in the live checks, 0.66.6)
+await push({ topics: { notes: { notes: [], undo: true, toast: { id: 8, text: 'from a computer whose clock is behind', at: now() - 120 } } } });
+ok(await visible('.sstoast') && await text('.sstoast') === 'from a computer whose clock is behind', 'a toast shows whatever the serving computer’s clock says');
 
 // ---- the REAPER window's strip counts them -------------------------------------------------------------------------------------------------
 await push({ topics: { notes: { notes: NOTES, undo: true } } });

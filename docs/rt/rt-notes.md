@@ -126,7 +126,23 @@ python tools/live/live.py run notes1 --on d,l,x
 - **Just look on a copied project is per script.** The panel's choice and the web's choice are separate.
 - **Remote pages:** a page on another device shows countdowns by its own clock, which can be off. Only a page on the computer itself can answer.
 - **Screen-control asks** (`webcall.bar`) stay on the call page (call.js). The strip doesn't show them.
-- **Probable bug in the panel's toast (found, not fixed):** the panel passes the log line with its "HH:MM " still on to `tools.toast_words`, whose patterns match only at the line's start. If so, the panel's toast never puts a sync error into words. Also, `line:sub(7)` after a match would cut the replacement's first 6 characters. The web's toast strips the time first, so its error wording works. Fixing the panel's toast is a one-line change in `tools.toast_show`; I didn't touch the panel's drawing.
+- **Panel toast bug (fixed in the live fix below):** `tools.toast_show` passed the log line with its "HH:MM " still on to `tools.toast_words`, so a sync error was never put into words.
+
+## Live fix: n7, the toast (0.66.6, 2026-11-29)
+
+notes1 n7 timed out on every try on 0.66.6: always on the laptop's page, sometimes on the desktop's.
+
+- **Cause (product).** The page judged a toast's age with its own clock against the serving computer's `os.time()`, and dropped any toast older than 6 s.
+  - The laptop's clock is 6.6 s behind the desktop's. The live checks run the laptop's page in Chrome on the desktop, so every toast looked old.
+  - A phone or another browser with a skewed clock would do the same.
+  - The occasional desktop miss fits another line being logged within the half second between builds, replacing the toast before any page saw it.
+- **Fix.**
+  - `webnotes.toast_shown`: the server puts a toast on the topic only while it is being said, by its own clock. The page shows any toast id it hasn't shown yet, with no clock check.
+  - A new toast is published at once instead of at the next build.
+  - The panel's `tools.toast_show` now matches `toast_words` after the "HH:MM " prefix.
+- **Tests.** `test_0_60_rt_notes.lua` covers `toast_shown`, the immediate publish, and the panel's error wording. `rt_notes_browser.mjs` checks that a toast with an `at` 2 minutes behind the browser still shows.
+- **Check.** n7 now records every toast the page shows, and on a miss it notes what it saw.
+- **Live result.** I ran `live.py run notes1 -k n7 --on d,l,x` twice, with `WC_LOCAL_PAGES=notes.js` serving this checkout's page file. It passed on all three computers both times. The server half (immediate publish, toast dropped after 6 s) needs the release to be live.
 
 ## Review later (security)
 

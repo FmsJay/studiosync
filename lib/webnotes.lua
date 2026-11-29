@@ -161,13 +161,20 @@ function webnotes.tick(proj, cfg, b, publish, now, look)
   local leave = package.loaded.leave
   if b and b.song and leave and leave.job then leave.tick() end
   if not look then return end
-  local toast = webnotes.toast_tick(band.activity(), os.time())
-  if now - S.at < webnotes.EVERY then return end
-  S.at = now
+  local toast = webnotes.toast_shown(webnotes.toast_tick(band.activity(), os.time()), os.time())
+  -- (a new toast goes at once, not at the next build: another line half a second later would replace it before any page saw it)
+  if now - S.at < webnotes.EVERY and (toast and toast.id) == S.sent then return end
+  S.at, S.sent = now, toast and toast.id
   local ok, m = pcall(webnotes.model, proj, cfg, b)
   if not ok then m = { notes = {}, error = tostring(m) } end
   m.toast = toast
   publish(webnotes.TOPIC, m)
+end
+-- The toast on the topic only while it's being said, by this computer's clock: a page then shows any toast it hasn't shown. The page used to
+-- judge its age by its own clock against `at`, and the laptop's page in the live checks (Chrome on the desktop, 6.6 s ahead of the laptop)
+-- dropped every one; a phone with its clock off would too. Pure.
+function webnotes.toast_shown(toast, clock)
+  return toast and clock - toast.at < webnotes.TOAST_FOR and toast or nil
 end
 
 -- What a page may answer, by note kind (anything else is refused before any model call).
