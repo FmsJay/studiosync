@@ -22,7 +22,7 @@ if was ~= P then reaper.SelectProjectInstance(P) end
 local left = LV.delete_prefix(P, %s)
 if left > 0 then LV.answer(P, "delete", true) end
 local band = LV.lib()
-return LV.out({ live = LV.live_running(P), left = left, mode = require("sync").mode(band.settings(), SONG, "main"),
+return LV.out({ live = LV.live_running(P), left = left, mode = require("sync").mode({ root = LV.studio_root(), user = band.settings().user }, SONG, "main"),
   quiet_audio = reaper.GetExtState("BandSync", "live audio mute") == "1" and reaper.GetExtState("BandSync", "live audio deaf") == "1" })""" % lua_str(STALE))
         if r["left"]:
             from live import _answer_cleanup_ask
