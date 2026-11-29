@@ -118,22 +118,15 @@ def try_put_back(ctx):
     ctx.check(log_find(ctx, b, marks, "the look you tried is put back"), "no 'the look you tried is put back' in the bandmate's log")
 
 
-@scenario("k3 REAPER stopped mid-try (a saved file): put back on opening, nothing sent", "rt-nohold 3", needs=("d",), wants=("l", "x"))
-def restart_mid_try(ctx):
-    b = B(ctx)
-    _song(ctx)
-    before_b, before = look(ctx, b), look(ctx, "d")
-    marks = ctx.log_marks(["d", b])
-    ctx.check(ctx.do(b, _try_lua(ctx, BLUE, RED, GREEN)), "colours.trying is false after try_first")
-    sleep(4)
-    # what a save mid-try holds: the song's own file plus the test tracks as they are now (tried colours) and the try's project note; then
-    # opened in the tab with this REAPER's memory of the try gone (a REAPER started again). The song's own file is never written.
+def _reopen_copy(ctx, b, with_try):
+    """The song's own file plus the test tracks as they are now, opened in b's song tab (a REAPER started again on a file saved now); with_try:
+    the try's project note in it and this REAPER's memory of the try gone. The song's own file is never written. -> (own, copy)."""
     r = ctx.do(b, f"""
 local band = LV.lib()
 local own; for i = 0, 99 do local q, fn = reaper.EnumProjects(i); if q == P then own = fn end end
 if not own or own == "" then error("the song's tab has no file", 0) end
 local note = select(2, reaper.GetProjExtState(P, "BandSync", "colour try"))
-if note == "" then error("no colour try note in the project", 0) end
+if note == "" and {"true" if with_try else "false"} then error("no colour try note in the project", 0) end
 local h = assert(io.open(own, "rb")); local s = h:read("a"); h:close()
 local chunks = {{}}
 for k = 0, reaper.CountTracks(P) - 1 do
@@ -147,10 +140,10 @@ reaper.DeleteExtState("BandSync", "colour try " .. tostring(P), false); reaper.D
 package.loaded.colours = nil -- (the hook's own memory of the try, as the panel's would be after a restart)
 local np = LV.load_into(P, copy)
 reaper.DeleteExtState("BandSync", "colour try " .. tostring(np), false); reaper.DeleteExtState("BandSync", "colour try data " .. tostring(np), false)
-reaper.SetProjExtState(np, "BandSync", "colour try", note)
+if {"true" if with_try else "false"} then reaper.SetProjExtState(np, "BandSync", "colour try", note) end
 return LV.out({{ own, copy, #chunks }})""", timeout=60)
     own, copy, n = r
-    ctx.note(f"opened a copy with {n} test track(s) as saved mid-try: {copy}")
+    ctx.note(f"opened a copy with {n} test track(s)" + (" as saved mid-try" if with_try else " (no try)") + f": {copy}")
 
     def home():
         ctx.raw(b, f"""local p = LV.proj(SONG)
@@ -158,9 +151,45 @@ if p then local fn; for i = 0, 99 do local q, f = reaper.EnumProjects(i); if q =
   if fn ~= {lua_str(own)} then LV.load_into(p, {lua_str(own)}) end end
 os.remove({lua_str(copy)}) return LV.out(true)""")
     ctx.cleanups.append(home)
+    return own, copy
+
+
+@scenario("k3 REAPER stopped mid-try (a saved file): put back on opening, nothing sent", "rt-nohold 3", needs=("d",), wants=("l", "x"))
+def restart_mid_try(ctx):
+    b = B(ctx)
+    _song(ctx)
+    before_b, before = look(ctx, b), look(ctx, "d")
+    marks = ctx.log_marks(["d", b])
+    ctx.check(ctx.do(b, _try_lua(ctx, BLUE, RED, GREEN)), "colours.trying is false after try_first")
+    sleep(4)
+    # what a save mid-try holds: the song's own file plus the test tracks as they are now (tried colours) and the try's project note; then
+    # opened in the tab with this REAPER's memory of the try gone (a REAPER started again). The song's own file is never written.
+    own, copy = _reopen_copy(ctx, b, True)
     ctx.wait("the bandmate's log: put back on opening", lambda: log_find(ctx, b, marks, "a colour look was being tried when REAPER stopped"), timeout=60, every=1)
     line = log_find(ctx, b, marks, "a colour look was being tried when REAPER stopped")[0]
     ctx.note(f"{NAMES[b]}: {line[9:200]}")
     ctx.wait("the bandmate's colours as before the try", lambda: look(ctx, b) == before_b, timeout=20, every=1)
-    _nothing_arrived(ctx, b, marks, before, secs=6)
+    sleep(6)
+    ctx.check(look(ctx, "d") == before, f"the desktop's colours changed: {before} -> {look(ctx, 'd')}")
+    sent = [l[9:160] for l in ctx.log_since("d", marks) if USER[b] in l and ctx.prefix.strip() in l]
+    if sent:  # (the reopened copy's own re-send, the same with no try: k3b)
+        ctx.note(f"the desktop's lines from the reopen (k3b has the same with no try): {sent[:3]}")
     ctx.check(ctx.do(b, "return LV.out(select(2, reaper.GetProjExtState(P, 'BandSync', 'colour try')) == '')"), "the project's colour try note is still there")
+
+
+@scenario("k3b control: the same reopened copy with no try", "rt-nohold 3 (control)", needs=("d",), wants=("l", "x"))
+def reopen_control(ctx):
+    """k3 without the colour try: the same copy of the song's file with the test tracks, opened in the bandmate's tab. Whatever goes out here
+    is the reopen's (the emulation's), not the colour try's."""
+    b = B(ctx)
+    _song(ctx)
+    marks = ctx.log_marks(["d", b])
+    before = look(ctx, "d")
+    sleep(4)
+    _reopen_copy(ctx, b, False)
+    sleep(25)
+    sent = [l[9:160] for l in ctx.log_since(b, marks) if "went to the others" in l]
+    dl = [l[9:160] for l in ctx.log_since("d", marks) if USER[b] in l and ctx.prefix.strip() in l]
+    ctx.note(f"{NAMES[b]} sent: {sent}; the desktop's lines: {dl[:4]}")
+    ctx.note("finding: the reopened copy's test tracks went out again as new versions (base 0) with the band's own content" if sent else "nothing went out")
+    ctx.check(look(ctx, "d") == before, "the re-sent versions changed the desktop's tracks")

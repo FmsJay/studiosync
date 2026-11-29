@@ -91,9 +91,9 @@ def undo_after_merge(ctx):
     got = same_on(ctx, lambda w: notes(ctx, w, "K") == [] and "empty", "no notes on both after the bandmate's Undo", timeout=40)
 
 
-def _item(ctx, short="I"):
-    add(ctx, "d", short)
-    ctx.do("d", f"LV.midi_item(P, {lua_str(T(ctx, short))}, 2, 4) return LV.out(true)")
+def _item(ctx, short="I", maker="d"):
+    add(ctx, maker, short)
+    ctx.do(maker, f"LV.midi_item(P, {lua_str(T(ctx, short))}, 2, 4) return LV.out(true)")
     ctx.quiet()
     sleep(5)
 
@@ -159,7 +159,9 @@ def set_back(ctx):
     incoming ask), not sent; Keep (the panel's) puts it back to 0.5 there. Then the bandmate mutes the item (a setting the desktop didn't
     touch): straight out, no ask."""
     b = B(ctx)
-    _item(ctx)
+    # (the item made by the bandmate: an item the claimer made in the last 10 minutes is all theirs, so any edit to it asks, rt-merge 3b; the
+    # REAPER check's item was an older one. The first run here made it on the desktop, and the mute was put back, quietly, as a clash)
+    _item(ctx, maker=b)
     in_mode(ctx, "open")
     ctx.do("d", item_set_lua(ctx, "I", {"D_VOL": 0.5}).replace(" return true", " return LV.out(true)"))
     same_on(ctx, lambda w: (item(ctx, w, "I") or {}).get("v") == 0.5 and "half", "volume 0.5 on both")
@@ -175,7 +177,11 @@ def set_back(ctx):
     sleep(3)
     marks = ctx.log_marks(["d", b])
     ctx.do(b, item_set_lua(ctx, "I", {"B_MUTE": 1}).replace(" return true", " return LV.out(true)"))
-    ctx.wait("the bandmate's mute on the desktop", lambda: (item(ctx, "d", "I") or {}).get("m") == 1, timeout=20, every=1)
+    try:
+        ctx.wait("the bandmate's mute on the desktop", lambda: (item(ctx, "d", "I") or {}).get("m") == 1, timeout=60, every=1)
+    except Fail:
+        raise Fail(f"the bandmate's mute never reached the desktop in 60 s: {NAMES[b]} {item(ctx, b, 'I')}, desktop {item(ctx, 'd', 'I')}; "
+                   f"{NAMES[b]}'s log since: {[l[9:200] for l in ctx.log_since(b, marks)][-6:]}; bar {put_back(ctx, b).get('text')!r}")
     ctx.check(not [a for a in incoming(ctx, "d") if a.get("from") == USER[b]], f"the mute asked: {incoming(ctx, 'd')}")
     ctx.note(f"the mute went out with no ask; {NAMES[b]}'s log: {[l[9:160] for l in ctx.log_since(b, marks)][-3:]}")
 

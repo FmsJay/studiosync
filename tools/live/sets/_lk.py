@@ -6,7 +6,16 @@ from sets._lv import T, names, USER, sleep, B
 from sets._web import wsetup
 
 SONG = "LK Checks"  # this batch's own scratch song in Smiley Studios (never "LV Checks" or "WC Checks")
-setup = wsetup
+
+
+def setup(ctx):
+    """wsetup, then the test studio made current on each computer (as live.py song does): these sets read band.settings(), and a closed test
+    song leaves the desktop in Chilio's studio."""
+    wsetup(ctx)
+    for w in ctx.on:
+        ctx.raw(w, "LV.use_studio() return LV.out(true)")
+
+
 SETTLE = 17  # past presence.HOLD's old 15 s (it is 3 s since rt-merge): a margin before a bandmate edits what you just changed
 
 

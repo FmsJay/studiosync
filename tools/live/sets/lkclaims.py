@@ -36,8 +36,9 @@ def where(ctx, w, shorts=("A", "B")):
     out = []
     for t in st["tracks"]:
         n = t["name"].replace(ctx.prefix, "")
-        if t["items"]:
-            out.append(n if n in shorts else n.split(" (")[0] + "*")
+        base = n.split(" (")[0]
+        if t["items"] and base in shorts:  # (only these tracks; a "(yours, not sent)" copy of one shows as "B*")
+            out.append(n if n in shorts else base + "*")
     return out
 
 

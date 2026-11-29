@@ -164,7 +164,7 @@ def linked_copies(ctx):
     paused(ctx)
     ctx.cleanups.append(lambda: ctx.do("d", f"local band = LV.lib(); local sync = require('sync'); local cfg = band.settings(); local dir = sync.room_dir(cfg, SONG, 'main') .. '/claims'; local n = 0; local i = 0; reaper.EnumerateFiles(dir, -1); while true do local f = reaper.EnumerateFiles(dir, i); if not f then break end; i = i + 1; if f:find('^given%-' .. cfg.user:gsub('[^%w%-_ ]', '') .. '%-') then local g = band.read_json(dir .. '/' .. f); if g and type(g.tracks) == 'table' and g.tracks[1] and g.tracks[1]:sub(1, 3) == 'LV ' then os.remove(dir .. '/' .. f); os.remove(dir .. '/' .. f .. '.sig'); n = n + 1 end end end; return LV.out(n)"))
     t0 = time.time()
-    r = ctx.do("d", f"local band = LV.lib(); local cfg = band.settings(); return LV.out(tostring(require('sync').give_claims(cfg, SONG, 'main', {lua_str(USER['x'])}, {{ {lua_str(T(ctx, 'G'))} }}, {{}}, {{}})))")
+    r = ctx.do("d", f"local band = LV.lib(); local cfg = band.settings(); return LV.out(tostring((require('sync').give_claims(cfg, SONG, 'main', {lua_str(USER['x'])}, {{ {lua_str(T(ctx, 'G'))} }}, {{}}, {{}}))))")
     ctx.note(f"given: {r}")
     line = ctx.wait("the given claim in LinuxBox's linked files", lambda: [l for l in (ctx.do("x", "return LV.out(reaper.GetExtState('BandSync', 'linked files'))") or "").split("\n") if "/claims/given-" in l], timeout=15, every=0.3)
     ctx.note(f"in LinuxBox's linked files {time.time() - t0:.1f} s after: {line[0][-90:]}")
