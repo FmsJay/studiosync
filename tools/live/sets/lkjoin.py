@@ -14,6 +14,14 @@ JOIN = "LK Join"
 _last_ask = {"at": 0.0}
 
 
+def rmark(ctx, w):
+    return ctx.raw(w, "return LV.out(LV.log_mark())")
+
+
+def rsince(ctx, w, mark):
+    return ctx.raw(w, f"return LV.out(LV.log_since({mark}))") or []
+
+
 def x_has(ctx, song):
     return ctx.raw("x", f"local p = LV.proj({lua_str(song)}); return LV.out(p and {{ open = true, live = LV.live_running(p) }} or false)")
 
@@ -102,7 +110,9 @@ def ask_decline(ctx):
         ctx.check(row.startswith(USER["d"]) or "asks you to join" in row, f"the bar: {row!r}")
         # a second ask within the minute: refused, with a reason
         sleep(3.5)
-        D.ev("(s) => { const li = [...document.querySelectorAll('#home .hprojects li.hproj')].find((l) => (l.querySelector('.hpname') || {}).textContent === s); li.querySelector('.ipickbox button').click(); }", SONG)
+        first = _last_ask["at"]
+        ask_from_page(ctx, D, USER["x"], SONG)
+        _last_ask["at"] = first  # (refused: the minute runs from the first ask)
         second = D.wait("the second ask's answer", "(t0) => { const l = (ssTabs.topics.invite || {}).last; return l && l.at > t0 ? l : null; }", int(last["at"]), timeout=15)
         ctx.note(f"the second ask: {second}")
         ctx.check(second.get("ok") is False and second.get("text"), f"a second ask within a minute wasn't refused with a reason: {second}")
@@ -160,23 +170,23 @@ def handler(ctx):
     ctx.note(f"xdg-mime default: {q!r}")
     ctx.check("studiosync-link.desktop" in q, f"xdg-mime default: {q!r}")
     link = _member_link(ctx, SONG)
-    marks = ctx.log_marks(["x"])
+    mx = rmark(ctx, "x")
     out = _xsh(f"DISPLAY=:0 xdg-open '{link}' >/dev/null 2>&1; sleep 4; pgrep -u $(id -u) -x reaper | wc -l")
     ctx.note(f"reaper processes after the click: {out.splitlines()[-1] if out else out}")
     ctx.check(out.splitlines()[-1].strip() == "1", f"a second REAPER started: {out}")
     ctx.wait(f"{SONG} open on LinuxBox from the link", lambda: (x_has(ctx, SONG) or {}).get("open"), timeout=60, every=2)
-    said = [l[9:200] for l in ctx.log_since("x", marks) if "(a link)" in l]
+    said = [l[9:200] for l in rsince(ctx, "x", mx) if "(a link)" in l]
     ctx.note(f"LinuxBox's log: {said[-2:]}")
     ctx.check(said, "no '(a link)' line in LinuxBox's log")
     # two links, two clicks at once: one pending file each, read about LINK_EVERY (2 s) apart
     x_close(ctx, SONG)
     sleep(5)
-    marks = ctx.log_marks(["x"])
+    mx = rmark(ctx, "x")
     l2 = _member_link(ctx, JOIN)
     out = _xsh(f"DISPLAY=:0 xdg-open '{link}' >/dev/null 2>&1 & DISPLAY=:0 xdg-open '{l2}' >/dev/null 2>&1 & sleep 0.6; ls ~/.config/REAPER/StudioSync/link/ 2>/dev/null; wait")
     ctx.note(f"the link folder just after: {out!r}")
-    ctx.wait("both links read", lambda: len([l for l in ctx.log_since("x", marks) if "(a link)" in l]) >= 2, timeout=60, every=1)
-    said = [l[:200] for l in ctx.log_since("x", marks) if "(a link)" in l]
+    ctx.wait("both links read", lambda: len([l for l in rsince(ctx, "x", mx) if "(a link)" in l]) >= 2, timeout=60, every=1)
+    said = [l[:200] for l in rsince(ctx, "x", mx) if "(a link)" in l]
     ctx.note(f"read: {[l[9:120] for l in said]}")
     ctx.check((x_has(ctx, SONG) or {}).get("open"), f"{SONG} didn't open from the first link")
     # untick

@@ -46,6 +46,13 @@ def remove_scratch(ctx, w, fid):
 local p = fproj(); if p then LV.load_into(p, LV.empty_rpp()); LV.close_empty() end
 local root = {ROOT}
 band.use_band(LV.studio_root())
+-- (out of this computer's list of studios first: while listed, its own writes (devices file, holds) made the folder again after the bin)
+local keep = {{}}
+for r0 in reaper.GetExtState("BandSync", "bands"):gmatch("[^|]+") do if not r0:find("StudioSync " .. {lua_str(STUDIO)}, 1, true) then keep[#keep + 1] = r0 else reaper.DeleteExtState("BandSync", "joining " .. r0, true) end end
+reaper.SetExtState("BandSync", "bands", table.concat(keep, "|"), true)
+local jbt = band.json_decode(reaper.GetExtState("BandSync", "join boots")) or {{}}
+for r0 in pairs(jbt) do if r0:find("StudioSync " .. {lua_str(STUDIO)}, 1, true) then jbt[r0] = nil end end
+reaper.SetExtState("BandSync", "join boots", band.json_encode(jbt), true)
 local out = {{}}
 """ + (st_cli(f"config folders {fid} delete") if fid else "local r = 'no id'\n") + f"""
 out.st = r
@@ -56,6 +63,13 @@ return LV.out(out)""", 120)
     return r
 
 
+def _xsh_trash():
+    """Whatever is left of the scratch studio's folders on LinuxBox to its trash (run last: after it's out of every list there)."""
+    import subprocess
+    from live import _x_ip, SSH
+    subprocess.run(SSH + [f"studio@{_x_ip()}", f"sleep 5; for d in ~/'StudioSync {STUDIO}'*; do [ -e \"$d\" ] && gio trash \"$d\"; done; true"], capture_output=True, timeout=60)
+
+
 def x_tick(ctx):
     return ctx.raw("x", "local band = LV.lib(); require('joins').tick(os.time()); return LV.out(true)")
 
@@ -64,6 +78,7 @@ def x_tick(ctx):
 def first_copy(ctx):
     fid = {"id": None}
     ctx.cleanups.append(lambda: x_syncthing(False))
+    ctx.cleanups.append(lambda: _xsh_trash())
     ctx.cleanups.append(lambda: [remove_scratch(ctx, w, fid["id"]) for w in ("x", "d")])
     # 1. the scratch studio, a song with three takes, an invitation
     r = ctx.raw("d", f"""local band = LV.lib(); local cfg = band.settings()
@@ -102,7 +117,9 @@ return LV.out({{ root = root or false, how = how }})""", 60)
     ctx.check(x_syncthing(True), "LinuxBox's Syncthing didn't pause")
     xmarks = ctx.log_marks(["x"])
     t0 = time.time()
-    ctx.raw("x", f"local band = LV.lib(); local joins = require('joins'); local tok = joins.parse({lua_str(tok)}); return LV.out(joins.request({lua_str(xroot)}, tok))")
+    # (fresh joins and joinboot modules in the hook, as a REAPER's Autostart has them: their memory of an earlier run's studio at the same path,
+    # "ready" said once per root, kept this run's "ready to play" from being said)
+    ctx.raw("x", f"local band = LV.lib(); package.loaded.joins = nil; package.loaded.joinboot = nil; local joins = require('joins'); local tok = joins.parse({lua_str(tok)}); return LV.out(joins.request({lua_str(xroot)}, tok))")
     ready = None
     while time.time() - t0 < 90:
         x_tick(ctx)
@@ -136,21 +153,21 @@ reaper.SetExtState("BandSync", "open quiet", "1", false)
 reaper.DeleteExtState("BandSync", "open said", false)
 LV.run_script("StudioSync - Open session.lua")
 reaper.DeleteExtState("BandSync", "open quiet", false)
-local p = fproj(); if not p then return LV.out("not opened: " .. reaper.GetExtState("BandSync", "open said")) end
-local o = {{}}
+local p = fproj(); return LV.out(p and "opened" or ("not opened: " .. reaper.GetExtState("BandSync", "open said")))""", 120)
+    ctx.note(f"LinuxBox: {FSONG} {r}")
+    ctx.check(r == "opened", r)
+    takes = """local p = fproj(); local o = {}
 for k = 0, reaper.CountTracks(p) - 1 do local t = reaper.GetTrack(p, k); local _, n = reaper.GetTrackName(t); local it = reaper.GetTrackMediaItem(t, 0)
   local tk = it and reaper.GetActiveTake(it); local src = tk and reaper.GetMediaItemTake_Source(tk)
-  o[#o + 1] = {{ n, it and reaper.GetMediaSourceLength(src) or 0 }} end
-return LV.out(o)""", 120)
-    ctx.note(f"LinuxBox opened {FSONG}: {r}")
-    ctx.check(isinstance(r, list) and sum(1 for t in r if t[1] > 2.5) >= 3, f"the three takes don't play on LinuxBox: {r}")
-    # 5. Live sync on LinuxBox: a change on the desktop arrives within a second or two (Syncthing still paused)
-    ctx.wait("Live sync running in the scratch song on LinuxBox", lambda: ctx.raw("x", FIND + "local p = fproj(); return LV.out(p and LV.live_running(p) or false)"), timeout=60, every=2)
-    sleep(5)
-    t1 = time.time()
-    ctx.raw("d", FIND + "local p = fproj(); local t = LV.track(p, 'Gtr'); local it = reaper.GetTrackMediaItem(t, 0); LV.block(p, 'Move media items', function() reaper.SetMediaItemInfo_Value(it, 'D_POSITION', 8) end) return LV.out(true)")
-    ctx.wait("the desktop's move on LinuxBox", lambda: ctx.raw("x", FIND + "local p = fproj(); local it = reaper.GetTrackMediaItem(LV.track(p, 'Gtr'), 0); return LV.out(math.abs(reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - 8) < 0.01)"), timeout=30, every=0.5)
-    ctx.note(f"the desktop's move on LinuxBox {time.time() - t1:.1f} s later (its Syncthing paused: over the link, with the sealed welcome's secret)")
+  local f = src and reaper.GetMediaSourceFileName(src, "") or ""
+  o[#o + 1] = { n, src and reaper.GetMediaSourceLength(src) or 0, f ~= "" and reaper.file_exists(f) } end
+return LV.out(o)"""
+    t0 = time.time()
+    try:
+        r = ctx.wait("three playing takes in LinuxBox's song", lambda: (lambda o: o if isinstance(o, list) and sum(1 for t in o if t[1] > 2.5 and t[2]) >= 3 else None)(ctx.raw("x", FIND + takes)), timeout=90, every=2)
+    except Fail:
+        raise Fail(f"the three takes don't play on LinuxBox: {ctx.raw('x', FIND + takes)}")
+    ctx.note(f"LinuxBox's song {time.time() - t0:.0f} s after opening: {r}")
     # 4. Syncthing resumed: band.json arrives; no conflict copies
     x_syncthing(False)
     ctx.wait("band.json in LinuxBox's folder", lambda: ctx.raw("x", f"return LV.out(reaper.file_exists({lua_str(xroot)} .. '/_band/band.json'))"), timeout=300, every=5)
@@ -162,4 +179,11 @@ local function walk(d, depth) reaper.EnumerateFiles(d, -1); reaper.EnumerateSubd
 walk({lua_str(xroot)}, 0); return LV.out(o)""")
     ctx.note(f"conflict copies on LinuxBox: {conf}")
     ctx.check(not conf, f"sync-conflict files: {conf}")
+    # 5. Live sync on LinuxBox: a change on the desktop arrives within a second or two (Syncthing still paused)
+    ctx.wait("Live sync running in the scratch song on LinuxBox", lambda: ctx.raw("x", FIND + "local p = fproj(); return LV.out(p and LV.live_running(p) or false)"), timeout=60, every=2)
+    sleep(5)
+    t1 = time.time()
+    ctx.raw("d", FIND + "local p = fproj(); local t = LV.track(p, 'Gtr'); local it = reaper.GetTrackMediaItem(t, 0); LV.block(p, 'Move media items', function() reaper.SetMediaItemInfo_Value(it, 'D_POSITION', 8) end) return LV.out(true)")
+    ctx.wait("the desktop's move on LinuxBox", lambda: ctx.raw("x", FIND + "local p = fproj(); local it = reaper.GetTrackMediaItem(LV.track(p, 'Gtr'), 0); return LV.out(math.abs(reaper.GetMediaItemInfo_Value(it, 'D_POSITION') - 8) < 0.01)"), timeout=30, every=0.5)
+    ctx.note(f"the desktop's move on LinuxBox {time.time() - t1:.1f} s later ")
     ctx.note("left: .boot emptying ~10 min after band.json (GRACE) not waited for; check 6 (the token used again from a third computer) needs the laptop")
