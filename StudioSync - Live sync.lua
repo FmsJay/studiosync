@@ -555,7 +555,7 @@ function P.outbox_inbox(t)
   end
   -- what's drawn in a room shows without anyone asking, unless this person hid them: nobody would see a drawing until they
   -- pressed Show drawings on the Chat page (James, 2026-11-02: "other people can see the drawings too, right?")
-  if now - drawings_at > 10 and reaper.GetExtState(band.SECTION, "draw hidden") == "" and reaper.JS_Window_FindChildByID and reaper.APIExists("ImGui_GetBuiltinPath") then
+  if now - drawings_at > 10 and reaper.GetExtState(band.SECTION, "draw hidden") == "" and reaper.JS_Window_FindChildByID and reaper.JS_Composite then -- (no ReaImGui: rt-draw3)
     drawings_at = now
     if band.files(sync.room_dir(cfg, b.song, b.room) .. "/drawings", ".json")[1] then band.start_draw(dir) end
   end
