@@ -116,12 +116,29 @@ def repo_globals(files):
         for m in re.finditer(r"^([A-Z][A-Z0-9_]{2,})\s*=[^=]", open(f, encoding="utf-8").read(), re.M): g.add(m.group(1))
     return g
 
+def band_calls(files):
+    """band.NAME(...) called where nothing sets band.NAME (function band.NAME, band.NAME = ...): a function removed with a caller left behind,
+    nil at run time (rt-sync3a dropped band.apply_markers and Open session still called it: every song open failed, 0.66.0). -> [(file, line, name)]"""
+    defined, calls = set(), []
+    for f in files:
+        t = tokens(open(f, encoding="utf-8").read())
+        for i in range(len(t) - 3):
+            if t[i][1] == "band" and t[i + 1][1] == "." and t[i + 2][0] == "name" and (i == 0 or t[i - 1][1] not in (".", ":")):
+                n, after = t[i + 2][1], t[i + 3][1]
+                if after == "=" or (i > 0 and t[i - 1][1] == "function"): defined.add(n)
+                elif after == "(": calls.append((f, t[i][2], n))
+    return [c for c in calls if c[2] not in defined]
+
 if __name__ == "__main__":
     os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     every = sorted(glob.glob("*.lua") + glob.glob("lib/*.lua"))
     files = sys.argv[1:] or every
     allowed = KNOWN | repo_globals(every)
     bad = 0
+    for f, l, n in band_calls(every):
+        if f in files:
+            print(f"{f}:{l}: band.{n} is called but nothing defines it")
+            bad += 1
     for f in files:
         names = {n: l for n, l in free_names(open(f, encoding="utf-8").read()).items() if n not in allowed and not n.startswith(("BANDSYNC_", "STUDIOSYNC_"))}  # (the scripts' own hand-offs across a reload)
         for n, l in sorted(names.items(), key=lambda x: x[1]):

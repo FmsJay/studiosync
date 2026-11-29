@@ -323,7 +323,7 @@ the button on, says so once, and holds the band's setting so it isn't sent back.
 - A modulated or restless plug-in's chain goes out when its window closes with its text changed (a patch or IR loaded inside it moves no
   knob and its data is out of the hash). With an LFO running, closing it always sends once. modulated_fx checks it.
 - Markers and regions are changed in place by number (band.match_markers: kind, then position and name, then name, then position), so
-  they keep their numbers and render-matrix places; new ones get the next free number. markers_keep, test_markers.
+  they keep their numbers and render-matrix places; new ones get the next free number. (Since rt-sync3a each marker is an object and its number each computer's own: test_0_61_rt_marks.)
 - A refused edit to someone else's item leaves a copy of yours on "<track> (yours, not sent)". Local item groups survive incoming updates.
 - Someone else's start or stop together doesn't cut a recording you started yourself (one started together can be stopped together), and
   a record cue doesn't pull you off another tab that's playing; switching tabs to record is said. (Live sync: not covered by a suite.)

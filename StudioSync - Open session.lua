@@ -113,9 +113,9 @@ local function open_song(song, room) -- room: for a new tab (nil when refreshing
   -- it again. James, 2026-11-23: WAV for every computer and studio. rt-setup)
   if first_open then reaper.GetSetProjectInfo_String(proj, "RECORD_FORMAT", require("streams").record_want(), true) end
   band.apply_tempo(proj, s.tempo)
-  band.apply_markers(proj, s.markers)
+  -- (markers and regions arrive as objects of their own through Live sync's catch-up: lib/marks.lua, rt-sync3a)
   -- the band's timeline, not a local edit: Live sync mustn't send it back (lib/sync.lua timeline_sig)
-  reaper.SetProjExtState(proj, band.SECTION, "timeline", band.json_encode({ band.capture_tempo(proj), band.capture_markers(proj) }))
+  reaper.SetProjExtState(proj, band.SECTION, "timeline", band.json_encode({ band.capture_tempo(proj), {} }))
   b.version = s.version
   band.bind(proj, b) -- (no takes folder made: nothing uses one since the take-based sync went. Round 3 review, 0.59.48)
   reaper.PreventUIRefresh(-1)
