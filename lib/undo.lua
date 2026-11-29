@@ -8,6 +8,12 @@ local undo = {}
 -- one step and also covers what hasn't gone out yet, or never does. A change StudioSync made, a bandmate's among them: your own last
 -- change instead, as REAPER's would roll theirs back (the Mac's 4 presses re-sent old parts as its own: 0.42.10). Pure.
 function undo.native(top) return (top or "") ~= "" and not top:find("^StudioSync") and not top:find("^BandSync") end
+-- A point StudioSync made syncing (a bandmate's change, a heal, StudioSync's own Undo: "StudioSync: ...", BandSync's), not an edit of this
+-- person's made through StudioSync ("StudioSync web page: ...", "StudioSync phone: ...", "StudioSync AI: ..."). REAPER's own Undo of one
+-- of these is put back and turned into your Undo (Live sync); of a web page's edit it's left as REAPER's, as for any edit of yours: its redo
+-- brought back a state from before the look gave a split's new piece its id, two items with one id, and the piece came back (live check
+-- wcedit e6, rt-webchecks). Pure.
+function undo.synced(top) return type(top) == "string" and (top:find("^StudioSync: ") or top:find("^BandSync")) ~= nil end
 
 -- Ctrl+Z and Ctrl+Shift+Z, in the main window and the MIDI editor (it has its own Ctrl+Z, and that's where notes get moved).
 -- REAPER reads shortcuts only when it starts, so undo.auto_keys sets them for the next start; Setup's button (REAPER's own box,

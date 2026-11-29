@@ -5,6 +5,15 @@ assert(undo.native("Edit item") and undo.native("Move items"), "your own edit: R
 assert(not undo.native("StudioSync: changes from the band"), "a bandmate's change on top: yours instead")
 assert(not undo.native("StudioSync: go back"), "or StudioSync's own")
 assert(not undo.native(nil) and not undo.native(""), "nothing on REAPER's list: yours, if there is one")
+-- (rt-webchecks) which points StudioSync made syncing (REAPER's own Undo of one is put back and becomes your Undo, Live sync's tick) and which
+-- are this person's edits made through StudioSync (a web page's, the phone's, the AI tools'): REAPER's Undo of a web page's split was redone
+-- and stepped back as StudioSync's, and the redo brought back a state from before the look gave the new piece its id: two items with one id,
+-- and the piece came back (live check wcedit e6 on 0.66.2)
+assert(undo.synced("StudioSync: changes from the others") and undo.synced("StudioSync: go back") and undo.synced("BandSync: changes"), "StudioSync's own points")
+assert(not undo.synced("StudioSync web page: split item") and not undo.synced("StudioSync phone: move") and not undo.synced("StudioSync AI: drums"), "a web page's, the phone's, the AI's: yours")
+assert(not undo.synced("Split items") and not undo.synced(nil) and not undo.synced(""), "REAPER's own, or none")
+local live = io.open("StudioSync - Live sync.lua", "rb"); local ls = live:read("a"); live:close()
+assert(not ls:find('redo:find("^StudioSync")', 1, true) and select(2, ls:gsub("require%(\"undo\"%)%.synced%(redo%)", "")) >= 2, "Live sync's REAPER-Undo watch goes by undo.synced")
 -- the shortcut lines
 local KB = table.concat({
   'SCR 4 0 RSaaa "Custom: StudioSync - Undo.lua" "J:\\x\\StudioSync - Undo.lua"',

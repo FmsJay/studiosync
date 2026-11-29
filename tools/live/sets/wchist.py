@@ -201,7 +201,9 @@ def listen_then(ctx):
         ctx.check(played is True, f"the preview didn't play in the page: {played}")
         pos = [a[0] for a in ph if a and isinstance(a[0], (int, float))]
         ctx.check(len(pos) >= 3 and pos[-1] > pos[0], f"the playhead didn't follow the audio: {ph[:6]}")
-        ctx.check(int(p.ev("() => ssHistory.range.value")) == i, "the lapse left the point when the preview played")
+        # (by time, not the frame's number: a rebuild of the lapse meanwhile can merge frames and renumber them. Still before the tempo change)
+        now_pt = p.ev("() => ssHistory.point()")
+        ctx.check(now_pt and now_pt.get("t") <= t_then, f"the lapse left the point when the preview played: {pt} -> {now_pt}")
         p.no_errors()
         ctx.check(lanes == n, f"the lapse's last frame has {lanes} lanes, REAPER {n} tracks (each marker or region a lane of its own?)")
         ctx.check(marks_then, "the preview has today's markers, not then's (WC now is in it): rt-sync3a's known limit, markers as objects aren't in History's preview")

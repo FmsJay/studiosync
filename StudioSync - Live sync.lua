@@ -1491,14 +1491,14 @@ local function tick_body() -- returns true to keep going
   local redo = reaper.Undo_CanRedo2(proj)
   -- REAPER's own undo (Edit > Undo, or a key not set to StudioSync's) just rolled back a change StudioSync made, a collaborator's or the group's:
   -- that would undo their work too. Put it back, and undo your own last change instead, as Ctrl+Z does.
-  if redo and (redo:find("^StudioSync") or redo:find("^BandSync")) and redo ~= undo_top then
+  if redo and require("undo").synced(redo) and redo ~= undo_top then -- (not a web page's or the phone's edit: yours, as REAPER's own. rt-webchecks)
     reaper.Undo_DoRedo2(proj)
     local ok, res, why = pcall(function() return require("undo").step(proj, cfg, b, false, {}) end)
     if not ok then band.log("undo: " .. tostring(res)) elseif res then band.log(res) elseif why then band.log(why) end
     redo = reaper.Undo_CanRedo2(proj)
   end
   undo_top = redo
-  if redo and (redo:find("^StudioSync") or redo:find("^BandSync")) then -- you just undid one of StudioSync's changes: keep undoing if you like
+  if redo and require("undo").synced(redo) then -- you just undid one of StudioSync's changes: keep undoing if you like
     undo_since = undo_since or now
     if not undo_said then undo_said = true; band.log("you undid a StudioSync change: Live sync waits 30 s (or until you do something else) so you can keep undoing") end
   else
