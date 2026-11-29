@@ -59,7 +59,7 @@ def user_of(ctx, w):
 def seen_by(ctx, viewer, user, field):
     """What `viewer` reads in `user`'s status for this room (presence.peers): the field's value, or None."""
     r = lv(ctx, viewer, f"""
-for _, st in ipairs(require("presence").peers(cfg, b.song, b.room)) do if st.user == {lua_str(user)} then return LV.out(st[{lua_str(field)}] or false) end end
+for _, st in ipairs(require("presence").peers(cfg, b.song, b.room)) do if st.user == {lua_str(user)} then return LV.out(st[ {lua_str(field)} ] or false) end end
 return LV.out(false)""")
     return r or None
 
