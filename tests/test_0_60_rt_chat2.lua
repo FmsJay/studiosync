@@ -307,4 +307,7 @@ local js = read("lib/webui/chat.js")
 assert(js:find("chat_index", 1, true) and js:find("'api/upload'", 1, true) and js:find("ssTabs.act('chat'", 1, true), "chat.js: the index, the upload, its own topic")
 assert(not js:find("innerHTML", 1, true) and not js:find("window.open", 1, true), "chat.js: bandmates' words as text, nothing opened")
 assert(read("lib/webui/chat.css"):find(".cbadge", 1, true), "chat.css")
+-- (rt-webchecks) the box follows the conversation list: a channel archived while you're in it closes its box (it stayed open until another
+-- pick; live check wcchat c3)
+assert(js:find("if (index() !== lastIdx) { drawConvs(); layout(); }", 1, true), "chat.js: an index change lays the page out again")
 print("ok")
