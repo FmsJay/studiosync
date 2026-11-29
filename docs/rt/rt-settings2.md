@@ -125,6 +125,18 @@ A Prepare scan stands for 10 minutes (`websettings.PREP_FOR`) and one Continue. 
 
 It never toggles network, Tailscale, Syncthing, cloud-copy or studio-wide settings.
 
+### Live run on 0.66.9 (fix after it)
+- The first run failed once, on the laptop's `drive_make` (False -> True never read back). The laptop keeps no cloud copy (`drive_root` =
+  "off"), and `drive.wanted()` is false whatever "drive make" says, so the switch could never turn on.
+- The product fix: "Make a cloud folder for each studio I start" shows only while this computer keeps the copy. With the copy off, the "Keep the
+  studio's copy" row says why ("Off on this computer: …"). A set for a row that isn't shown now is refused. All three are tested in
+  `test_0_60_rt_settings2.lua`.
+- The check now snapshots each row's ExtState key (its text, or that it isn't set) and puts it back exactly. It skips `drive_make` where no copy
+  is kept, since the deployed 0.66.9 still shows the row there.
+- The re-run passed on d and l: `tools/live/reports/wcset-20261129-162744.json`.
+- The failed run left the laptop's "drive make" as "" (set). Its value before is unknown: it was set but empty, and no log line says otherwise.
+  It changes nothing while the laptop's `drive_root` is off.
+
 ## Untested (needs REAPER)
 - Every row was checked against stand-ins only. Things to watch:
   - Measure my latency running from Live sync's defer, not the panel's. `cal.start` uses `reaper.defer` and `atexit` in whatever script calls

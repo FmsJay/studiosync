@@ -17,12 +17,27 @@ def lua_get(ctx, w, expr):
     return ctx.raw(w, f"local band = LV.lib(); return LV.out({expr})")
 
 
-# id, its Lua read-back, how the page changes it (a click on its switch)
+# id, its Lua read-back, the ExtState key it writes (snapshotted first and put back exactly: set or not, and its text). The page changes each
+# with a click on its switch. (drive_make shows only where this computer keeps the cloud copy: the laptop's is off, 0.66.9)
 ROWS = [
-    ("midi_view", 'require("midiview").on()', "click"),
-    ("drive_make", 'require("drive").wanted()', "click"),
-    ("track_new", 'require("people").shows("new")', "click"),
+    ("midi_view", 'require("midiview").on()', "show midi edits"),
+    ("drive_make", 'require("drive").wanted()', "drive make"),
+    ("track_new", 'require("people").shows("new")', "colour new"),
 ]
+
+
+def snap(ctx, w, key):
+    return ctx.raw(w, f'local band = LV.lib(); return LV.out({{ v = reaper.GetExtState("BandSync", {lua_str(key)}), h = reaper.HasExtState("BandSync", {lua_str(key)}) }})')
+
+
+def restore(ctx, w, key, was):
+    """The key exactly as it was (its text, or not there at all)."""
+    if snap(ctx, w, key) == was:
+        return
+    body = (f'reaper.SetExtState("BandSync", {lua_str(key)}, {lua_str(was["v"])}, true)' if was.get("h")
+            else f'reaper.DeleteExtState("BandSync", {lua_str(key)}, true)')
+    ctx.raw(w, f"local band = LV.lib(); {body}; return LV.out(true)")
+    ctx.note(f"{NAMES[w]}: ExtState '{key}' put back exactly as it was")
 
 
 def row(p, id_):
@@ -35,13 +50,17 @@ def computer_rows(ctx):
         with page(ctx, w, "settings/computer") as p:
             p.wait("the settings topic", "() => !!(ssTabs.topics.settings && ssTabs.topics.settings.rows && ssTabs.topics.settings.rows.length)", timeout=30)
             done = 0
-            for id_, read, how in ROWS:
+            for id_, read, key in ROWS:
                 r = row(p, id_)
                 if not r:
                     ctx.note(f"{NAMES[w]}: {id_} isn't shown here (left alone)")
                     continue
-                before = lua_get(ctx, w, read)
-                ctx.cleanups.append(lambda w=w, id_=id_, before=before, read=read: put_back(ctx, w, id_, before, read))
+                # (no cloud copy kept here: the folder switch can't read on whatever it says; 0.66.9 still offers it, later builds don't)
+                if id_ == "drive_make" and not lua_get(ctx, w, 'require("drive").keep_on()'):
+                    ctx.note(f"{NAMES[w]}: drive_make skipped: this computer keeps no cloud copy (drive_root off)")
+                    continue
+                before, was = lua_get(ctx, w, read), snap(ctx, w, key)
+                ctx.cleanups.append(lambda w=w, key=key, was=was: restore(ctx, w, key, was))
                 p.go("settings/" + r["sec"])
                 ok = p.ev("(id) => { const b = document.querySelector('.sstab[data-tab=\"settings\"] [data-id=\"' + id + '\"] input[type=checkbox]'); if (!b || b.disabled) return false; b.click(); return true; }", id_)
                 ctx.check(ok, f"{NAMES[w]}: {id_}'s switch wasn't there to press")
@@ -49,6 +68,7 @@ def computer_rows(ctx):
                 p.wait(f"{id_} in the topic", "([id, v]) => { const r = (ssTabs.topics.settings.rows || []).find((x) => x.id === id); return r && r.value === v; }", [id_, not before], timeout=20)
                 ctx.note(f"{NAMES[w]}: {id_} {before} -> {not before} from the page, read back in REAPER")
                 put_back(ctx, w, id_, before, read, p)
+                restore(ctx, w, key, was)
                 done += 1
             # a number: the latency check's input (only which input the bursts would come back on; nothing plays)
             r = row(p, "latency_input")
@@ -66,17 +86,12 @@ def computer_rows(ctx):
             p.no_errors()
 
 
-def put_back(ctx, w, id_, before, read, p=None):
-    """The row as it was: from the page when it's open, else straight through the module (a cleanup after a failure)."""
+def put_back(ctx, w, id_, before, read, p):
+    """The row as it was, from the page as a person would (restore() then makes its key exactly what it was)."""
     if lua_get(ctx, w, read) == before:
         return
-    if p is not None:
-        p.act("settings", {"set": {"id": id_, "value": before}})
-        ctx.wait(f"{NAMES[w]}: {id_} back to {before}", lambda: lua_get(ctx, w, read) == before, timeout=20, every=1)
-        return
-    setters = {"midi_view": f'require("midiview").set({str(before).lower()})', "drive_make": f'require("drive").set_make({str(before).lower()})',
-               "track_new": f'require("people").set_shows("new", {str(before).lower()})'}
-    ctx.raw(w, f"local band = LV.lib(); {setters[id_]}; return LV.out(true)")
+    p.act("settings", {"set": {"id": id_, "value": before}})
+    ctx.wait(f"{NAMES[w]}: {id_} back to {before}", lambda: lua_get(ctx, w, read) == before, timeout=20, every=1)
 
 
 @scenario("settings2: no token on the topic; Prepare reads, never changes", "rt-settings2 checks 4-5")

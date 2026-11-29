@@ -306,10 +306,14 @@ local MORE = {
     set = function(_, v) return require("drive").set_keep(v) end,
     note = function(c)
       local d = require("drive")
+      if not d.keep_on() then return "Off on this computer: no cloud copy here, and studios you start get no cloud folder." end
       local r = d.root(c.cfg)
       return r and ("Copies to " .. d.name(c.cfg) .. ": " .. (r:match("GoogleDrive%-([^/]+)/") or r:match("^(%a:)") or r)) or nil
     end },
+  -- (only while this computer keeps the copy: with it off, drive.wanted() is false whatever this says, so a switch here could never turn on.
+  -- Live check wcset on the laptop, 0.66.9)
   { id = "drive_make", sec = "computer", grp = "Cloud copy", kind = "bool", label = "Make a cloud folder for each studio I start",
+    shown = function() return require("drive").keep_on() end,
     get = function() return require("drive").wanted() end,
     set = function(_, v) return require("drive").set_make(v) end },
   note_row("drive_missing", "computer", "Cloud copy", function(c)
@@ -707,6 +711,10 @@ function websettings.action(c, a, here, now)
   local may, owner = rights(c.cfg)
   if r.owner and not owner then return said(r.label .. ": only the studio's owner can change that", true) end
   if r.studio and not may then return said(r.label .. ": only the studio's owner or an admin can change that", true) end
+  if r.shown then -- (a row the page isn't offered now isn't taken either: Make a cloud folder with no copy kept here. wcset, 0.66.9)
+    local oks, show = pcall(r.shown, c)
+    if not (oks and show) then return said(r.label .. ": not offered on this computer now", true) end
+  end
   if r.may then
     local okm, mine = pcall(r.may, c)
     if not (okm and mine == true) then return said(r.label .. ": " .. (r.may_why or "not yours to change"), true) end
