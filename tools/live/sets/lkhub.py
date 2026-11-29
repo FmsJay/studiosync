@@ -25,12 +25,12 @@ def views(ctx):
 
 def sees(ctx, of_w, by_w):
     """Whom of_w's direct link reaches, as by_w has its status over the link (presence live): a list, or None."""
-    r = ctx.do(by_w, f"local band = LV.lib(); local l = require('presence').live(band.settings(), SONG, 'main') or {{}}; local s = l[{lua_str(USER[of_w])}]; return LV.out(s and s.hub and s.hub.sees or false)")
+    r = ctx.do(by_w, f"local band = LV.lib(); local l = require('presence').live(band.settings(), SONG, 'main') or {{}}; local s = l[ {lua_str(USER[of_w])} ]; return LV.out(s and s.hub and s.hub.sees or false)")
     return r if isinstance(r, list) else None
 
 
 def health(ctx, w):
-    return ctx.do(w, "local band = LV.lib(); local ok, r = pcall(require('hub').health_row, band.settings(), { song = SONG, room = 'main' }); return LV.out(ok and (type(r) == 'table' and (r.text or r[1] or r.words) or r) or ('error: ' .. tostring(r)))")
+    return ctx.do(w, "local band = LV.lib(); local ok, r = pcall(require('hub').health_row, band.settings(), { song = SONG, room = 'main' }); return LV.out(ok and (type(r) == 'table' and r[4] or r) or ('error: ' .. tostring(r)))")
 
 
 def hub_lines(ctx, marks, ws=None):
@@ -122,7 +122,9 @@ def partial_reach(ctx):
     ctx.wait(f"every view naming {USER[third]} (ranked)", lambda: all(x.get("hub") == USER[third] for x in views(ctx).values()), timeout=120, every=2)
     v = views(ctx)
     ctx.note(f"{USER[third]} in every view {time.time() - t1:.0f} s after the sees dropped: " + " | ".join(f"{NAMES[w]} why {x.get('why')}" for w, x in v.items()))
-    ctx.check(v[third].get("why") == "ranked", f"{NAMES[third]}'s view says why {v[third].get('why')}, want ranked")
+    # ("ranked" names it; once it holds the role the next look says "kept", the holder's word, unless a home here was passed over: elect_song.
+    # The first run read it a few seconds after the move and failed on "kept")
+    ctx.check(v[third].get("why") in ("ranked", "kept"), f"{NAMES[third]}'s view says why {v[third].get('why')}, want ranked (or kept once it holds it)")
     sleep(5)
     lines = hub_lines(ctx, marks)
     ctx.note(f"hub lines: {lines}")

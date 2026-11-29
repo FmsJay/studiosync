@@ -2,8 +2,8 @@
 
 Backlog section 2, groups R1 and R2 (2.1-2.3, 2.5-2.9), turned into live check sets for `tools/live/live.py` and run on the real
 computers in a scratch song of their own, "LK Checks" (Smiley Studios; the desktop published it). StudioSync 0.66.3, deafened and muted
-everywhere. Reports: `tools/live/reports/` (not committed). **Status: part run.** The desktop and LinuxBox runs are done for lkmerge,
-lkclaims, lkcolour and lklink. The rest waits for the orchestrator's 0.66.4 release ("release done"). Sets: `tools/live/sets/_lk.py`,
+everywhere (0.66.4 from lklink L3/L6C on: the hub, the laptop's e5 repeat, 2.5 step 7, h9). Reports: `tools/live/reports/` (not committed).
+Sets: `tools/live/sets/_lk.py`,
 `lkmerge.py`, `lkclaims.py`, `lkcolour.py`, `lklink.py`, `lkhub.py`, `lkjoin.py`, `lkfirst.py`.
 
 ## Results (0.66.3, desktop d + LinuxBox x; the bandmate is the laptop when it's in the run, else LinuxBox)
@@ -30,7 +30,7 @@ lkclaims, lkcolour and lklink. The rest waits for the orchestrator's 0.66.4 rele
 | c1 a REAPER edit held for the ask | **pass**: held (on LinuxBox's B at 8 s and 20 s, nothing on the desktop), put back 31 s later with "didn't answer" |
 | c2 web Release | **pass**: the desktop's Session > Who's here shows "LinuxBox wants to edit ... (28 s) Release Keep"; Release sends the edit and the claim goes to LinuxBox |
 | c3 web Keep | **pass**: "Not sent: James kept ..." |
-| c4 rt-webchecks e5's first run (`ok` with no ask) | **not reproduced**: 4 of 4 tries, each from Open switched to Claims, tracks made on the bandmate, answered `ask: James` and went back in 31 s (laptop repeat pending) |
+| c4 rt-webchecks e5's first run (`ok` with no ask) | **not reproduced**: 4 of 4 tries, each from Open switched to Claims, tracks made on the bandmate, answered `ask: James` and went back in 31 s On the laptop (0.66.4, `lkclaims-...c4` with `--on d,l`): 4 of 4 asked and went back in 32-35 s. Not seen again in 8 tries |
 
 ### 2.3 Colour try (rt-nohold 2, 3; the Mac part skipped): `lkcolour`, reports `lkcolour-20261129-002952.json` and later
 
@@ -49,12 +49,29 @@ lkclaims, lkcolour and lklink. The rest waits for the orchestrator's 0.66.4 rele
 | 3 grant at once, 4 mode at once, 5 the record (LinuxBox's Syncthing paused) | **pass**: Admins only, no grant: put back; granted: out 3.2 s after the grant; revoked: put back; switched to Open: mode.json taken 0.5 s after, edit out; resumed: grants file + .sig arrive, no log errors |
 | 8 no "direct link, signed:" errors | **pass** |
 | 6 older StudioSync | **left**: no computer on main's version |
-| 7 removal | **pending** (James's OK of 11-28: LinuxBox removed and re-invited, Smiley test folder only) |
+| 7 removal (s7, 0.66.4, James's OK of 11-28: LinuxBox out and back in, Smiley test folder only) | **pass, with a bug fixed**: the mark reached the laptop over the link at once (`signed in _band/removed/LinuxBox.json`); after the minute the desktop and the laptop unshared LinuxBox ("LinuxBox is out of Smiley Studios: this computer no longer syncs with theirs"); LinuxBox's trace never took a band.json after the removal; LinuxBox told and its folder old. **Bug**: the new invitation pasted on LinuxBox ("back") asked once and never again (joins.tick dropped the pending ask at once: its old copy has band.json), and that one ask went before the desktop listened (the invitation made a second earlier): nothing came. Pasted again 5 s after the invitation was made, it was let in at once ("came in with an invitation", the first copy of LK Checks over the link). Fixed in lib/joins.lua (below). Back: the desktop and the laptop share the folder with LinuxBox again, the mark gone, LinuxBox not old or waiting, its Syncthing folder idle with nothing needed, connected to both; a track the desktop added reached LinuxBox in 0.9 s |
 | linkmove round 6 B (a file over 32 KB) | **pass**: a 71,643-byte session.json taken on LinuxBox 0.5 s after the write, its .linked copy the same size; the old one written back |
 | round 6 F (need list off) | **pass** |
-| round 3 "the panel" (L3) | **pending**: the first run errored in the test (fixed) |
-| round 6 C (L6C, driver.json) | **pending**: needs the laptop |
+| round 3 "the panel" (L3, 0.66.4) | **pass**: the given claim in LinuxBox's `linked files` 0.5 s after (Syncthing paused), its copy under `.linked` and not in the folder; a grant 0.6 s after; both lines gone once Syncthing resumed and the files came. The ImGui panel itself not read |
+| round 6 C (L6C, 0.66.4) | **pass**: the laptop's driver.json taken on LinuxBox 1.1 s after (`signed in`, Syncthing paused); one the laptop wrote for James: `signed not taken (not from someone who may)` |
 | round 5 A-C, round 3 events and the delete hole | already checked (rt-r0, rt-r1, rt-r3) |
+
+### 2.7 Hub (rt-hubrank, rt-hubsmall 1 and 3, rt-hubfix): `lkhub` on all three (0.66.4), reports `lkhub-20261129-010633.json`, `-011113.json`, `-012611.json`
+
+Partial reach only inside LinuxBox (`lab.sh net x block <peer's Tailscale IP> 47281`, undone after); live audio deafened.
+
+| Check | Result |
+|---|---|
+| h1 baseline (rt-hubrank 1, rt-hubfix part 2 1) | **pass**: one hub in all three views; each status's `sees` names the other two; no `far` |
+| h2 partial reach (rt-hubrank 2-5) | **pass**: the desktop handed the song to "LK Away" (home away) and back after. LinuxBox cut from the desktop (the hub): `sees` dropped both ways 22 s after; the laptop in every view 39 s later, one "you're the hub" on the laptop and one "James-Laptop is its hub now" on the desktop; no hub lines for 600 s with the block on; block off: the hub stays; a 20 s drop: no hub lines. `why` reads "kept" a few seconds after the move ("ranked" names it, "kept" once it holds the role); Health: "this project: you (holding it until LK Away is back)", not the doc's "(the one the others here reach best ...)" words |
+| h6 the home hosts (rt-hubrank 6) | **pass**: all three keep James (`home`), `far` LinuxBox; Health "No direct link to this project's hub from: LinuxBox"; no hub lines |
+| rt-hubrank 3 (30 minutes) | in h2 (10 min with the block on) and h9 |
+| rt-hubrank 7, 8 | **left**: shared CPU needs sound; the Mac |
+| s1 rt-hubsmall 1 | **counters only**: `stalls` in every hub block (LinuxBox 5, max 88 ms; the others 0); the sound test: left |
+| s3 rt-hubsmall 3 | **pass, as adapted**: the late pair is the laptop and LinuxBox (the TCP between them blocked inside LinuxBox, its Syncthing paused), the desktop vouching: LinuxBox said "James-Laptop's status is late here, but James's computer reaches it" after 46 s, the laptop the same of LinuxBox after 49 s. Live audio lists empty (deafened): "they hear each other" not checkable |
+| rt-hubsmall 4, 6 | **left**: talkback and the mix host need sound |
+| f3 rt-hubfix handover | **views pass**: handed to the laptop and back, every view names it 5 s after each. Live audio stayed "direct" everywhere: deafened, nobody sends, so "listeners follow through the new hub" isn't observable |
+| h9 an hour with no hub flaps (rt-hubfix part 2 3) | **pass**: 01:36-02:36 MT on all three, no "you're the hub" or "is its hub now" lines and no "waiting for ... newer StudioSync extension" (report `lkhub-20261129-023608.json`) |
 
 ### 2.8 First copy over the link (rt-joinlink 1-5, 7): `lkfirst`, report `lkfirst-20261129-005004.json`
 
@@ -87,10 +104,6 @@ LinuxBox asked, with Live sync in a second scratch song "LK Join" so its page an
 | 4 join.html without the handler | **pass**: "Open LK Checks in your studio"; Open in REAPER: open with Live sync 1 s later |
 | 5-7 | **left**: a tailnet computer outside the studio; Windows without the firewall rule |
 
-### Pending (after 0.66.4)
-
-2.7 `lkhub` (h1, h2, h6, s1, s3, f3, h9 hour watch), lklink L3/L6C, lkclaims c4 on the laptop, 2.5 step 7.
-
 **Left, not automatable here:** rt-hubrank 7 and 8 (sound, the Mac), rt-hubsmall 4 and 6 (talkback, mix host), rt-invite 5-7 (a tailnet
 computer outside the studio, Windows without the firewall rule), rt-linkmove round 6 A (a side room).
 
@@ -106,12 +119,19 @@ python tools/live/live.py run lklink   --on d,l,x --song "LK Checks" -k L3 -k L6
 python tools/live/live.py run lkjoin   --on d,x --song "LK Checks"
 python tools/live/live.py run lkfirst  --on d,x --song "LK Checks"
 python tools/live/live.py run lkhub    --on d,l,x --song "LK Checks"        # -k h9 alone for the hour watch
+python tools/live/live.py run lklink   --on d,l,x --song "LK Checks" -k s7  # after b7c2f05 is deployed: LinuxBox out and back in by itself
 python tools/live/live.py song --on d,l,x --song "LK Checks" --close
 ```
 
 ## Bugs
 
-None in StudioSync so far; the fails were the sets' own (fixed). The k3b re-send is open (above).
+| Bug | Check | Fix |
+|---|---|---|
+| A computer taken out and joining again with a new invitation ("back": its old copy has band.json) asked the inviter once and never again: joins.tick dropped the pending ask at its first tick because band.json was there, so an ask sent before the inviter's computer listened (the invitation made a moment before) was lost, and the joiner stayed out | lklink s7 (0.66.4: "timed out ... waiting for the desktop sharing the folder with LinuxBox again"); tests/test_0_60_rt_joins.lua ("back into its old copy: asked again after RESEND s") | lib/joins.lua: the pending ask notes `back` when band.json was there at the ask, and then asks until the welcome or the invitation runs out (b7c2f05) |
+
+The rest of the fails were the sets' own (fixed). Open, not fixed (not clear enough to call a bug here):
+- k3b: loading a copy of the song's file re-sends its objects as new versions (base 0) with the band's content (above).
+- LinuxBox's ExtState "removed from" says "James took you out of Chilio: ..." (a mark in a Chilio copy on LinuxBox, not this batch's).
 
 ## Security, review later
 

@@ -262,3 +262,95 @@ def need_list_off(ctx):
     lines = [l for l in trace_since(ctx, "x", tm) if "event catch-up" in l or "media want" in l]
     ctx.note(f"LinuxBox's trace in 60 s with the need list off: {len(lines)} catch-up/media-want line(s)" + (f": {lines[:2]}" if lines else ""))
     ctx.check(not lines, f"need-list lines with it off: {lines[:3]}")
+
+
+# ---- rt-linkfirst 7: a member taken out (LinuxBox, James's OK of 11-28: unshare and reshare LinuxBox, Smiley test folder only) ----
+
+def _st_devices(ctx, w, fid):
+    """The device ids w's Syncthing shares the studio's folder with (`cli config folders <id> devices list`, from inside REAPER)."""
+    out = ctx.raw(w, f"""local band = LV.lib(); local st = require("services").syncthing_path()
+local exe = st:find(" ") and ('"' .. st .. '"') or st
+return LV.out(reaper.ExecProcess(exe .. " cli config folders {fid} devices list", 15000))""")
+    return [l.strip() for l in (out or "").splitlines()[1:] if l.strip()]
+
+
+@scenario("s7 a member taken out, then invited back (LinuxBox)", "rt-linkfirst 7", needs=("d", "x"), wants=("l",))
+def removal_back(ctx):
+    """The desktop (the owner) takes LinuxBox out (removal.remove, the panel's Remove): the mark reaches the others over the link at once; after
+    the minute each computer stops syncing with LinuxBox's (Autostart's removal.tick on the desktop and laptop; LinuxBox's Autostart is off, so
+    this tool ticks its removal and joins as Autostart would) and the studio's secret changes; LinuxBox's trace never takes the new band.json.
+    Then a new invitation brings it back ("back": its folder joined again), the mark goes, the folder is shared with it again, and Live sync
+    reaches it. Ends with LinuxBox in Smiley Studios, its folder syncing."""
+    ws = [w for w in ("d", "l", "x") if w in ctx.on]
+    trace_on(ctx, ws)
+    info = ctx.raw("d", STUDIO + "local r = require('removal'); return LV.out({ id = sid, dev = r.device_of(root, " + lua_str(USER["x"]) + ") or false })")
+    fid, xdev = info["id"], info["dev"]
+    ctx.check(xdev, "LinuxBox's device id isn't in its devices file")
+    ctx.note(f"folder {fid}; LinuxBox's computer {xdev[:7]}")
+    ctx.check(xdev in _st_devices(ctx, "d", fid), "LinuxBox isn't shared on the desktop to begin with")
+    marks = {w: ctx.raw(w, "return LV.out(LV.log_mark())") for w in ws}
+    tm = {w: trace_mark(ctx, w) for w in ws}
+    t0 = time.time()
+    mark = ctx.raw("d", STUDIO + f"return LV.out(band.read_json(root .. '/_band/removed/' .. {lua_str(USER['x'])} .. '.json') or false)")
+    if mark:  # (a run stopped half-way: carried on from its mark)
+        ctx.note(f"a removal mark was there already (at {mark.get('at')}): carried on from it")
+        tm = {w: 0 for w in ws}
+    else:
+        r = ctx.raw("d", STUDIO + f"local ok, why = require('removal').remove(root, {lua_str(USER['x'])}, band.settings().user); return LV.out(ok and true or why)")
+        ctx.check(r is True, f"removal.remove: {r}")
+        mark = {"at": time.time()}
+        for w in [w for w in ws if w != "d"]:
+            got = ctx.wait(f"the mark in {NAMES[w]}'s trace", lambda w=w: [l for l in trace_since(ctx, w, tm[w], "_band/removed/") if "signed in" in l], timeout=20, every=0.5)
+            ctx.note(f"{NAMES[w]} took the mark {time.time() - t0:.1f} s after it was written: {got[0][:120]}")
+    # LinuxBox ticks its removal (as Autostart would) until it says it's out and its folder counts as old
+    def x_out():
+        ctx.raw("x", "local band = LV.lib(); reaper.DeleteExtState('BandSync', 'removal look', false); require('removal').tick(os.time()); return LV.out(true)")
+        return ctx.raw("x", STUDIO + "return LV.out(require('groups').is_old(root) and true or false)")
+    ctx.wait("LinuxBox told it's out (its folder old)", x_out, timeout=180, every=5)
+    for w in [w for w in ("d", "l") if w in ws]:
+        ctx.wait(f"{NAMES[w]} no longer shares the folder with LinuxBox", lambda w=w: xdev not in _st_devices(ctx, w, fid), timeout=180, every=5)
+        said = [l[9:200] for l in ctx.raw(w, f"return LV.out(LV.log_since({marks[w]}))") if "is out of" in l or "password" in l]
+        ctx.note(f"{NAMES[w]}: unshared {time.time() - t0:.0f} s after the mark; {said[:2]}")
+    sleep(20)
+    band_in = [l for l in trace_since(ctx, "x", tm["x"], "_band/band.json") if "signed in" in l and float(l.split()[0]) >= float(mark["at"]) - 10]
+    ctx.note(f"LinuxBox's trace for band.json since the removal: {band_in[-2:] or 'nothing taken'}")
+    ctx.check(not band_in, f"LinuxBox took a band.json over the link after it was taken out: {band_in[-2:]}")
+    # back: a new invitation, pasted on LinuxBox
+    tok = ctx.raw("d", STUDIO + "local t = require('joins').make(root, 'member'); return LV.out(t or false)")
+    ctx.check(tok, "joins.make gave no invitation")
+    r = ctx.raw("x", f"""local band = LV.lib(); local services = require("services"); local cfg = band.settings()
+local code = services.parse_join({lua_str(tok)}); local root, how = services.join_band(cfg, code)
+package.loaded.joins = nil; package.loaded.joinboot = nil
+local sent = root and require("joins").request(root, code.invite)
+return LV.out({{ root = root or false, how = how or false, sent = sent or false }})""", 60)
+    ctx.note(f"LinuxBox pasted the invitation: {r}")
+    ctx.check(r.get("root") and r.get("how") == "back", f"join_band: {r}")
+    t1 = time.time()
+
+    def x_in():
+        ctx.raw("x", "local band = LV.lib(); require('joins').tick(os.time()); return LV.out(true)")
+        return xdev in _st_devices(ctx, "d", fid)
+    ctx.wait("the desktop sharing the folder with LinuxBox again", x_in, timeout=120, every=2)
+    ctx.note(f"shared again on the desktop {time.time() - t1:.0f} s after the paste")
+    ctx.wait("the removal mark gone", lambda: not ctx.raw("d", STUDIO + f"return LV.out(reaper.file_exists(root .. '/_band/removed/' .. {lua_str(USER['x'])} .. '.json'))"), timeout=60, every=2)
+    # LinuxBox in Smiley Studios again, its folder syncing, Live sync reaching it
+    def x_back():
+        ctx.raw("x", "local band = LV.lib(); reaper.DeleteExtState('BandSync', 'removal look', false); require('removal').tick(os.time()); require('joins').tick(os.time()); return LV.out(true)")
+        st = ctx.raw("x", STUDIO + "local w; for _, b in ipairs(band.bands()) do if b.root == root then w = b.waiting or false end end; return LV.out({ old = require('groups').is_old(root) and true or false, waiting = w })")
+        return st if st.get("old") is False and st.get("waiting") is False else None
+    ctx.wait("LinuxBox back in Smiley Studios (not old, not waiting)", x_back, timeout=180, every=5)
+    from sets._lv import _x
+    st = _x('K=$(grep -ho "<apikey>[^<]*" ~/.local/state/syncthing/config.xml ~/.config/syncthing/config.xml 2>/dev/null | head -1 | cut -c9-); '
+            f'curl -s -H "X-API-Key: $K" "localhost:8384/rest/db/status?folder={fid}" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get(\'state\'), d.get(\'needFiles\'), d.get(\'errors\'))"').stdout.strip()
+    ctx.note(f"LinuxBox's Syncthing for the folder: {st}")
+    add_ok = None
+    add(ctx, "d", "Back")
+    try:
+        ctx.wait("the desktop's new track on LinuxBox", lambda: order(ctx, "x") == ["Back"], timeout=120, every=2)
+        add_ok = True
+    except Fail:
+        add_ok = False
+    ctx.note("the desktop's new track reached LinuxBox" if add_ok else f"the desktop's new track didn't reach LinuxBox in 120 s: {order(ctx, 'x')}")
+    if "l" in ws:
+        ctx.note(f"the laptop shares the folder with LinuxBox again: {xdev in _st_devices(ctx, 'l', fid)}")
+    ctx.check(add_ok, "Live sync doesn't reach LinuxBox after it came back")
