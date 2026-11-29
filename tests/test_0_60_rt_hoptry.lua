@@ -475,6 +475,18 @@ assert(last("fail").d.why:find("isn't installed", 1, true), "a plug-in Bo hasn't
 hops.S.allow["Ann\0serum"] = true
 hops.on_exit("P2", cfg_bo)
 assert(next(hops.S.allow) == nil, "a yes lasts this session only")
+-- (rt-webchecks) Live sync's atexit runs after its tab was closed: reading the tab's records then put "ERROR in hops.on_exit: ... bad argument
+-- #1 to 'GetProjExtState' (ReaProject expected)" in the log at every close (live check wcdraw d10); a hop it served still stops
+do
+  local vp, gpe = reaper.ValidatePtr, reaper.GetProjExtState
+  reaper.ValidatePtr = function(p) return p ~= "P-closed" end
+  reaper.GetProjExtState = function(p, ...) if p == "P-closed" then error("bad argument #1 to 'GetProjExtState' (ReaProject expected)") end return gpe(p, ...) end
+  hops.S.allow["Ann\0serum"] = true
+  hops.S.serving[777] = { track = "{none}", x = 1 }
+  hops.on_exit("P-closed", cfg_bo)
+  assert(next(hops.S.allow) == nil and hops.S.serving[777] == nil, "a closed tab's Live sync ending still clears the yeses and what it served")
+  reaper.ValidatePtr, reaper.GetProjExtState = vp, gpe
+end
 -- ---- 9. the page files ------------------------------------------------------------------------------------------------------------------
 local function read(path) local fh = assert(io.open(path, "rb")); local s = fh:read("a"); fh:close(); return s end
 local index = read("lib/webui/index.html")

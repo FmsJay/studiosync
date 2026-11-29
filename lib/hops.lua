@@ -650,7 +650,7 @@ local function drop_served(proj, token)
   local sv = S.serving[token]
   if not sv then return end
   if hops.available() then reaper.StudioSync_HopServe(band.json_encode({ token = token, stop = true })) end
-  for t = 0, reaper.CountTracks(proj) - 1 do
+  for t = 0, (proj and reaper.CountTracks(proj) or 0) - 1 do -- (no tab: its hidden track went with it)
     local tr = reaper.GetTrack(proj, t)
     if reaper.GetTrackGUID(tr) == sv.track then reaper.DeleteTrack(tr); break end
   end
@@ -943,7 +943,10 @@ end
 -- for good: with nobody hosting it, its track would play dry. A tried plug-in's yes was for this session: asked again next time.
 function hops.on_exit(proj, cfg)
   if not hops.available() then return end
-  for _, rec in pairs(hops.records(proj)) do
+  -- (the tab may be closed already: Live sync's atexit runs after it, and reading its records then logged "ReaProject expected" at every close.
+  -- Live check wcdraw d10, rt-webchecks)
+  if not (proj and reaper.ValidatePtr(proj, "ReaProject*")) then proj = nil end
+  for _, rec in pairs(proj and hops.records(proj) or {}) do
     if rec.offload then hops.hand_back(proj, cfg, rec, "Live sync stopped")
     else
       reaper.StudioSync_HopConnect(math.floor(rec.id), "", '{"stop":true}')
