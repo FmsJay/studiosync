@@ -1,4 +1,4 @@
-version 0.66.0
+version 0.66.1
 StudioSync - Autostart.lua	25766	a2bb70f854518b05
 StudioSync - Claim selected tracks.lua	851	7b9f063bd6e689a2
 StudioSync - Draw.lua	28530	69861b104a44a33e
@@ -12,7 +12,7 @@ StudioSync - Live sync.lua	129144	8bc67d0d5c62d639
 StudioSync - Local mixing.lua	880	3935fc47bea24b38
 StudioSync - Measure guest delay.lua	4258	5e58725276d34e9d
 StudioSync - Offload track FX.lua	1392	3073681a9ffd1dc0
-StudioSync - Open session.lua	10046	c03d8cd58328de59
+StudioSync - Open session.lua	10097	c085309a21a2889c
 StudioSync - Panel.lua	264171	05c800172a06178f
 StudioSync - Prepare session.lua	6470	2cb8f23129d9d3c2
 StudioSync - Publish session.lua	6189	14789fbc0e7b60f5
@@ -31,7 +31,7 @@ lib/ai.lua	41233	07f9d72ca8940838
 lib/alerts.lua	4108	92d3618fe772d5a2
 lib/api.lua	7230	54afeaa36188ce81
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	133442	5ba43716faa7492b
+lib/band.lua	133442	a324542547c37616
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -182,7 +182,7 @@ sha256 d0bf26f95236d2cff3a06efb36cff1e9be40ebb0ebfde6ac99f56a0b18931aff StudioSy
 sha256 e4e1ce8bdcba08c2a5e0428f549553e6009d4ecac043bbd206d2eed93a2ac1b9 StudioSync - Local mixing.lua
 sha256 d31617685d7fc530ca9e55ce5abb2a6008f6658d766c26660dfc7993836684e3 StudioSync - Measure guest delay.lua
 sha256 d70f807dfb5ef7e1a1e93d05700fb6f55cd38b27708346d36b9eccfa423348ef StudioSync - Offload track FX.lua
-sha256 03e17fa773effb608927985d22bf3fe6aa90731c9b0f3a35ced1fa19c4fd8c81 StudioSync - Open session.lua
+sha256 386a84568d0f1c6ca04235b225d366313f4a80ecb472f8d2d858cdfe02eef7d8 StudioSync - Open session.lua
 sha256 2590cc3064240de69ec063a4c0d64ea557a6bb946fbe355a924c8324da15bbf7 StudioSync - Panel.lua
 sha256 4b565cdf84067d7bbe53c4082ccfd6fba4643f40f565789de1d27eb150180bf2 StudioSync - Prepare session.lua
 sha256 3cf56521c31115be414e8b86b8945f67c3c25bc8e4be0ed861f4dd84360cbf20 StudioSync - Publish session.lua
@@ -201,7 +201,7 @@ sha256 e027eeddfeda5a1e8847b05b9df78fd49e67c138a1b76d6fcae02dfe59c8ee34 lib/ai.l
 sha256 9178f966b2a5be07cc7a72c3595717685029776292d2c0a0a4228fe6caef4277 lib/alerts.lua
 sha256 153dea2968aa950af8ed3f85740b680e3206426eb6ecc38c0f3634607c880819 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 647a7a7bd74fc003a626685a1b6f58f808d242118f415672acf8ef62df2a5226 lib/band.lua
+sha256 fdd246bbe9e2652951bc9374ed86acba28015508d91236bf5b496ef54f8e63d7 lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
