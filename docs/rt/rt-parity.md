@@ -305,6 +305,10 @@ Checks: `python tests/run.py --no-luals`; browser tests `node tests/rt_<wp>_brow
 | D8 | Window menu (Fill this screen, halves, next screen) for the floating web view | **Drop**: full screen covers it (rt-ui8) |
 | D9 | Show dry and wet takes, Show who's away | **Drop** dry/wet (item 10 is its own task); **port** who's away as a fold on Who's here (S) |
 
+**James's answers, 2026-11-28:** D2-D9 as recommended. **D1: keep drawing over REAPER's own arrange** ("feels good to draw on REAPER,
+especially with the web view docked"), rebuilt without ReaImGui (js_ReaScriptAPI's LICE compositing, js_ is already required), so WP11 still
+removes the ReaImGui dependency. Draw's rebuild is its own package before WP11.
+
 ## Review later (security)
 
 - WP2's notes answer Accept / Let in / Use mine: each must be this-computer-only (`StudioSync_WebUIPollHere`), as `claimask.web_action` is.
