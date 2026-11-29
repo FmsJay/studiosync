@@ -1797,7 +1797,9 @@ function mirror.watch(proj, cfg, song, room, opts)
   -- edited, by Live sync's count (its own writes left out); without it, as before. Not past ACT_KEEP since that look. rt-edits)
   mirror.take_owed(proj) -- (an Undo's, Redo's or Restore's notes, from their own Lua state: mirror.owe. rt-fixlive4)
   local kept = mirror.last_act[pk]
-  kept = kept and opts.edited_at and opts.edited_at <= kept.at and now - kept.at <= mirror.act_keep(mirror.looks[pk]) and kept.act or nil
+  -- (nor past a new undo point of someone's on top: a web page's edit is made inside Live sync's tick, so the count doesn't move, and Undo of
+  -- a web page's split took back the item made 20 s before it too. Live check wcedit e1, rt-webchecks)
+  kept = kept and not w.new_point and opts.edited_at and opts.edited_at <= kept.at and now - kept.at <= mirror.act_keep(mirror.looks[pk]) and kept.act or nil
   w.act = mirror.more_act[pk] or (la and math.abs(now - la.at) <= mirror.ACT_SECS and la.act) or kept or new_act(me, now)
   mirror.more = false
   -- (whether track colours count here, per project: see below. "band2": 0.38 looks once more, as 0.36/0.37 kept each

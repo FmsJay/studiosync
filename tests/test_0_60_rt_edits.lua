@@ -681,6 +681,27 @@ do
   assert(#third == 1 and third[1].act ~= first[1].act, "and not past that full look")
   L = mirror.looks[tostring(A.F.proj)]
   L.full_took = took
+  -- (rt-webchecks) a web page's edit after the look: Live sync makes it inside its own tick, so its count (edited_at) doesn't move. It joined
+  -- the act before (an item made 20 s earlier): one Undo of a web page's split took the item away altogether, both pieces (live check wcedit
+  -- e1). The new undo point of someone's on top makes it an act of its own
+  settle(A, true)
+  tick()
+  as(A)
+  local t4 = A.F.clock
+  A.F.undo, A.F.undo_n = "Insert new MIDI item", 41
+  set(ka, "MUTE", "0 0")
+  first = quick(A, t4)
+  tick(3)
+  A.F.clock = A.F.clock + 4
+  A.F.undo, A.F.undo_n = "StudioSync web page: mute item", 42
+  set(b0, "MUTE", "0 0")
+  second = quick(A, t4)
+  assert(#first == 1 and #second == 1 and second[1].act ~= first[1].act, "a web page's edit after the look is an act of its own")
+  A.F.clock = A.F.clock + 4
+  set(ka, "MUTE", "1 0") -- (found by a later look, with no new point or edit since: still the web edit's act)
+  local third2 = quick(A, t4)
+  assert(#third2 == 1 and third2[1].act == second[1].act, "and what a later look finds with nothing new since is still that act")
+  A.F.undo, A.F.undo_n = nil, nil
   settle(A, true)
   tick()
   recv(B)
