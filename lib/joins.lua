@@ -282,7 +282,10 @@ function joins.request(root, tok)
   joins.tailnet_note(tok)
   joins.firewall_note(tok.host, "you're let in all the same once it hears your ask, and Syncthing brings the studio (slower than the link).")
   local pending = band.ext_json(band.SECTION, "joins pending") or {}
-  pending[root] = { token = joins.encode(tok), nonce = band.secret(32) }
+  -- (back: asked into a copy that has its band.json already, a computer taken out joining again (rt-fix7): band.json arriving can't say it's in,
+  -- so it asks until the welcome or the invitation runs out. It was dropped at the first tick, and an ask sent before the inviter listened was
+  -- the only one: rt-linkchecks, 2.5 step 7)
+  pending[root] = { token = joins.encode(tok), nonce = band.secret(32), back = reaper.file_exists(root .. "/_band/band.json") or nil }
   band.set_ext_json(band.SECTION, "joins pending", pending, true)
   sent_at[root] = reaper.time_precise()
   return joins.send(tok, pending[root].nonce)
@@ -352,7 +355,7 @@ function joins.tick(now)
   local changed = false
   for root, p in pairs(pending) do
     local tok = type(p) == "table" and joins.parse(p.token)
-    local waiting = not reaper.file_exists(root .. "/_band/band.json")
+    local waiting = p.back or not reaper.file_exists(root .. "/_band/band.json")
     if not tok or now >= tok.ends or not waiting then
       pending[root], changed = nil, true
       if tok and waiting then band.log("the invitation to " .. tok.name .. " ran out before it reached their computer: ask them to let you in from their panel") end

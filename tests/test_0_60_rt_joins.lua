@@ -309,6 +309,17 @@ joins.request(JR, joins.parse(t7))
 clock = clock + joins.RESEND
 joins.tick(k7.ends + 1)
 check((band.ext_json(band.SECTION, "joins pending") or {})[JR] == nil and logs[#logs]:find("ran out"), "run out before it got through: dropped, and said")
+-- (a computer taken out and asking again into its old copy, band.json there from the start (rt-fix7's "back"): asked again until the welcome,
+-- not dropped at the first tick. Its first ask went before the inviter's computer listened for it, and nothing asked again: rt-linkchecks 2.5
+-- step 7, 0.66.4, LinuxBox stayed out)
+fs[JR .. "/_band/band.json"] = { name = "R", id = ID }
+joins.request(JR, joins.parse(t7))
+nsent = #sent
+clock = clock + joins.RESEND
+joins.tick(now + 200)
+check(#sent == nsent + 1 and sent[#sent].kind == "join" and (band.ext_json(band.SECTION, "joins pending") or {})[JR], "back into its old copy: asked again after RESEND s, still pending")
+check(joins.on_welcome(k7.id, { studio = ID, id = k7.id, songs = {}, owner = "James" }) and (band.ext_json(band.SECTION, "joins pending") or {})[JR] == nil, "and the welcome ends it")
+fs[JR .. "/_band/band.json"] = nil
 
 clean()
 print("ok joins: token, check, ask against a stand-in Syncthing, replay/expiry/revoke, welcome, joiner")
