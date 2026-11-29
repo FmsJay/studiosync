@@ -54,7 +54,9 @@ return LV.out(true)""")
     ctx.cleanups.append(undo)
     ctx.wait(f"the overlay running on {NAMES[w]}", lambda: (lambda s: s if s.get("age") is not None and s["age"] < 3 else None)(st(ctx, w)), timeout=20, every=1)
     s = st(ctx, w)
-    ctx.note(f"{NAMES[w]}: overlay {s.get('w')}x{s.get('h')}, JS_Composite {s.get('rc')}, linked {s.get('linked')}, Metal {s.get('metal')}")
+    # (an empty room has no bitmap: rc 0 and linked False there are right, not a failure. Before 0.66.7 w x h was the bitmap's, so 0 x 0)
+    ctx.note(f"{NAMES[w]}: arrange view {s.get('w')}x{s.get('h')} (found: {s.get('arrange')}), {s.get('n', 0)} drawings shown, "
+             f"JS_Composite {s.get('rc')}, linked {s.get('linked')}" + (" (nothing to draw yet: no bitmap)" if not s.get("n") else "") + f", Metal {s.get('metal')}")
     return s
 
 
@@ -176,6 +178,15 @@ def cost(ctx):
     w = solo(ctx)
     _song(ctx, w)
     start(ctx, w)
+    # (something to redraw: a long pen stroke across V, given in client pixels; without it the zoom measured an empty room)
+    pts = [where(ctx, w, "V", t / 4, 0.3 + 0.4 * (k % 2)) for k, t in enumerate(range(0, 40))]
+    prev = st(ctx, w).get("injected")
+    ctx.do(w, f"""reaper.SetExtState("{SEC}", "draw inject", {lua_str(json.dumps({"kind": "pen", "pts": [[q[0], q[1]] for q in pts]}))}, false)
+return LV.out(true)""")
+    inj = ctx.wait("the overlay's answer", lambda: (lambda j: j if j and j != prev else None)(st(ctx, w).get("injected")), timeout=15, every=0.5)
+    ctx.check(inj.get("id"), f"the overlay refused the stroke: {inj}")
+    ctx.cleanups.append(lambda: remove(ctx, w, [inj["id"]]))
+    ctx.wait("the stroke drawn", lambda: st(ctx, w).get("linked") and shown(st(ctx, w), inj["id"]), timeout=15, every=0.5)
     sleep(3)
     s = st(ctx, w)
     c = s.get("cost") or {}

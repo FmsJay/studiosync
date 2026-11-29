@@ -172,6 +172,9 @@ assert(X.argb(0xFFF04DFF) == 0xFFFFF04D and X.argb(0x4CC2FFFF, 0x55) == 0x551940
 -- ---- a web drawing (draw.js's add, through webdraw as Live sync takes it) shows in the overlay's bitmap, where the web put it ---------------
 step()
 assert(count("JS_Composite") == 0 and count("JS_LICE_CreateBitmap") == 0, "an empty room: no bitmap on REAPER's paints")
+local empty = state()
+assert(empty.w == 1000 and empty.h == 600 and empty.arrange == true and empty.linked == false and empty.rc == 0 and empty.n == 0,
+  "and its state says so: the arrange view found and its size, nothing linked (not a 0 x 0 view): " .. band.json_encode(empty))
 assert(count("JS_WindowMessage_Intercept") == 0, "not drawing: REAPER keeps its mouse")
 webdraw.action(nil, CFG, B, { topic = "draw", add = { kind = "arrow", view = nil, pts = { { 2, "T-JAMES-1", 0.25 }, { 4, "T-BO-2", 0.5 } }, size = 4, color = "#fff04d" } })
 local web_id

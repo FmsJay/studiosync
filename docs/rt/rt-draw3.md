@@ -41,8 +41,8 @@ REAPER paints it. Why this route:
 - **Others' drawings:** Live sync starts the overlay as before (`band.start_draw`); its gate now asks for `JS_Composite` instead of ReaImGui.
 - **Same layer, same files:** loading, saving, the Eraser, Undo and Clear mine go through `lib/webdraw.lua` exactly as before
   (`rooms/<room>/drawings/<id>.json`, the link's live messages), so the web Draw and the overlay show each other's strokes.
-- **"draw state"** (ExtState, this session only): `{ at, n, shown = [{ id, x, y, k }] (first visible point, client pixels, up to 60), w, h,
-  rc (JS_Composite's result), linked, top, metal, drawing, cost = { avg_ms, max_ms, passes, redraws } (the last second), injected }`. Written
+- **"draw state"** (ExtState, this session only): `{ at, n, shown = [{ id, x, y, k }] (first visible point, client pixels, up to 60), w, h
+  (the arrange view's client size), arrange (found), rc (JS_Composite's result: 0 while nothing has been drawn), linked, top, metal, drawing, cost = { avg_ms, max_ms, passes, redraws } (the last second), injected }`. Written
   on each redraw and once a second. **"draw inject"**: a check's stroke `{ kind, pts = [[x, y]...] client pixels, color, size, text }`, mapped
   and kept exactly as the mouse's; the answer is `injected = { id }` or `{ err }`.
 
@@ -120,3 +120,12 @@ Every scenario puts back "draw hidden" and closes the overlay if it wasn't runni
 Run `python tools/live/live.py run draw3 --on d,l --song "WC Checks"`; then by eye: the Chat page's Draw on the desktop shows the bar at the
 foot of the tracks with the web view docked and undocked; draw each tool; the laptop's overlay and both web Project pages show them; Esc and
 Done stop; the wheel zooms while drawing. On the Mac: the same with REAPER's GPU/Metal option on and off, noting whether drawings show.
+
+## Round 2 (live draw3 on 0.66.6, 2026-11-29)
+- **The laptop's "overlay 0x0, JS_Composite 0, linked False"** was the state of an empty room, not a broken overlay: the overlay keeps no
+  bitmap while the room has nothing to draw, and "draw state"'s `w`/`h` were the bitmap's size, so 0 x 0. The same runs show the laptop's
+  overlay working (o1: the web arrow drawn within 1 px of REAPER's own pixel, linked with `rc` 1; o2: the injected Line kept). `w`/`h` are now
+  the arrange view's size and `arrange` says it was found, so an empty room reads "1472x568, found, linked False". Test: the empty-room state
+  in `test_0_60_rt_draw3.lua` (fails before: 0 x 0).
+- draw3's start note says when there's nothing to draw yet; **o3** first gives the overlay a 40-point pen stroke across V, so its idle and
+  zoom costs are measured with a drawing to redraw (the 0.66.6 run measured an empty room on the laptop: 0 drawings shown).

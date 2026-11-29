@@ -328,6 +328,7 @@ local CURSORS = {}
 local function cursor(n) CURSORS[n] = CURSORS[n] or reaper.JS_Mouse_LoadCursor(n); return CURSORS[n] end
 local cost = { sum = 0, n = 0, max = 0, redraws = 0, at = reaper.time_precise() }
 local state = { injected = nil }
+local view = { w = 0, h = 0 } -- (the arrange view's client size at the last pass, for "draw state")
 local metal = reaper.JS_Window_EnableMetal and reaper.JS_Window_EnableMetal(arrange) or 0 -- (macOS: Metal drawing; 0 elsewhere)
 if metal > 0 then band.log("drawings over the tracks: REAPER on this Mac draws with Metal, where js_ReaScriptAPI's overlay may not show; the web view's Draw always does") end
 local function publish(now, force)
@@ -337,8 +338,10 @@ local function publish(now, force)
     if #list < 60 and at.first then list[#list + 1] = { id = s.id, x = F(at.first[1] + 0.5), y = F(at.first[2] + 0.5), k = s.kind or "pen" } end
   end
   table.sort(list, function(p, q) return tostring(p.id) < tostring(q.id) end)
+  -- (w, h: the arrange view's, from the last pass; with nothing to show no bitmap exists, and its 0 x 0 read as "no arrange view": live
+  -- draw3 on the laptop, 11-29. rc and linked are the bitmap's: 0 and false while the room has nothing to draw)
   local B = layers.base
-  state.at, state.w, state.h, state.rc, state.metal, state.linked, state.top = now, B.w, B.h, B.rc, metal, B.linked, layers.top.linked
+  state.at, state.w, state.h, state.arrange, state.rc, state.metal, state.linked, state.top = now, view.w, view.h, arrange ~= nil, B.rc, metal, B.linked, layers.top.linked
   state.n, state.shown, state.drawing = #list, list, reaper.GetExtState(band.SECTION, "draw on") ~= ""
   state.cost = { avg_ms = cost.n > 0 and cost.sum / cost.n * 1000 or 0, max_ms = cost.max * 1000, passes = cost.n, redraws = cost.redraws }
   reaper.SetExtState(band.SECTION, "draw state", band.json_encode(state), false)
@@ -364,6 +367,7 @@ local function pass()
   local drawing = reaper.GetExtState(band.SECTION, "draw on") ~= ""
   hold_mouse(drawing)
   local L = layout(proj)
+  view.w, view.h = L.w, L.h
   local list = load(b)
   local tool, size = pick("tool", "pen"), tonumber(pick("size", "4")) or 4
   local own_colour -- (looked up only when it's needed: presence and people read files)
