@@ -293,6 +293,7 @@ do
     ["lib/mirror.lua"] = { 'if select(2, reaper.GetProjExtState(proj, B.SECTION, "hold")) ~= "" then', 'reaper.SetProjExtState(proj, B.SECTION, "hold", "")' },
     ["lib/api.lua"] = { 'api.KINDS = {', 'api.VERBS = {' }, -- (the API's lists never lose a name)
     ["lib/paneldo.lua"] = { 'elseif want == "hold" then' }, -- (the old verb only says it's gone; moved from the panel by WP1, rt-onepanel1)
+    ["lib/webcall.lua"] = { 'elseif a.k == "hold" then' }, -- (live audio's Hold to talk from a page: a talk key, not Hold my changes. rt-play2)
   }
   local found = {}
   for _, path in ipairs(list) do

@@ -39,7 +39,7 @@ local hub = { SCAN_EVERY = 10, FRESH = 45, HANDBACK = 30, SNAP_EVERY = 1800, IDL
   -- (rt-audio3) A status's `la` (lib/liveaudio.lua my_la) that says live audio can't run on that computer: no extension for it, off the
   -- studio's Tailscale, Windows' firewall rule missing, or it didn't start. From liveaudio's HUB_FROM people a song's hub hosts the room's
   -- live mix, so such a computer isn't elected while another can (LinuxBox2, off the tailnet, said "you're the hub" in rt-r3).
-  NO_LA = { ext = true, tailscale = true, firewall = true, down = true } }
+  NO_LA = { ext = true, tailscale = true, firewall = true, down = true, left = true } } -- (left: liveaudio.set_joined, rt-play2)
 
 -- ---- pure ----------------------------------------------------------------------------------------------------------------------------
 -- Candidates: { user, machine, since (os.time it came online), link (its direct link listens), off (handed the role on), studio (holds the

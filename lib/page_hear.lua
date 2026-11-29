@@ -145,17 +145,22 @@ function page.realtime(ctx, ImGui, proj, no_radios)
   end
 end
 
+-- Produce `name`, or stop producing them when you are (another one you produce stops first). -> ok, why not. (The panel's button and the
+-- web view's Play page: rt-play2.)
+function page.produce(proj, cfg, b, name)
+  local producer = require("producer")
+  if producer.who(proj) == name then producer.stop(proj, cfg, b); return true end
+  if producer.who(proj) then producer.stop(proj, cfg, b) end
+  return producer.start(proj, cfg, b, name)
+end
 -- Beside a person, in Who's here.
 function page.produce_button(ctx, ImGui, proj, cfg, b, name)
   local producer = require("producer")
   local on = producer.who(proj) == name
   if on then ImGui.PushStyleColor(ctx, ImGui.Col_Button, require("theme").ACCENT) end
   if ImGui.SmallButton(ctx, (on and "Producing" or "Produce") .. "##produce" .. name) then
-    if on then producer.stop(proj, cfg, b) else
-      if producer.who(proj) then producer.stop(proj, cfg, b) end
-      local ok, why = producer.start(proj, cfg, b, name)
-      if not ok then band.msg(tostring(why)) end
-    end
+    local ok, why = page.produce(proj, cfg, b, name)
+    if not ok then band.msg(tostring(why)) end
   end
   if on then ImGui.PopStyleColor(ctx) end
   -- (in plainer words, and what you choose: James found it confusing, 0.59.32)

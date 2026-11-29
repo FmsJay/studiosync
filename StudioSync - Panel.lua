@@ -1468,16 +1468,8 @@ function ui.call_tab()
     if ImGui.SmallButton(ctx, "Set it up##calllink") then ui.go_settings("Studio") end
   end
 end
--- Real time mode's three ways (James, 0.59.4: "my time, their time for SonoBus and then time sync for NINJAM, each stating what they do").
--- One at a time: SonoBus and NINJAM both carry your mix, so with both on everyone hears you twice. The last one picked comes back with the switch.
--- (In time is the built-in one now, over the direct link: Time-sync's ReaNINJAM and NINJAM server are on the Play/Jam tab, which Settings >
--- Advanced shows. SonoBus's two are offered only while the studio's own live audio is off. rt-audit §1-2)
-local RT_KINDS = {
-  { "my", "My time", "You hear everyone the moment it arrives, a little late (the network). For playing and talking together.", sonobus = true },
-  { "their", "Their time", "Your backing is delayed so the others line up with it. For listening along, not for playing.", sonobus = true },
-  { "their", "Their time", require("livex").THEIR_TIP, builtin = true }, -- (on the studio's own live audio: lib/livex.lua, rt-sonox)
-  { "intime", "In time (NINJAM style)", "Recommended. Everyone plays to their own copy of the project: you follow whoever plays, and what they record reaches you %s behind, in time with the project. Built in, no NINJAM server. For playing along to a take. The bars behind: Settings > Options, Parts play. Talk: Chat > Call." },
-}
+-- Real time mode's ways: lib/rtmode.lua (the web view's Play page offers the same list: rt-play2).
+local RT_KINDS = rtmode.KINDS
 function ui.rt_kind() return rtmode.kind() end -- (lib/rtmode.lua)
 local rt_choosing -- (the switch on with no way picked yet: the three show, nothing's on till one is. 0.59.27)
 function ui.set_rt_kind(kind) if rtmode.set_kind(kind) then rt_choosing = nil end end -- nil: off

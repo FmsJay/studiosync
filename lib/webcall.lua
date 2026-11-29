@@ -96,7 +96,12 @@ function webcall.model(me, now, live)
   for token, w in pairs(fxwins) do fw[#fw + 1] = { token = token, track = w.track, fxi = w.fxi, fx = w.fx } end
   table.sort(fw, function(a, z) return a.token < z.token end)
   return { boot = webcall.boot, me = me, open = list, msgs = msgs, live = live and true or nil, ice = webcall.ice(),
-    answers = #answers > 0 and answers or nil, fxwin = #fw > 0 and fw or nil, la = live and webcall.la_model() or nil }
+    answers = #answers > 0 and answers or nil, fxwin = #fw > 0 and fw or nil, la = webcall.la_shown(live) }
+end
+-- The top bar's live audio: while it runs, or while this computer has left it (its Join then). rt-play2
+function webcall.la_shown(live)
+  local la = webcall.la_model()
+  return la and (live or la.left) and la or nil
 end
 -- (P13, backlog 3.2 A) The pages' ICE servers: with the studio's connection without Tailscale on, its STUN servers and the studio's relay as
 -- TURN (lib/nat.lua ice), so two browsers that aren't on each other's Tailscale or network still meet; nil otherwise (host candidates only,
@@ -107,10 +112,58 @@ function webcall.ice()
   return ok and list or nil
 end
 -- Live audio's Mute and Deafen for the top bar's call controls (rt-ui9): { mute, deaf, ptt }, flags true or absent; nil without live audio.
+-- rt-play2 (WP4) adds, for the top bar's Hold to talk and Join and the Play page's live audio: talking, talkback (to whom, while held), gate
+-- (the extension can hold to talk and talk back), left (liveaudio.set_joined), solo (livex), tb_to (the talkback key's bandmate), peers (the
+-- bandmates' names live audio knows here, sorted: Solo and Talk go only to one of these).
 function webcall.la_model()
-  local ok, s = pcall(function() return require("liveaudio").me() end)
-  if not ok or type(s) ~= "table" then return nil end
-  return { mute = s.mute or nil, deaf = s.deaf or nil, ptt = s.ptt or nil }
+  local ok, m = pcall(function()
+    local la = require("liveaudio")
+    local s = la.me()
+    if type(s) ~= "table" then return nil end
+    local seen, peers = {}, {}
+    for _, n in pairs(la.names and la.names() or {}) do if type(n) == "string" and not seen[n] then seen[n] = true; peers[#peers + 1] = n end end
+    table.sort(peers)
+    local function x(k) local okx, v = pcall(reaper.GetExtState, band.SECTION, k); return okx and type(v) == "string" and v ~= "" and v or nil end
+    return { mute = s.mute or nil, deaf = s.deaf or nil, ptt = s.ptt or nil, talking = s.talking or nil, talkback = s.talkback,
+      gate = la.can_gate and la.can_gate() or nil, left = la.joined and not la.joined() or nil, solo = x("live audio solo"),
+      tb_to = x("live audio talkback to"), peers = #peers > 0 and peers or nil }
+  end)
+  return ok and m or nil
+end
+-- A page's live audio press (t = "la"), from this computer's page only (webcall.page checks). k: mute / deaf / ptt (on: a boolean), join (on),
+-- hold (kind "talking" or "talkback", how true = held now, "tail" = let go, "latch" = until pressed again, false = off; name: talkback's
+-- bandmate), solo (name, or false: everyone). Each goes through the panel's own call (liveaudio.set / set_joined / hold, livex.set_solo) with
+-- the panel's rules: hold, talkback and push-to-talk on need the extension's gate; Solo and talkback only to a bandmate live audio knows here.
+-- -> true when done.
+local HOLD_HOW = { [true] = true, tail = "tail", latch = "latch", [false] = false }
+function webcall.la_press(a)
+  local la = require("liveaudio")
+  if not (la.available and la.available()) then return false end
+  local gate = la.can_gate and la.can_gate()
+  local function known(n)
+    if type(n) ~= "string" or n == "" or #n > webcall.NAME_MAX then return false end
+    for _, x in pairs(la.names and la.names() or {}) do if x == n then return true end end
+    return false
+  end
+  if a.k == "mute" or a.k == "deaf" or a.k == "ptt" then
+    if type(a.on) ~= "boolean" or (a.k == "ptt" and a.on and not gate) then return false end
+    la.set(a.k, a.on)
+  elseif a.k == "join" then
+    if type(a.on) ~= "boolean" or not la.set_joined then return false end
+    la.set_joined(a.on)
+  elseif a.k == "hold" then
+    local how = HOLD_HOW[a.how]
+    if how == nil or not gate or (a.kind ~= "talking" and a.kind ~= "talkback") then return false end
+    if a.kind == "talkback" and not known(a.name) then return false end
+    -- (held to a bandmate, as the panel's Talk beside them: the talkback key goes to them from then on)
+    if a.kind == "talkback" and how == true and reaper.GetExtState(band.SECTION, "live audio talkback to") ~= a.name then reaper.SetExtState(band.SECTION, "live audio talkback to", a.name, true) end
+    la.hold(a.kind, how or nil, a.kind == "talkback" and a.name or nil)
+  elseif a.k == "solo" then
+    if a.name ~= false and not known(a.name) then return false end
+    require("livex").set_solo(a.name or nil)
+  else return false end
+  dirty = true
+  return true
 end
 function webcall.dirty() return dirty end
 function webcall.reset() q, seq, open, dirty, view_until, view_at, asks, answers, fxwins = {}, 0, {}, true, -math.huge, -math.huge, {}, {}, {} end -- (tests)
@@ -128,14 +181,7 @@ webcall.TRACKS_MAX = 256
 -- -> true when done. clock: reaper.time_precise().
 function webcall.local_msg(a, clock)
   if a.t == "view" then view_until = clock + webcall.VIEW_FOR; return true end
-  if a.t == "la" then -- (the top bar's Mute / Deafen for live audio, as the panel's live audio bar: rt-ui9)
-    if (a.k ~= "mute" and a.k ~= "deaf") or type(a.on) ~= "boolean" then return false end
-    local la = require("liveaudio")
-    if not (la.available and la.available()) then return false end
-    la.set(a.k, a.on)
-    dirty = true
-    return true
-  end
+  if a.t == "la" then return webcall.la_press(a) end -- (the top bar's Mute / Deafen for live audio, as the panel's live audio bar: rt-ui9; rt-play2's more)
   if a.t == "ctlask" then return webcall.ctl_ask(a, clock) end
   if a.t == "fxwin" then -- (the owner said yes to "Show its window": it opens here, and the page shares it. rt-share)
     local token = math.tointeger(tonumber(a.token))

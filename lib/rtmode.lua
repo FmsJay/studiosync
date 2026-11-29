@@ -11,6 +11,18 @@ local E
 function rt.init(env) E = env end
 rt.sb_link = nil -- (SonoBus's join link once it's set up here: Play/Jam's Copy join link)
 
+-- Real time mode's ways (James, 0.59.4: "my time, their time for SonoBus and then time sync for NINJAM, each stating what they do"): { id, label,
+-- tip (%s: the bars behind), sonobus / builtin }. One at a time: SonoBus and NINJAM both carry your mix, so with both on everyone hears you
+-- twice. The last one picked comes back with the switch. (In time is the built-in one now, over the direct link: Time-sync's ReaNINJAM and
+-- NINJAM server are on the Play/Jam tab, which Settings > Advanced shows. SonoBus's two are offered only while the studio's own live audio is
+-- off: livex.offered. rt-audit §1-2.) Moved from the panel so the web view's Play page offers the same list (rt-play2).
+rt.KINDS = {
+  { "my", "My time", "You hear everyone the moment it arrives, a little late (the network). For playing and talking together.", sonobus = true },
+  { "their", "Their time", "Your backing is delayed so the others line up with it. For listening along, not for playing.", sonobus = true },
+  { "their", "Their time", require("livex").THEIR_TIP, builtin = true }, -- (on the studio's own live audio: lib/livex.lua, rt-sonox)
+  { "intime", "In time (NINJAM style)", "Recommended. Everyone plays to their own copy of the project: you follow whoever plays, and what they record reaches you %s behind, in time with the project. Built in, no NINJAM server. For playing along to a take. The bars behind: Settings > Options, Parts play. Talk: Chat > Call." },
+}
+
 function rt.same_room_on()
   local sb_on, sm, si = live.sonobus_online(E.proj())
   return sb_on and live.rt_flag(E.proj()), sm, si -- (its own flag: lib/live.lua rt_flag)

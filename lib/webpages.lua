@@ -104,8 +104,53 @@ function webpages.play_model(st)
     ninjam = st.ninjam and true or nil, sonobus = st.sonobus and true or nil, liveaudio = st.liveaudio and true or nil,
     mate = (st.mate or "") ~= "" and st.mate or nil, paused = st.paused and true or nil, seen = (st.seen or "") ~= "" and st.seen or nil,
     choice = st.choice or "", people = st.people or {}, pinned = (st.pinned or "") ~= "" and st.pinned or nil, state = (st.state or "") ~= "" and st.state or nil,
-    norec = st.norec and true or nil, line = st.line }
+    norec = st.norec and true or nil, line = st.line,
+    -- (rt-play2: rtm = webpages.rt_model, prod = webpages.producer_model, la = webcall.la_model, mic = the talk mic's choices (Settings'
+    -- talk_input row: { value, choices, note, fix }), produce (the producer's seat is offered: the studio's own live audio), said)
+    rtm = st.rtm, prod = st.prod, la = st.la, mic = st.mic, produce = st.produce or nil, said = st.said }
 end
+-- ---- How we play (rt-play2, WP4 of docs/rt/rt-parity.md): Real time mode's switch and ways, Their time's nudge, the producer's seat ----
+-- Only what the studio's own live audio carries (decision D2: SonoBus's and NINJAM's controls aren't ported): Their time (built in) and In
+-- time; a SonoBus way still on shows, so it can be turned off. o: { kind (rtmode.kind), choosing (the switch went on with no way picked),
+-- offered (livex.offered(rtmode.KINDS, ...)), b (a studio project), no_ts (no Tailscale: In time can't carry), bars (In time's bars behind),
+-- their = { line, nudge } while built-in Their time is on, silent, trouble, listeners (the panel's lines under the switch) }. Pure.
+-- -> { on, kind, choosing, kinds = { { id, label, tip, off } }, their = { line, nudge, max }, notes = { words } }
+function webpages.rt_model(o)
+  local kinds = {}
+  for _, k in ipairs(o.offered or {}) do
+    if not k.sonobus or k[1] == o.kind then
+      local no_ts = k[1] == "intime" and o.no_ts
+      kinds[#kinds + 1] = { id = k[1], label = k[2], sonobus = k.sonobus or nil,
+        off = (k[1] == "intime" and (not o.b or no_ts) and o.kind ~= k[1]) or (k.sonobus and o.kind ~= k[1]) or nil,
+        tip = no_ts and "In time goes over the direct link, which needs the studio's private network (Tailscale): ask whoever runs the studio for a guest invitation. Health shows it."
+          or tostring(k[3] or ""):format(string.format("%d bar%s", o.bars or 1, (o.bars or 1) == 1 and "" or "s")) }
+    end
+  end
+  local notes = {}
+  local lines = { o.silent, o.trouble, (o.listeners or "") ~= "" and (o.listeners .. " is listening to you") or nil }
+  for i = 1, 3 do if type(lines[i]) == "string" and lines[i] ~= "" then notes[#notes + 1] = lines[i] end end
+  return { on = o.kind ~= nil or nil, kind = o.kind, choosing = (o.choosing and not o.kind) or nil, kinds = kinds,
+    their = o.their and { line = o.their.line, nudge = o.their.nudge, max = require("livex").NUDGE } or nil, notes = #notes > 0 and notes or nil }
+end
+-- The producer's seat on the studio's own live audio (lib/producer.lua's "live" route; SonoBus's and NINJAM's routes stay the panel's, D2).
+-- o: { who (whom you produce), via, lines (producer.lines), lag, ctl, talking (talkback held to them), them (their status), me, by (who
+-- produces you), lets_for (who runs your transport) }. Pure. -> { who, lines = { { text, level } }, lag, min, max, ctl, talking, remote (they
+-- handed you their transport), armed, waiting, by, by_ctl } or nil when there's nothing to show.
+function webpages.producer_model(o)
+  local P = require("producer")
+  local m = { by = (o.by or "") ~= "" and o.by or nil, by_ctl = o.lets_for }
+  if o.who and o.via == "live" then
+    m.who, m.lag, m.min, m.max, m.ctl, m.talking = o.who, o.lag, P.MIN_LAG, P.MAX_LAG, o.ctl, o.talking or nil
+    m.lines = {}
+    for _, l in ipairs(o.lines or {}) do m.lines[#m.lines + 1] = { text = l[1], level = l[2] } end
+    if o.them and P.has(o.them.lets, o.me) then m.remote, m.armed = true, o.them.armed or {}
+    elseif o.them and o.ctl == "producer" then m.waiting = true end
+  elseif o.who then m.who, m.other = o.who, o.via -- (producing through SonoBus or NINJAM: the panel's; Stop still works here)
+  end
+  if not m.by and not m.who then return nil end
+  return m
+end
+
 -- A number of bars from a page: whole, 0..MAX_BARS; nil when it isn't one.
 function webpages.bars(v)
   local n = tonumber(v)
@@ -149,6 +194,37 @@ local function play_state(proj, cfg, b, who)
     choice = choice, people = people, pinned = reaper.GetExtState(band.SECTION, "follow pinned " .. key), state = state, norec = not follow.records_along(),
     line = follow.words({ choice = choice, state = state, seen = seen, computer = computer, multi = multi, label = label, rt = live.realtime_on(proj), bars = tonumber(side) }) }
 end
+-- rt-play2: what the Play page's How we play shows, read from the same modules the panel's Home reads. Into st (play_state's).
+local function play_more(st, proj, cfg, b)
+  local live, livex, producer = require("live"), require("livex"), require("producer")
+  local rt = require("paneldo").ready(proj, cfg, b)
+  local kind, builtin = rt.kind(), live.builtin_audio(cfg.root)
+  local okt, ts = pcall(function() return require("services").tailscale_up() end)
+  local pk = tostring(proj)
+  st.rtm = webpages.rt_model({ kind = kind, choosing = S.choosing, offered = livex.offered(rt.KINDS, builtin, kind), b = b ~= nil, no_ts = b ~= nil and not (okt and ts),
+    bars = require("streams").bars(), their = kind == "their" and livex.their_on(proj) and { line = livex.their_line(band.ext_json(band.SECTION, "their measured " .. pk),
+      require("hear").delay(proj), livex.nudge(proj)), nudge = livex.nudge(proj) } or nil,
+    silent = reaper.GetExtState(band.SECTION, "rt silent " .. pk), trouble = reaper.GetExtState(band.SECTION, "rt trouble " .. pk),
+    listeners = reaper.GetExtState(band.SECTION, "listeners " .. pk) })
+  local who = producer.who(proj)
+  local them
+  if who then for _, p in ipairs(require("presence").peers(cfg, b.song, b.room)) do if p.user == who then them = p end end end
+  local la = require("liveaudio")
+  local held, to = la.held(reaper.GetExtState(band.SECTION, "live audio talkback"), reaper.time_precise())
+  st.prod = webpages.producer_model({ who = who, via = producer.via(proj), lag = producer.lag(proj), ctl = producer.ctl(proj), me = cfg.user, them = them,
+    lines = who and producer.lines(proj, who, them, {}, reaper.GetPlayStateEx(proj) & 1 == 1) or nil, talking = held and to == who,
+    by = reaper.GetExtState(band.SECTION, "produced by " .. pk), lets_for = producer.lets_for(proj) })
+  st.produce = builtin and producer.via(proj) == "live"
+  st.la = require("webcall").la_model()
+  for _, r in ipairs(require("websettings").ROWS) do -- (the talk mic: Settings' own row, so the page picks through its checks)
+    if r.id == "talk_input" then
+      local choices, note, fix = r.choices({ proj = proj, cfg = cfg, b = b })
+      st.mic = { value = r.get(), choices = choices, note = note, fix = fix }
+    end
+  end
+  st.said = S.psaid
+end
+webpages._play_more = play_more -- (tests)
 
 -- ---- what the pages send ---------------------------------------------------------------------------------------------------------------
 -- a: { topic = "health", want } or { topic = "play", want, follow (on/off), bars (behind), go = "play" | "record" | "stop", from (0: the edit
@@ -204,6 +280,8 @@ function webpages.action(proj, cfg, b, a)
     return
   end
   if a.topic ~= "play" then return end
+  local how = webpages.play_action(proj, cfg, b, a)
+  if how ~= nil then return how or nil end
   if a.norec ~= nil then -- (following someone who records: play along instead of recording on your armed tracks. lib/follow.lua, rt-follow)
     reaper.SetExtState(band.SECTION, "follow no rec", a.norec == true and "1" or "", true)
     S.at.play = -math.huge
@@ -242,6 +320,75 @@ function webpages.action(proj, cfg, b, a)
   end
 end
 
+-- rt-play2: How we play's presses (a = the play action): rt (the Real time switch, on/off), rt_kind ("their", "intime", "" off), nudge (ms
+-- on Their time's measurement), produce (a bandmate here, or false: stop), prod_lag (s), prod_ctl ("producer" | "them"), prod_go ("play" |
+-- "record" | "stop": their transport, once they've handed it to you). Only from this computer's own page (StudioSync_WebUIPollHere: here);
+-- each through the panel's own call (rtmode.switch / set_kind, livex.set_nudge, page_hear.produce, producer.*) with the panel's rules.
+-- here: whether a page on this computer sent it (nil: asked of the extension, only once a press is one of these).
+-- -> words for the log, false (done, nothing to say), or nil when a carries none of these.
+local PLAY_KEYS = { "rt", "rt_kind", "nudge", "produce", "prod_lag", "prod_ctl", "prod_go" }
+function webpages.play_action(proj, cfg, b, a, here)
+  local key
+  for _, k in ipairs(PLAY_KEYS) do if a[k] ~= nil then key = k; break end end
+  if not key then return nil end
+  S.at.play = -math.huge
+  if here == nil then here = reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1 end
+  local function said(t, bad) S.psaid = { text = t, bad = bad or nil, n = ((S.psaid or {}).n or 0) + 1 }; return t end
+  if not here then return said("the web page's How we play press was refused: only from this computer's own page (not a phone or another device)", true) end
+  local live, producer = require("live"), require("producer")
+  if key == "rt" or key == "rt_kind" then
+    local rt = require("paneldo").ready(proj, cfg, b)
+    local builtin = live.builtin_audio(cfg.root)
+    local function ts() local ok, up = pcall(function() return require("services").tailscale_up() end); return ok and up end
+    local want = key == "rt_kind" and a.rt_kind or (a.rt == true and (not builtin and "intime" or true)) or (a.rt == false and "" or nil)
+    if want == nil or (want ~= true and want ~= "" and want ~= "intime" and want ~= "their") then return said("Real time mode: not a way the web page offers", true) end
+    if want == "their" and not builtin then return said("Their time on the web page needs the studio's own live audio (SonoBus's is the panel's)", true) end
+    if want == "intime" and rt.kind() ~= "intime" and not ts() then return said("In time goes over the direct link, which needs the studio's Tailscale: Health shows it", true) end
+    if want == true then -- (the switch: the way picked last, as the panel's)
+      if rt.switch(true) == "choose" then S.choosing = true; return said("Real time mode: pick a way") end
+    elseif rt.set_kind(want ~= "" and want or nil) then S.choosing = nil end
+    if want == "" then S.choosing = nil end
+    local now = rt.kind()
+    return said(now and ("Real time mode on (" .. now .. "), from the web page") or "Real time mode off, from the web page")
+  end
+  if key == "nudge" then
+    local n = tonumber(a.nudge)
+    if not n or n ~= n or not require("livex").their_on(proj) then return said("Their time's nudge: not changed (Their time isn't on)", true) end
+    require("livex").set_nudge(proj, n)
+    return false
+  end
+  if key == "produce" then
+    if a.produce == false then
+      if producer.who(proj) then producer.stop(proj, cfg, b) end
+      return false
+    end
+    local name, ok_name = a.produce, false
+    for _, p in ipairs(require("presence").peers(cfg, b.song, b.room)) do if p.user == name and name ~= cfg.user then ok_name = true end end
+    if type(name) ~= "string" or not ok_name then return said("Produce: they aren't here in this room", true) end
+    if producer.via(proj) ~= "live" and producer.who(proj) ~= name then return said("Produce on the web page goes through the studio's own live audio, which is off here (SonoBus's route is the panel's)", true) end
+    local ok, why = require("page_hear").produce(proj, cfg, b, name)
+    return ok and false or said("Produce: " .. tostring(why), true)
+  end
+  if not producer.who(proj) then return said("You're not producing anyone", true) end
+  if key == "prod_lag" then
+    local s = tonumber(a.prod_lag)
+    if not s or s ~= s then return end
+    producer.set_lag(proj, s)
+    return false
+  end
+  if key == "prod_ctl" then
+    if a.prod_ctl ~= "producer" and a.prod_ctl ~= "them" then return end
+    producer.set_ctl(proj, a.prod_ctl)
+    return false
+  end
+  if a.prod_go ~= "play" and a.prod_go ~= "record" and a.prod_go ~= "stop" then return end
+  local name, lets = producer.who(proj), nil
+  for _, p in ipairs(require("presence").peers(cfg, b.song, b.room)) do if p.user == name then lets = p.lets end end
+  if not producer.has(lets, cfg.user) then return said(name .. "'s computer hasn't handed you their transport yet", true) end
+  local ok, why = producer.remote(proj, cfg, b, a.prod_go == "stop" and "stop" or "start", a.prod_go == "record")
+  return ok and false or said(tostring(why), true)
+end
+
 -- Each tick in front, while a page looks (lib/webui.lua). publish(topic, table) sends only what changed; who: sync.authority's second answer
 -- from webui's presence build.
 function webpages.tick(proj, cfg, b, publish, who, now)
@@ -259,7 +406,10 @@ function webpages.tick(proj, cfg, b, publish, who, now)
   require("weblog").tick(publish, now) -- (Health > Log, while a page shows it)
   if (S.want.play or -math.huge) > now and now - (S.at.play or -math.huge) >= webpages.PLAY_EVERY then
     S.at.play = now
-    publish("play", webpages.play_model(play_state(proj, cfg, b, who)))
+    local st = play_state(proj, cfg, b, who)
+    local ok, err = pcall(play_more, st, proj, cfg, b) -- (How we play: a failure there leaves Follow working)
+    if not ok then st.said = { text = "How we play couldn't be read: " .. tostring(err), bad = true } end
+    publish("play", webpages.play_model(st))
   end
 end
 

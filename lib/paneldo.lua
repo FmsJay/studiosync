@@ -78,6 +78,7 @@ local function ready(proj, cfg, b)
   end
   return require("rtmode"), require("page_play")
 end
+paneldo.ready = ready -- (the web view's Play page switches Real time mode the same way: lib/webpages.lua, rt-play2)
 
 -- One request, for this tab (b: its binding). want: "panel do"'s or the API's (lib/api.lua checked the verb). dir: the scripts' folder.
 function paneldo.run(proj, cfg, b, want, dir)

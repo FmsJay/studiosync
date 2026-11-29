@@ -271,6 +271,15 @@ function liveaudio.set(k, on)
   liveaudio.apply()
 end
 function liveaudio.toggle(k) local on = ext(k) ~= "1"; liveaudio.set(k, on); return on end
+-- Leave / join live audio on this computer (rt-play2, WP4: the web view's top bar and Play page, the panel's Chat > Call): left, the engine
+-- stops at Live sync's next tick (liveaudio.tick: as if the studio had it off, here only) and bandmates' Health says so; not kept past REAPER.
+function liveaudio.joined() return ext("left") ~= "1" end
+function liveaudio.set_joined(on)
+  if on then reaper.DeleteExtState(band.SECTION, "live audio left", false) else reaper.SetExtState(band.SECTION, "live audio left", "1", false) end
+  band.log(on and "live audio: joined again on this computer (you hear and are heard as your Mute me and Deafen say)"
+    or "live audio: you left it on this computer (nobody hears you, you hear nobody) until you join again")
+  S.at = -math.huge -- (Live sync's next tick stops or starts it at once)
+end
 function liveaudio.set_volume(v) reaper.SetExtState(band.SECTION, "live audio volume", string.format("%.4f", math.max(0, math.min(4, v))), true); liveaudio.apply() end
 -- A talk key or button: how true (held: again while held), "tail" (let go: TAIL more seconds), "latch" (until pressed again), nil (off).
 function liveaudio.hold(kind, how, name)
@@ -792,6 +801,7 @@ function liveaudio.tick(cfg, b, proj)
   local nat = require("nat")
   local secret = on and (groups.tailnet(cfg.root) or nat.enabled(cfg.root)) and groups.sonobus_secret(cfg.root) or nil
   S.why, S.code = liveaudio.why_not(on, avail, secret, not on or direct.firewall_ok("UDP") or nat.off_tailnet(cfg.root))
+  if not S.why and not liveaudio.joined() then S.why, S.code = "you left live audio on this computer (Join it again in the call controls)", "left" end -- (rt-play2)
   -- (REAPER's audio device closed, as on the Mac after a restart: live audio sent and heard nothing until someone opened it. Opened once a
   -- session, 5 s in, so a device someone closes on purpose later stays closed. James: "a lot of things should happen automatically", rt)
   if on and not S.why and not S.reopened and reaper.Audio_IsRunning and reaper.Audio_IsRunning() ~= 1 then
@@ -919,7 +929,7 @@ end
 
 -- Why a bandmate isn't heard, from the word in their status (my_la). %s: the extension StudioSync wants.
 liveaudio.THEM = { ext = "needs extension %s", tailscale = "not on the studio's Tailscale", firewall = "needs Windows' firewall rule (Set up live audio, in their Health)",
-  down = "live audio didn't start there (their Health says why)" }
+  down = "live audio didn't start there (their Health says why)", left = "left live audio on their computer" }
 liveaudio.THEIR_MIC = { muted = "muted", deaf = "deafened", ptt = "push-to-talk" }
 local function them(code)
   local t = liveaudio.THEM[code]
@@ -1233,6 +1243,11 @@ end
 function liveaudio.call_ui(ctx, ImGui, cfg)
   if not (cfg and liveaudio.enabled(cfg.root)) then return end
   ImGui.SeparatorText(ctx, "Live audio (StudioSync)")
+  local joined = liveaudio.joined() -- (leave / join on this computer: rt-play2, the web view's too)
+  if ImGui.SmallButton(ctx, joined and "Leave live audio##laleave" or "Join live audio##lajoin") then liveaudio.set_joined(not joined) end
+  ImGui.SetItemTooltip(ctx, joined and "Stop live audio on this computer: nobody hears you and you hear nobody, until you join again (or restart REAPER)." or
+    "Back into the studio's live audio: you hear and are heard as Mute me and Deafen say.")
+  if not joined then return end
   local cw, gate = require("callwin"), liveaudio.can_gate()
   liveaudio.poll()
   local st, s = liveaudio.status(), liveaudio.me()

@@ -277,7 +277,7 @@ assert(reaper.GetExtState(S, "live audio duck play") == "", "stopped: nobody qui
 
 -- ---- the wiring ----
 local panel = src("StudioSync - Panel.lua")
-assert(panel:find('{ "their", "Their time", require("livex").THEIR_TIP, builtin = true }', 1, true), "Home's built-in Their time")
+assert(src("lib/rtmode.lua"):find('{ "their", "Their time", require("livex").THEIR_TIP, builtin = true }', 1, true) and panel:find("local RT_KINDS = rtmode.KINDS", 1, true), "Home's built-in Their time (the ways in lib/rtmode.lua since rt-play2)")
 assert(panel:find("ipairs(livex.offered(RT_KINDS, builtin, kind))", 1, true), "Home lists livex's offered ways")
 local rtm = src("lib/rtmode.lua") -- (Real time mode's switch, moved out of the panel: rt-onepanel1)
 assert(rtm:find('if b and require("livex").their_on(proj) then return "their" end', 1, true), "the way read back")
