@@ -334,7 +334,7 @@ static HRESULT on_new_window(ICoreWebView2 *, ICoreWebView2NewWindowRequestedEve
         if (c) c->Close();
         if (v) v->h = nullptr;
         d->Complete();
-        if (gen == g_gen) fail(ph, "WebView2 couldn't make the pop-out's view", FAILED(r) ? r : E_FAIL);
+        if (gen == g_gen) fail(ph, "StudioSync couldn't open this pop-out window (WebView2 failed). Close it and try again", FAILED(r) ? r : E_FAIL);
         return S_OK;
       }
       v->ctl = c;
@@ -345,7 +345,7 @@ static HRESULT on_new_window(ICoreWebView2 *, ICoreWebView2NewWindowRequestedEve
       d->Complete();
       return S_OK;
     }).Get());
-  if (FAILED(hr)) { slot->h = nullptr; d->Complete(); fail(ph, "WebView2 couldn't make the pop-out's view", hr); }
+  if (FAILED(hr)) { slot->h = nullptr; d->Complete(); fail(ph, "StudioSync couldn't open this pop-out window (WebView2 failed). Close it and try again", hr); }
   return S_OK;
 }
 
@@ -353,7 +353,7 @@ static void start_main(ICoreWebView2Controller *c)
 {
   View *v = free_view();
   ComPtr<ICoreWebView2> wv;
-  if (!v || FAILED(c->get_CoreWebView2(&wv)) || !wv) { c->Close(); fail(g_vhwnd, "WebView2 gave no view", E_FAIL); return; }
+  if (!v || FAILED(c->get_CoreWebView2(&wv)) || !wv) { c->Close(); fail(g_vhwnd, "StudioSync's window came up empty (WebView2 gave it nothing to show). Close it and open it again", E_FAIL); return; }
   v->h = g_vhwnd;
   v->ctl = c;
   v->wv = wv;
@@ -367,11 +367,11 @@ static void make_main(int gen)
   const HRESULT r2 = g_env->CreateCoreWebView2Controller(g_vhwnd, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
     [gen](HRESULT r3, ICoreWebView2Controller *c) -> HRESULT {
       if (gen != g_gen) { if (c) c->Close(); return S_OK; }
-      if (FAILED(r3) || !c) { fail(g_vhwnd, "WebView2 couldn't make its view", r3); return S_OK; }
+      if (FAILED(r3) || !c) { fail(g_vhwnd, "StudioSync's window couldn't start its page (WebView2 failed). Restart REAPER and try again", r3); return S_OK; }
       start_main(c);
       return S_OK;
     }).Get());
-  if (FAILED(r2)) fail(g_vhwnd, "WebView2 couldn't make its view", r2);
+  if (FAILED(r2)) fail(g_vhwnd, "StudioSync's window couldn't start its page (WebView2 failed). Restart REAPER and try again", r2);
 }
 
 bool dock_view_create(void *hwnd, const char *url, const char *data_dir, dock_msg_fn on_message, std::string &err)
@@ -379,13 +379,16 @@ bool dock_view_create(void *hwnd, const char *url, const char *data_dir, dock_ms
   dock_view_destroy(nullptr);
   static bool com = false;
   if (!com) {
-    if (CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED) == RPC_E_CHANGED_MODE) { err = "REAPER's main thread can't host WebView2 (COM)"; return false; }
+    if (CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED) == RPC_E_CHANGED_MODE) {
+      err = "StudioSync's window can't open in this REAPER: Windows wouldn't let it start Microsoft's WebView2 here. Restart REAPER and try again.";
+      return false;
+    }
     com = true; // shortcut: never CoUninitialize'd, as REAPER's main thread keeps COM for its own drag and drop till it quits
   }
   LPWSTR ver = nullptr;
   if (FAILED(GetAvailableCoreWebView2BrowserVersionString(nullptr, &ver)) || !ver) {
-    err = "The Microsoft Edge WebView2 Runtime isn't installed here (Windows 11 has it; for Windows 10 it's at "
-          "developer.microsoft.com/microsoft-edge/webview2).";
+    err = "StudioSync's window needs Microsoft's WebView2 Runtime, which isn't on this computer. Windows 11 has it; on Windows 10, install the "
+          "free Evergreen runtime from https://developer.microsoft.com/microsoft-edge/webview2/ and restart REAPER.";
     return false;
   }
   CoTaskMemFree(ver);
@@ -398,14 +401,14 @@ bool dock_view_create(void *hwnd, const char *url, const char *data_dir, dock_ms
   const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, dir.c_str(), nullptr,
     Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([gen](HRESULT r, ICoreWebView2Environment *env) -> HRESULT {
       if (gen != g_gen) return S_OK;
-      if (FAILED(r) || !env) { fail(g_vhwnd, "WebView2 couldn't start", r); return S_OK; }
+      if (FAILED(r) || !env) { fail(g_vhwnd, "StudioSync's window couldn't start Microsoft's WebView2. Restart REAPER and try again", r); return S_OK; }
       g_env = env;
       make_main(gen);
       return S_OK;
     }).Get());
   if (FAILED(hr)) {
     char b[120];
-    snprintf(b, sizeof(b), "WebView2 couldn't start (0x%08lX)", (unsigned long)hr);
+    snprintf(b, sizeof(b), "StudioSync's window couldn't start Microsoft's WebView2 (0x%08lX). Restart REAPER and try again.", (unsigned long)hr);
     err = b;
     return false;
   }
@@ -535,13 +538,15 @@ static const char *wk_load()
 {
   static std::string why = "-";
   if (why != "-") return why.c_str();
-  if (!SWELL_ExtendedAPI("LOAD_GTK", nullptr)) return (why = "REAPER couldn't start GTK here, which the docked view needs.").c_str();
+  if (!SWELL_ExtendedAPI("LOAD_GTK", nullptr)) return (why = "StudioSync's window can't open in this REAPER: REAPER couldn't start GTK, which the window needs. "
+    "Restart REAPER and try again.").c_str();
   // (4.1 uses libsoup 3 and 4.0 libsoup 2, and a process with both aborts: if another plug-in brought one in, the WebKitGTK that matches it)
   void *lib = nullptr;
   if (!dlopen("libsoup-2.4.so.1", RTLD_NOW | RTLD_NOLOAD)) lib = dlopen("libwebkit2gtk-4.1.so.0", RTLD_NOW | RTLD_LOCAL);
   if (!lib && !dlopen("libsoup-3.0.so.0", RTLD_NOW | RTLD_NOLOAD)) lib = dlopen("libwebkit2gtk-4.0.so.37", RTLD_NOW | RTLD_LOCAL);
-  if (!lib) return (why = "WebKitGTK isn't installed here (libwebkit2gtk-4.1-0 on Ubuntu and Debian, webkit2gtk4.1 on Fedora).").c_str();
-#define WK_LOAD(r, n, a) if (!(*(void **)&wk.n = dlsym(lib, #n))) return (why = "This WebKitGTK is too old (it has no " #n ").").c_str();
+  if (!lib) return (why = "StudioSync's window needs WebKitGTK, which isn't installed on this computer. Install it (libwebkit2gtk-4.1-0 on "
+    "Ubuntu and Debian, webkit2gtk4.1 on Fedora), then restart REAPER.").c_str();
+#define WK_LOAD(r, n, a) if (!(*(void **)&wk.n = dlsym(lib, #n))) return (why = "This computer's WebKitGTK is too old for StudioSync's window (it has no " #n "). Update WebKitGTK, then restart REAPER.").c_str();
   WK_FUNCS(WK_LOAD)
   return (why = "").c_str();
 }
@@ -595,7 +600,7 @@ bool dock_view_create(void *hwnd, const char *url, const char *data_dir, dock_ms
   if (!g_bridge || !xid) {
     if (g_bridge) DestroyWindow(g_bridge);
     g_bridge = nullptr;
-    err = "REAPER couldn't make an X11 window for the view here.";
+    err = "StudioSync's window can't open here: REAPER couldn't make the X11 window it needs. Restart REAPER and try again.";
     return false;
   }
   if (!g_ctx) { // (one for REAPER's run, its cookies and storage in REAPER's resource folder, never another program's)
@@ -1238,9 +1243,10 @@ static int show(int mode)
   w.docked = docked_pref(w) && !full_screen;
   const int port = server_port();
   g_url = port ? webui_dock_url(port, w.docked) : std::string();
-  if (!port) return failed("StudioSync's web UI isn't running yet: open the StudioSync panel once (or start Live sync), then try again.");
+  if (!port) return failed("StudioSync hasn't started in this REAPER yet, so its window has nothing to show. Wait a few seconds after REAPER "
+    "starts and try again; if this keeps happening, restart REAPER.");
   w.h = make_window(w);
-  if (!w.h) return failed("REAPER couldn't make the window.");
+  if (!w.h) return failed("REAPER couldn't open StudioSync's window. Try again; if it keeps failing, restart REAPER.");
   std::string err;
   if (!dock_view_create(w.h, g_url.c_str(), webui_dock_data_dir(R.GetResourcePath()).c_str(), on_page, err)) {
     HWND h = w.h;

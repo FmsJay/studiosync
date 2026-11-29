@@ -196,6 +196,26 @@ function compat.dll_dupes(names)
   for _, f in ipairs(compat.FAMILIES) do if by[f] and #by[f] > 1 then table.sort(by[f]); out[#out + 1] = { family = f, files = by[f] } end end
   return out
 end
+-- Autostart's box, once per REAPER start, when StudioSync's extension isn't loaded or is older than this StudioSync wants (no extension: no
+-- window, no server, nothing else can say it. docs/rt/rt-parity.md section 3, rt-native). loaded: its functions are there; have: the version
+-- it says ("menu extension", "" when none); want: tools.EXT_WANT; os: reaper.GetOS(). -> the box's words, or nil when all is well. Pure.
+function compat.ext_box(loaded, have, want, os)
+  local again = "Run StudioSync's installer again (or in REAPER: Extensions > ReaPack > Synchronize packages), then quit and restart REAPER."
+  if not loaded or (have or "") == "" then
+    local o, hint = tostring(os), ""
+    if o:find("^Win") then hint = "\n\nOn Windows, if your antivirus removed reaper_studiosync-x64.dll from REAPER's UserPlugins folder, let it " ..
+      "keep the file, then run the installer again."
+    elseif o:find("^OSX") or o:find("^mac") then hint = "\n\nOn a Mac, the installer also clears macOS's block on the file (a copy downloaded with Safari is blocked)." end
+    return "StudioSync's extension didn't load in this REAPER.\n\nWithout it StudioSync's window can't open, and your changes reach the band " ..
+      "only through the shared folder (slower, with no playing together, live chat or claims).\n\nWhat to do:\n1. Quit REAPER and start it " ..
+      "again: a new install or update only loads when REAPER starts.\n2. Still seeing this? " .. again .. hint
+  end
+  if band.compare_versions(have, want) < 0 then
+    return "StudioSync's extension in this REAPER is version " .. have .. ", but this StudioSync needs " .. want .. ".\n\nUntil it's updated, parts of " ..
+      "StudioSync's window and playing together may not work.\n\nWhat to do:\n1. Quit REAPER and start it again: a newer one may already be " ..
+      "waiting to load.\n2. Still seeing this? " .. again
+  end
+end
 
 -- ---- the grid: this computer's own while something changes it as you zoom -----------------------------------------------------------------
 -- band.capture_settings and band.apply_settings leave the grid out while this says why (nil: it's shared as ever). FTC's Adaptive grid says

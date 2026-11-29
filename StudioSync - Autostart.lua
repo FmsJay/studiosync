@@ -67,6 +67,7 @@ local function tab_settled(key, fn)
   return now - first_seen[k] >= 2
 end
 local at, seen_disk = reaper.time_precise(), nil -- (0 read as a gap, and held the first look back 30 s after REAPER opened. Onboarding review, 0.59.9)
+local ext_said = BANDSYNC_AUTOSTART_STARTED == true -- (the extension box: once per REAPER start, below)
 local keys_set = BANDSYNC_AUTOSTART_STARTED == true -- (carried over an update's reload: the startup steps ran again, reopening tabs and switching the front one. Review, 0.58.47)
 -- Something stopped syncing: the panel says so in red, and with the panel closed the tiny box comes back to say it. (Said once: closing the box again keeps it closed.)
 local function say_problem(words)
@@ -175,6 +176,13 @@ local function loop_body()
     if (fn or ""):find("bandsync-render", 1, true) then return "stop" end
   end
   lobby_ok = true -- (not the hidden renderer: it may answer the web UI)
+  -- (StudioSync's extension missing or too old: said once per REAPER start, in plain words with what to do, while nothing plays (the box holds
+  -- every script). Not on an update's reload: REAPER's restart is what loads a new one. compat.ext_box, rt-native)
+  if not ext_said and reaper.GetPlayState() == 0 then
+    ext_said = true
+    local text = require("compat").ext_box(reaper.StudioSync_WebUIStart ~= nil, reaper.GetExtState(band.SECTION, "menu extension"), require("tools").EXT_WANT, reaper.GetOS())
+    if text then band.log(text:match("^[^\n]*")); band.msg(text) end
+  end
   band.try("paneldo.unhomed", require("paneldo").unhomed) -- (a script's request with no studio project in front: dropped. lib/paneldo.lua, rt-onepanel1)
   if not keys_set then -- (Ctrl+Z never rolls back a bandmate's work: lib/undo.lua. Not in the hidden renderer, above)
     keys_set, BANDSYNC_AUTOSTART_STARTED = true, true
