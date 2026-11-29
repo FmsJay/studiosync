@@ -1,5 +1,5 @@
--- How we play in the web view (rt-play2, WP4 of docs/rt/rt-parity.md): the Real time switch and its ways, Their time's nudge, the producer's
--- seat (lib/webpages.lua play_action, rt_model, producer_model), and live audio's join / leave, Mute me, Deafen, push-to-talk, Hold to talk,
+-- How we play in the web view (rt-play2, WP4 of docs/rt/rt-parity.md): the Real time switch and its ways, Their time's nudge (lib/webpages.lua
+-- play_action, rt_model; the producer's seat isn't ported, decision D5), and live audio's join / leave, Mute me, Deafen, push-to-talk, Hold to talk,
 -- talkback and Solo (lib/webcall.lua la_press, la_model). Each press goes through the panel's own call (spied here), with the panel's rules,
 -- and a page on another device (StudioSync_WebUIPollHere ~= 1) is refused before any of them. Then the new model functions the panel calls too
 -- (liveaudio.set_joined, page_hear.produce, rtmode.KINDS) and the page files' wiring. GPL-3.0-or-later.
@@ -27,7 +27,7 @@ local calls = {}
 local function spy(name, ret) return function(...) calls[#calls + 1] = { name, ... }; return ret end end
 local function called(name) for _, c in ipairs(calls) do if c[1] == name then return c end end end
 local function reset() for i = #calls, 1, -1 do calls[i] = nil end end
-local gate, names, kind_now, builtin, ts_up, their_on, producing = true, { ["bo-pc:1"] = "Bo", ["ann-mac:1"] = "Ann" }, nil, true, true, false, nil
+local gate, names, kind_now, builtin, ts_up, their_on = true, { ["bo-pc:1"] = "Bo", ["ann-mac:1"] = "Ann" }, nil, true, true, false
 package.loaded.liveaudio = { available = function() return true end, can_gate = function() return gate end, names = function() return names end,
   set = spy("la.set"), set_joined = spy("la.set_joined"), hold = spy("la.hold"), joined = function() return ext[K("live audio left")] ~= "1" end,
   me = function() return { mute = true, deaf = true, ptt = false, talking = false, talkback = nil } end, apply = function() end,
@@ -40,11 +40,6 @@ package.loaded.direct = { peers = function() return {}, {} end, send_live = spy(
 local rt = { KINDS = {}, kind = function() return kind_now end, switch = spy("rt.switch", true), set_kind = spy("rt.set_kind", true) }
 package.loaded.paneldo = { ready = function() return rt, {} end }
 package.loaded.live = { builtin_audio = function() return builtin end, realtime_on = function() return false end }
-package.loaded.presence = { peers = function() return { { user = "Bo", lets = "James", armed = { "Vox" } }, { user = "Ann" } } end }
-package.loaded.producer = { who = function() return producing end, via = function() return builtin and "live" or "stamp" end, stop = spy("producer.stop"),
-  set_lag = spy("producer.set_lag"), set_ctl = spy("producer.set_ctl"), remote = spy("producer.remote", "cue1"), MIN_LAG = 0.5, MAX_LAG = 30,
-  has = function(list, name) for w in tostring(list or ""):gmatch("[^,%s]+") do if w == name then return true end end return false end }
-package.loaded.page_hear = { produce = spy("page_hear.produce", true) }
 local webcall, webpages = require("webcall"), require("webpages")
 local cfg, b, P = { root = "R", user = "James" }, { song = "S", room = "main" }, "PROJ"
 
@@ -53,7 +48,7 @@ local LA = {
   { { k = "mute", on = true }, "la.set" }, { { k = "deaf", on = false }, "la.set" }, { { k = "ptt", on = true }, "la.set" },
   { { k = "join", on = false }, "la.set_joined" }, { { k = "join", on = true }, "la.set_joined" },
   { { k = "hold", kind = "talking", how = true }, "la.hold" }, { { k = "hold", kind = "talking", how = "tail" }, "la.hold" },
-  { { k = "hold", kind = "talkback", how = "latch", name = "Bo" }, "la.hold" }, { { k = "solo", name = "Ann" }, "livex.set_solo" },
+  { { k = "hold", kind = "talkback", how = true, name = "Bo" }, "la.hold" }, { { k = "solo", name = "Ann" }, "livex.set_solo" },
   { { k = "solo", name = false }, "livex.set_solo" },
 }
 here = 0
@@ -86,7 +81,7 @@ assert(called("livex.set_solo")[2] == nil and #calls == 1, "Solo off: everyone")
 reset(); webcall.page(cfg, b, { t = "la", k = "join", on = false }, 100)
 assert(called("la.set_joined")[2] == false, "Leave")
 for _, bad in ipairs({ { k = "hold", kind = "talkback", how = true, name = "Eve" }, { k = "hold", kind = "talkback", how = true }, { k = "solo", name = "Eve" },
-    { k = "solo", name = 3 }, { k = "hold", kind = "shout", how = true }, { k = "hold", kind = "talking", how = "forever" }, { k = "join", on = "yes" },
+    { k = "solo", name = 3 }, { k = "hold", kind = "shout", how = true }, { k = "hold", kind = "talking", how = "forever" }, { k = "hold", kind = "talkback", how = "latch", name = "Bo" }, { k = "join", on = "yes" },
     { k = "ptt", on = 1 }, { k = "volume", on = true }, { k = "solo", name = ("x"):rep(300) } }) do
   reset()
   local a = { t = "la" }
@@ -95,7 +90,7 @@ for _, bad in ipairs({ { k = "hold", kind = "talkback", how = true, name = "Eve"
   assert(#calls == 0, "refused: " .. tostring(bad.k) .. " " .. tostring(bad.name or bad.how or bad.on))
 end
 gate = false
-for _, a in ipairs({ { t = "la", k = "hold", kind = "talking", how = true }, { t = "la", k = "ptt", on = true }, { t = "la", k = "hold", kind = "talkback", how = "latch", name = "Bo" } }) do
+for _, a in ipairs({ { t = "la", k = "hold", kind = "talking", how = true }, { t = "la", k = "ptt", on = true }, { t = "la", k = "hold", kind = "talkback", how = true, name = "Bo" } }) do
   reset(); webcall.page(cfg, b, a, 100)
   assert(#calls == 0, "an older extension (no gate): hold, talkback and push-to-talk on refused, as the panel greys them")
 end
@@ -114,10 +109,9 @@ assert(webcall.la_model().left and webcall.la_shown(false).left, "left: the top 
 ext[K("live audio left")] = nil
 
 -- ---- How we play's presses (play) ---------------------------------------------------------------------------------------------------------
-local PLAY = { { rt = true }, { rt = false }, { rt_kind = "intime" }, { rt_kind = "their" }, { rt_kind = "" }, { nudge = 12 }, { produce = "Bo" },
-  { produce = false }, { prod_lag = 3 }, { prod_ctl = "them" }, { prod_go = "play" } }
+local PLAY = { { rt = true }, { rt = false }, { rt_kind = "intime" }, { rt_kind = "their" }, { rt_kind = "" }, { nudge = 12 } }
 here = 0
-producing, their_on = "Bo", true
+their_on = true
 for _, a in ipairs(PLAY) do
   reset()
   local x = { topic = "play" }
@@ -144,23 +138,9 @@ s = press({ rt = true }); assert(s:find("pick a way", 1, true), "no way picked b
 press({ nudge = 12 }); assert(called("livex.set_nudge")[2] == P and called("livex.set_nudge")[3] == 12, "Their time's nudge")
 their_on = false
 s = press({ nudge = 5 }); assert(#calls == 0 and s:find("isn't on", 1, true), "nudge with Their time off: not changed")
-press({ produce = "Bo" }); assert(called("page_hear.produce")[5] == "Bo", "Produce Bo: page_hear.produce, the panel's button's")
-s = press({ produce = "Eve" }); assert(#calls == 0 and s:find("aren't here", 1, true), "Produce someone not in the room: refused")
-s = press({ produce = "James" }); assert(#calls == 0, "Produce yourself: refused")
-press({ produce = false }); assert(called("producer.stop"), "Stop producing")
-press({ prod_lag = 3 }); assert(called("producer.set_lag")[3] == 3, "lag")
-press({ prod_ctl = "them" }); assert(called("producer.set_ctl")[3] == "them", "who runs their transport")
-s = press({ prod_ctl = "nobody" }); assert(#calls == 0, "transport: only producer or them")
-press({ prod_go = "record" }); local r = called("producer.remote")
-assert(r and r[5] == "start" and r[6] == true, "their transport: Record (Bo handed it to James)")
-press({ prod_go = "stop" }); assert(called("producer.remote")[5] == "stop", "and Stop")
-producing = "Ann"
-s = press({ prod_go = "play" }); assert(#calls == 0 and s:find("hasn't handed you", 1, true), "Ann hasn't handed over her transport: refused")
-producing = nil
-s = press({ prod_lag = 2 }); assert(#calls == 0 and s:find("not producing", 1, true), "nobody produced: refused")
-builtin = false
-s = press({ produce = "Bo" }); assert(#calls == 0 and s:find("SonoBus", 1, true), "Produce on the web goes through the studio's own live audio only")
-builtin = true
+for _, a in ipairs({ { produce = "Bo" }, { produce = false }, { prod_lag = 3 }, { prod_ctl = "them" }, { prod_go = "play" } }) do
+  s = press(a); assert(#calls == 0 and s == nil, "the producer's seat has no web route (D5): " .. next(a))
+end
 
 -- ---- the models (pure) ------------------------------------------------------------------------------------------------------------------
 local KINDS = { { "my", "My time", "t1", sonobus = true }, { "their", "Their time", "t2", builtin = true }, { "intime", "In time", "%s behind" } }
@@ -172,14 +152,8 @@ rm = webpages.rt_model({ kind = "their", offered = KINDS, b = true, their = { li
 assert(rm.their.line == "Your backing 120 ms later" and rm.their.nudge == -5 and rm.their.max == 200 and rm.choosing == nil, "Their time's line and nudge; choosing ends once a way is on")
 assert(rm.notes[1] == "slow" and rm.notes[2] == "Bo is listening to you", "the lines under the switch")
 assert(webpages.rt_model({ offered = KINDS, choosing = true }).choosing, "pick a way")
-local pm = webpages.producer_model({ who = "Bo", via = "live", lag = 5, ctl = "producer", me = "James", them = { lets = "James", armed = { "Vox" } }, lines = { { "Following Bo", "ok" } }, talking = true })
-assert(pm.who == "Bo" and pm.remote and pm.armed[1] == "Vox" and pm.lines[1].text == "Following Bo" and pm.talking and pm.min == 0.5, "producing Bo: their transport is yours")
-pm = webpages.producer_model({ who = "Ann", via = "live", ctl = "producer", me = "James", them = { lets = "" } })
-assert(not pm.remote and pm.waiting, "waiting for Ann's computer")
-assert(webpages.producer_model({ who = "Bo", via = "stamp" }).other == "stamp", "SonoBus's route: shown, its controls the panel's")
-assert(webpages.producer_model({ by = "Bo", lets_for = "Bo" }).by == "Bo" and webpages.producer_model({}) == nil, "being produced; nothing")
-local pl = webpages.play_model({ side = "", cursor = 1, rtm = rm, prod = pm, la = m, mic = { value = 1 }, produce = true })
-assert(pl.rtm == rm and pl.prod == pm and pl.la == m and pl.mic.value == 1 and pl.produce, "the play topic carries How we play")
+local pl = webpages.play_model({ side = "", cursor = 1, rtm = rm, la = m, mic = { value = 1 } })
+assert(pl.rtm == rm and pl.la == m and pl.mic.value == 1 and pl.prod == nil and pl.produce == nil and webpages.producer_model == nil, "the play topic carries How we play, no producer's seat")
 
 -- ---- the new model functions, which the panel calls too -------------------------------------------------------------------------------
 package.loaded.liveaudio, package.loaded.webcall = nil, nil
@@ -205,9 +179,6 @@ package.loaded.livex = { offered = function(k) return k end, their_on = function
   their_line = function(m, d, n) return "Your backing " .. d .. " ms later" end, THEIR_TIP = "tip" }
 package.loaded.hear = { delay = function() return 120 end }
 package.loaded.streams = { bars = function() return 2 end }
-package.loaded.producer = { who = function() return "Bo" end, via = function() return "live" end, lag = function() return 5 end, ctl = function() return "producer" end,
-  lines = function(_, n) return { { "Following " .. n, "ok" } } end, lets_for = function() return nil end, MIN_LAG = 0.5, MAX_LAG = 30,
-  has = function(list, n) return list == n end }
 rt.KINDS, kind_now = KINDS, "their"
 reaper.GetNumAudioInputs, reaper.GetPlayState = function() return 2 end, function() return 0 end
 reaper.CountTracks = function() return 0 end
@@ -215,7 +186,6 @@ reaper.GetInputChannelName = function(i) return "In " .. (i + 1) end
 local st = {}
 webpages._play_more(st, P, cfg, b)
 assert(st.rtm.on and st.rtm.kind == "their" and st.rtm.their.line == "Your backing 120 ms later" and st.rtm.their.nudge == 7, "Real time: on, Their time's line and nudge")
-assert(st.prod.who == "Bo" and st.prod.remote and st.prod.lines[1].text == "Following Bo" and st.produce, "the producer's seat: Bo handed James their transport")
 assert(type(st.la) == "table", "live audio's state (webcall.la_model)")
 assert(st.mic and #st.mic.choices == 2 and st.mic.choices[2][2] == "In 2" and st.mic.value == 0, "the talk mic: Settings' talk_input choices")
 
@@ -226,12 +196,12 @@ assert(panel:find("local RT_KINDS = rtmode.KINDS", 1, true) and src("lib/rtmode.
 assert(hear_src:find("local ok, why = page.produce(proj, cfg, b, name)", 1, true), "the panel's Produce calls page_hear.produce")
 assert(la_src:find("liveaudio.set_joined(not joined)", 1, true) and la_src:find('not liveaudio.joined() then S.why, S.code = ', 1, true), "the panel's Leave / Join, and the tick stops a computer that left")
 local pj, cj = src("lib/webui/play.js"), src("lib/webui/call.js")
-for _, w in ipairs({ "send({ rt: rtBox.checked })", "send({ rt_kind: k.id })", "send({ nudge:", "send({ produce: on ? false : x.user })", "send({ prod_lag:",
-    "send({ prod_ctl: v })", "send({ prod_go: v })", "ssTabs.act('rtc', Object.assign({ t: 'la' }, o))", "la({ k: 'join', on: !!laNow.left })",
+for _, w in ipairs({ "send({ rt: rtBox.checked })", "send({ rt_kind: k.id })", "send({ nudge:", "ssTabs.act('rtc', Object.assign({ t: 'la' }, o))", "la({ k: 'join', on: !!laNow.left })",
     "la({ k: 'solo', name: a.solo === n ? false : n })", "holdButton('Talk', { kind: 'talkback', name: n })", "{ set: { id: 'talk_input', value: v } }",
     "ssEnv.where === 'remote'" }) do
   assert(pj:find(w, 1, true), "play.js: " .. w)
 end
 assert(not pj:find("innerHTML", 1, true), "play.js: names as text")
+assert(not pj:find("send({ produce", 1, true) and not pj:find("prod_", 1, true) and not pj:find("pproduce", 1, true), "play.js: no producer's seat (D5)")
 assert(cj:find("post({ t: 'la', k: 'join', on: true })", 1, true) and cj:find("post({ t: 'la', k: 'hold', kind: 'talking', how })", 1, true), "call.js: the top bar's Join and Hold to talk")
 print("ok")

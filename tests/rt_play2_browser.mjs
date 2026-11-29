@@ -4,9 +4,9 @@
 // The harness is tests/rt_notes_browser.mjs's: the real lib/webui/index.html and page files, stand-in topics over /api/events, the actions the
 // page POSTs recorded. Chromium runs with fake media devices only (--use-fake-device-for-media-stream): no real camera or microphone, and
 // nothing reaches REAPER. Checks: the Real time switch and its ways send rt / rt_kind, Their time's nudge, live audio's Join / Leave, Mute me,
-// Deafen, push-to-talk, Hold to talk (held while pressed, then the tail), the talk mic (Settings' talk_input), Solo and Talk beside a person,
-// Produce and the producer's seat (Talk, lag, Stop, transport, their Play / Record / Stop); the top bar's Hold to talk and Join; and another
-// device's page shows it all with every control off.
+// Deafen, push-to-talk, Hold to talk (held while pressed, then the tail), the talk mic (Settings' talk_input), Solo and Talk beside a person
+// (no Produce: the producer's seat isn't ported, decision D5); the top bar's Hold to talk and Join; and another device's page shows it all
+// with every control off.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -127,8 +127,8 @@ const PLAY = { follow: false, choice: '', people: [], may: true,
   rtm: { on: true, kind: 'their', kinds: [{ id: 'their', label: 'Their time', tip: 'their tip' }, { id: 'intime', label: 'In time (NINJAM style)', tip: '2 bars behind' }],
     their: { line: 'Your backing 120 ms later: Bo arrives 120 ms late', nudge: 5, max: 200 }, notes: ['Bo is listening to you'] },
   la: LA, mic: { value: 0, choices: [[0, 'In 1'], [1, 'In 2  ·  Vox']], note: 'Your talk mic is what Vox records from.', fix: { label: 'Talk on In 3 instead', value: 2 } },
-  produce: true,
-  prod: { who: 'Bo', lag: 5, min: 0.5, max: 30, ctl: 'producer', lines: [{ text: 'Following Bo, about 5.0 s behind', level: 'ok' }], remote: true, armed: ['Vox'] } };
+  // (what an older server might still send: the page draws no producer's seat from it, D5)
+  produce: true, prod: { who: 'Bo', lag: 5, ctl: 'producer', lines: [{ text: 'Following Bo', level: 'ok' }], remote: true } };
 const PRES = { song: 'S', room: 'main', driver: 'James', people: [{ user: 'James', me: true }, { user: 'Bo' }, { user: 'Ann' }, { user: 'Eve' }], claims: [] };
 const RTC = { boot: '1', me: { user: 'James', dev: 'D' }, open: [], msgs: [], live: true, la: LA };
 const PROJECT = { engine: true, topics: { env: { v: 1, studio: 'Chilio', front: { name: 'S.rpp', project: 'S', room: 'main', live: true, shared: true } },
@@ -210,12 +210,12 @@ clear();
 await change('.pmic select', 1);
 await click('.pmicfix');
 ok(await until(() => sent((a) => a.topic === 'settings' && a.set && a.set.id === 'talk_input' && a.set.value === 1) && sent((a) => a.topic === 'settings' && a.set && a.set.value === 2)), 'a pick and the fix go through Settings’ talk_input');
-// ---- Solo, Talk and Produce beside a person ----
+// ---- Solo and Talk beside a person ----
 const row = (u) => '.pwho li:nth-child(' + (PRES.people.findIndex((x) => x.user === u) + 1) + ')';
-ok(await visible(row('Bo') + ' .psolo') && await visible(row('Bo') + ' .phold') && await visible(row('Bo') + ' .pproduce'), 'Bo: Solo, Talk, Produce');
-ok(!(await ev('!!document.querySelector(' + q(row('Eve') + ' .psolo') + ')')) && await visible(row('Eve') + ' .pproduce'), 'Eve (no live audio of hers here): no Solo or Talk');
-ok(!(await ev('!!document.querySelector(".pwho li.me .psolo, .pwho li.me .pproduce")')), 'yourself: none');
-ok(await text(row('Bo') + ' .pproduce') === 'Producing', 'producing Bo: says so');
+ok(await visible(row('Bo') + ' .psolo') && await visible(row('Bo') + ' .phold'), 'Bo: Solo, Talk');
+ok(!(await ev('!!document.querySelector(' + q(row('Eve') + ' .psolo') + ')')), 'Eve (no live audio of hers here): no Solo or Talk');
+ok(!(await ev('!!document.querySelector(".pwho li.me .psolo")')), 'yourself: none');
+ok(!(await ev('!!document.querySelector(".pproduce, .pprodrow, .pprodlines")')) && !(await text('.phow')).includes('Producing'), 'no Produce and no producer’s seat (D5), whatever the topic says');
 clear();
 await click(row('Ann') + ' .psolo');
 ok(await until(() => sentLa((a) => a.k === 'solo' && a.name === 'Ann')), 'Solo Ann sends la solo Ann');
@@ -231,28 +231,6 @@ await playv({}); // (the list is drawn again while it's held)
 await up();
 ok(await until(() => sentLa((a) => a.k === 'hold' && a.kind === 'talkback' && a.name === 'Ann' && a.how === true) && sentLa((a) => a.k === 'hold' && a.kind === 'talkback' && a.how === 'tail')),
   'Talk beside Ann: talkback held to Ann, then the tail (even after a redraw)');
-clear();
-await click(row('Ann') + ' .pproduce');
-await click(row('Bo') + ' .pproduce');
-ok(await until(() => sentPlay((a) => a.produce === 'Ann') && sentPlay((a) => a.produce === false)), 'Produce Ann sends produce: Ann; Producing Bo sends produce: false');
-// ---- the producer's seat ----
-ok((await text('.pprodlines')).includes('Following Bo') && await visible('.pprodgo'), 'Producing: its lines, and Bo’s transport');
-clear();
-await click('.pprodtalk');
-await change('.pprodrow input', 3.5);
-await click('.pprodctl input[value=them]');
-for (const g of ['play', 'record', 'stop']) await click('.pprodgo button[data-go="' + g + '"]');
-await click('.pprodstop');
-ok(await until(() => sentLa((a) => a.k === 'hold' && a.kind === 'talkback' && a.name === 'Bo' && a.how === 'latch')), 'Talk: talkback to Bo, latched');
-ok(await until(() => sentPlay((a) => a.prod_lag === 3.5) && sentPlay((a) => a.prod_ctl === 'them')), 'lag and who runs their transport');
-ok(await until(() => ['play', 'record', 'stop'].every((g) => sentPlay((a) => a.prod_go === g)) && sentPlay((a) => a.produce === false)), 'their Play / Record / Stop, and Stop producing');
-await playv({ prod: Object.assign({}, PLAY.prod, { talking: true, remote: false, waiting: true }) });
-ok(await text('.pprodtalk') === 'Talking' && !(await visible('.pprodgo')) && (await text('.pprodlines')).includes('Waiting for Bo'), 'Talking; waiting for their transport');
-clear();
-await click('.pprodtalk');
-ok(await until(() => sentLa((a) => a.k === 'hold' && a.kind === 'talkback' && a.how === false)), 'Talking: pressed again, off');
-await playv({ prod: { by: 'Bo', by_ctl: 'Bo' } });
-ok((await text('.pprodby')).includes('Bo is producing you') && !(await visible('.pprodrow')), 'being produced: says so, no producer controls');
 // ---- the top bar's Hold to talk ----
 await rtcv({});
 ok(await visible('.sscall-hold'), 'the top bar has Hold to talk');
@@ -269,7 +247,7 @@ state = { engine: true, topics: Object.assign({}, PROJECT.topics) };
 await open(REMOTE + '#session/play');
 await sleep(500);
 ok(await visible('.phow'), 'another device: How we play shows');
-const live = await ev('[...document.querySelectorAll(".phow button, .phow input, .phow select, .pwho button.psolo, .pwho button.pproduce, .pwho button.phold")].filter((e) => !e.hidden && e.getClientRects().length && !e.disabled).map((e) => e.className || e.tagName)');
+const live = await ev('[...document.querySelectorAll(".phow button, .phow input, .phow select, .pwho button.psolo, .pwho button.phold")].filter((e) => !e.hidden && e.getClientRects().length && !e.disabled).map((e) => e.className || e.tagName)');
 ok(live.length === 0, 'with every control off (' + live.join(',') + ')');
 ok((await text('.plaline')).includes('on the computer itself'), 'and says where to change it');
 

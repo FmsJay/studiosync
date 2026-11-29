@@ -131,11 +131,11 @@ function webcall.la_model()
   return ok and m or nil
 end
 -- A page's live audio press (t = "la"), from this computer's page only (webcall.page checks). k: mute / deaf / ptt (on: a boolean), join (on),
--- hold (kind "talking" or "talkback", how true = held now, "tail" = let go, "latch" = until pressed again, false = off; name: talkback's
+-- hold (kind "talking" or "talkback", how true = held now, "tail" = let go, false = off; name: talkback's
 -- bandmate), solo (name, or false: everyone). Each goes through the panel's own call (liveaudio.set / set_joined / hold, livex.set_solo) with
 -- the panel's rules: hold, talkback and push-to-talk on need the extension's gate; Solo and talkback only to a bandmate live audio knows here.
 -- -> true when done.
-local HOLD_HOW = { [true] = true, tail = "tail", latch = "latch", [false] = false }
+local HOLD_HOW = { [true] = true, tail = "tail", [false] = false }
 function webcall.la_press(a)
   local la = require("liveaudio")
   if not (la.available and la.available()) then return false end

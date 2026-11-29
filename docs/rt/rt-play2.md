@@ -18,21 +18,17 @@ get Hold to talk and Join. The panel keeps working until WP11; every press goes 
 | Talkback | **Talk** (hold) beside a person in the Play page's Who's here | `liveaudio.hold("talkback", ..., name)`; it also points the talkback key at them, as the panel's Talk does |
 | Talk mic picker | Play page | Settings' own `talk_input` row (`websettings.action`, its checks), with its note and "Talk on … instead" fix |
 | Solo | beside a person | `livex.set_solo` |
-| Producer's seat: Produce / Producing | beside a person | new `page_hear.produce` (the panel's button calls it too) |
-| Producing: lines, Talk (talkback latch), lag, Stop, who controls the transport, their Play / Record / Stop | Play page | `producer.lines`, `liveaudio.hold("talkback", "latch")`, `producer.set_lag`, `producer.stop`, `producer.set_ctl`, `producer.remote` |
-| "X is producing you" | Play page | ExtState `produced by`, `producer.lets_for` |
 
-State comes on the `play` topic (`webpages.play_model`: `rtm`, `la`, `mic`, `prod`, `produce`, `said`), built only while a page shows Play.
-Presses: `play` with `rt`, `rt_kind`, `nudge`, `produce`, `prod_lag`, `prod_ctl`, `prod_go` (`webpages.play_action`), and `rtc` with
+State comes on the `play` topic (`webpages.play_model`: `rtm`, `la`, `mic`, `said`), built only while a page shows Play.
+Presses: `play` with `rt`, `rt_kind`, `nudge` (`webpages.play_action`), and `rtc` with
 `{ t: "la", k: mute | deaf | ptt | join | hold | solo }` (`webcall.la_press`, which the top bar's Mute / Deafen already used).
 
 **Decision D2 applied:** nothing SonoBus- or NINJAM-only is ported. The web offers Their time (built in) and In time; a SonoBus way that is
 still on shows so it can be turned off. Their time's SonoBus extras (SonoBus Guest, Uncompressed from them, Measure their delay, Line up their
-takes, Use a file they recorded) and the producer's SonoBus / NINJAM routes stay the panel's. Producing through one of those shows "its
-controls are the panel's" with Stop.
+takes, Use a file they recorded) stay the panel's.
 
-**D5 note:** the parity doc recommended dropping the producer's seat ("unless someone uses it"); this task asked for it, so it is ported for
-the studio's own live audio only. Drop the Play page's producer block if D5 stands.
+**Decision D5 applied:** the producer's seat isn't ported (James accepted dropping it). A first version of this package had a Play-page
+producer block and its `play` presses; they were removed before release. The panel's own producer UI stays until WP11.
 
 ## New model functions (the panel calls them too)
 
@@ -41,7 +37,7 @@ the studio's own live audio only. Drop the Play page's producer block if D5 stan
   joins again). `liveaudio.tick` treats a computer that left like one where the studio has it off: the engine stops, its status says
   `la = "left"`, bandmates' Health reads "left live audio on their computer" (`liveaudio.THEM.left`), and `hub.NO_LA.left` keeps it from
   hosting the room's live mix. The panel's Chat > Call has Leave / Join live audio above the rest.
-- `page_hear.produce(proj, cfg, b, name)`: Produce / stop, as the panel's button did inline.
+- `page_hear.produce(proj, cfg, b, name)`: Produce / stop, as the panel's button did inline (the panel's button calls it; no web route).
 - `paneldo.ready` exported (Real time mode's getters for the tab in front).
 - `webcall.la_press`, `webcall.la_shown`; `webcall.la_model` carries talking, talkback, gate, left, solo, tb_to, peers.
 
@@ -52,9 +48,7 @@ the studio's own live audio only. Drop the Play page's producer block if D5 stan
   another device draws the block with every control disabled and "change it on the computer itself".
 - Kept rules: hold, talkback and push-to-talk on need the extension's gate; Solo and talkback only to a bandmate live audio knows here
   (`liveaudio.names`); Their time on the web needs the studio's own live audio; In time is refused without Tailscale (the panel greys it);
-  Produce only someone in this room, never yourself, only on the studio's own live audio; their transport only after their status says they
-  handed it to you (`producer.has(them.lets, me)`, the panel's check; their computer checks again with `producer.remote_ok`); `prod_ctl` only
-  `producer` / `them`; the nudge and lag clamp in `livex.set_nudge` / `producer.set_lag`; the mic picker is Settings' row with its checks.
+  the nudge clamps in `livex.set_nudge`; the mic picker is Settings' row with its checks. Hold to talk takes only held / tail / off (no latch).
 - No size limit or permission changed.
 
 ## Shared files, small edits
@@ -70,12 +64,12 @@ the studio's own live audio only. Drop the Play page's producer block if D5 stan
 
 - `tests/test_0_60_rt_play2.lua`: every `la` kind and every How we play press refused from another device with no call made; from this
   computer each goes through its call (spied) with its arguments; refusals (unknown bandmate, bad values, no gate, SonoBus's My time,
-  Their time without built-in audio, In time without Tailscale, Produce someone absent or yourself, transport not handed over, nobody
-  produced); the models (`rt_model`, `producer_model`, `la_model`, `la_shown`); `play_more` read from the modules; `liveaudio.set_joined`,
+  Their time without built-in audio, In time without Tailscale, a latch); the producer's presses have no route (D5); the models (`rt_model`,
+  `la_model`, `la_shown`); `play_more` read from the modules; `liveaudio.set_joined`,
   `page_hear.produce`, `hub.NO_LA.left`; the panel's and pages' wiring.
-- `tests/rt_play2_browser.mjs` (stand-in server, headless Chromium, fake media devices only): 49 checks, every control above renders and
+- `tests/rt_play2_browser.mjs` (stand-in server, headless Chromium, fake media devices only): 41 checks, every control above renders and
   sends its press; Hold to talk sends "held" while pressed and the tail after, also when the list is redrawn mid-hold; left shows Join in the
-  page and the top bar; an older extension hides Hold to talk; another device's page has every control disabled. `rt_ui6`, `rt_ui9`,
+  page and the top bar; an older extension hides Hold to talk; no Produce or producer's seat is drawn even if a topic carries one; another device's page has every control disabled. `rt_ui6`, `rt_ui9`,
   `rt_askweb` and `rt_ui1` browser tests still pass.
 - `tests/test_0_60_rt_nohold.lua` allows webcall's `a.k == "hold"` (live audio's Hold to talk, not Hold my changes).
 - `python tests/run.py --no-luals`: fails 0.
@@ -97,8 +91,7 @@ talkback are never pressed live, since a held talk opens the mic even while mute
 
 ## Untested / left
 
-- Not run live (James runs lkrt). Hold to talk, talkback, Solo and Produce aren't live-checked: they need a real voice path or a second
-  person recording; offline and browser tests cover their presses.
+- Not run live (James runs lkrt). Hold to talk, talkback and Solo aren't live-checked: they need a real voice path; offline and browser tests cover their presses.
 - Talk mic: a page pick goes through Settings, so its "said" line shows on Settings, not the Play page (the Play page redraws with the new pick).
 - The panel's per-person **volume / mute** and the jitter buffer stay in mixer.js / the panel (not part of WP4).
 - Show who's away, dry/wet takes: other packages.
