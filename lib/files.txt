@@ -1,4 +1,4 @@
-version 0.66.4
+version 0.66.5
 StudioSync - Autostart.lua	25920	44dab1d13db1e8d5
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	28530	69861b104a44a33e
@@ -31,7 +31,7 @@ lib/ai.lua	41233	07f9d72ca8940838
 lib/alerts.lua	4108	92d3618fe772d5a2
 lib/api.lua	7417	dfb073705ab490d3
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	134022	f8a562d9d72084c3
+lib/band.lua	134022	3baf21fe6b1d3e3a
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -76,7 +76,7 @@ lib/hub.lua	56682	8da3bc344e30953a
 lib/invite.lua	34746	431cd5fa626193fe
 lib/jam.lua	31631	061641a75a1946ed
 lib/joinboot.lua	29316	7d83b15ce7861a95
-lib/joins.lua	31608	bf2347534cd23584
+lib/joins.lua	32016	48c4cc8f6c3a021a
 lib/json.lua	6189	fd48819874e30f3e
 lib/judge.lua	16206	1bcd0793d146bbe8
 lib/latency.lua	5650	05da3d93114a16a9
@@ -203,7 +203,7 @@ sha256 e027eeddfeda5a1e8847b05b9df78fd49e67c138a1b76d6fcae02dfe59c8ee34 lib/ai.l
 sha256 9178f966b2a5be07cc7a72c3595717685029776292d2c0a0a4228fe6caef4277 lib/alerts.lua
 sha256 c928a94f333dc30fb0531dedf0805f7a634e012d2b5350187fbd59d152413211 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 2c22f9339dec7e9ebc6d28d13ae064eb755e9908ea5c88769d1d8be0cd547e6f lib/band.lua
+sha256 11ef1ce7a7ff5c8ab50e82788adc96166c4e9163fd677fed691022639e2b4dc0 lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
@@ -248,7 +248,7 @@ sha256 39a90571118fef596d6fb4262fa5f2c01c3aed857762867e97c0fdf1d427caf0 lib/hub.
 sha256 4efaa8c4e9219fea50437e4b50795dc335ba196e1ede91ccc838b39f483bf91f lib/invite.lua
 sha256 adad262a78d2958837c3a3a0bf46e1f55c453d99e63f91aaae3816b1f00c1a9c lib/jam.lua
 sha256 f4ed621b34c47cfdbe8a7eeca2108e4cb0c733b22e8bb41ecc59ba5a9df92dfb lib/joinboot.lua
-sha256 b2112dc36d13ac0d58fd42ea45bee4fd0cb80bedd736574fad2423ec47bcabad lib/joins.lua
+sha256 610d012fc0f3d4e9b4c32822f487cc50b2b6f065e952ae34f6aedf38a8e24495 lib/joins.lua
 sha256 47fb2dd41a8eb0c62a98847dd3de2f430e14ba60411b2c29d1cba31c3579f19c lib/json.lua
 sha256 5888a4f22e3d2ba1edccd9dfe2dea8292d591ecb4dafc8c36f9419b43df28b96 lib/judge.lua
 sha256 39b2f16579ac4c442ad7f694b8fea0db8e154cd3b417acec958025c6edc870a8 lib/latency.lua
