@@ -179,6 +179,14 @@ assert(hs.frames[3].i[1][6] == 3 and hs.frames[3].i[1][5] == 1, "notes edited in
 assert(hs.frames[4].g[1] == 0, "then deleted")
 assert(hs.frames[1].ta[1] == 0 and hs.tracks[1][1] == "Drums", "the track appears (its oid's case doesn't matter)")
 assert(#wh.build({}, nil).frames == 0, "nothing yet")
+-- (rt-webchecks) a marker or region is an object of its own since rt-sync3a (oid K-..., lib/marks.lua): it read as a track's part, and made a
+-- lane "(unnamed)" for each marker that never went, deleted or not (17 phantom lanes on the laptop's History, live check wcdraw d9)
+local mk = { short[1], short[2],
+  { type = "obj", kind = "obj", obj = "marker", oid = "K-A-7", rev = 1, name = "Verse", user = "A", time = at(base + 8), id = "5", state = { name = "Verse", pos = 4 } },
+  { type = "obj", kind = "obj", obj = "marker", oid = "K-A-7", rev = 2, gone = true, user = "A", time = at(base + 9), id = "6" } }
+local hm = wh.build(mk, function(e) return e.id == "2" and { len = 4, midi = true } or nil end)
+assert(#hm.tracks == 1 and hm.tracks[1][1] == "Drums", "a marker makes no lane: " .. #hm.tracks .. " tracks")
+assert(hm.frames[3].n == 1 and next(hm.frames[3].ta or {}) == nil, "its change is counted, as Tempo and markers, and adds no track")
 
 -- ---- a slice of a real room's formats (Cross Test, 2026-11-18 to 20): deletions, late edits, re-made tracks, fixed lanes ------------------
 -- Event files as mirror sync writes them (a track's state is a table, an item's the chunk text with BANDLANE), read through wh.detail as the

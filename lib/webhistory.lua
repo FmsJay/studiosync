@@ -68,6 +68,7 @@ local function what(e)
   if k == "obj" then
     if e.obj == "item" then return "item" end
     if e.obj == "track" then return "track" end
+    if e.obj == "marker" then return "time" end -- (a marker or region, an object since rt-sync3a: it made a lane of its own. rt-webchecks)
     return "part"
   end
   if k == "edit" or k == "delete" or k == "undelete" or k == "midi" then return "litem" end -- (before mirror sync: takes by their id)
