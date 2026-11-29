@@ -84,8 +84,10 @@ function LV.restore_studio()
 end
 -- Open the studio's song in a tab of its own, as the panel's Projects page and the web page do (Open session, quietly: its boxes go to the log).
 function LV.open_song(song)
-  if LV.proj(song) then return "open already" end
+  -- (the test studio current even when the song is open already: closing another test song puts the desktop back in Chilio's, and the sets
+  -- that read band.settings() then looked in the wrong studio: sync2i's Undo found no changes, 11-28)
   LV.use_studio()
+  if LV.proj(song) then return "open already" end
   reaper.SetExtState("BandSync", "open project", song .. "|main", false)
   reaper.SetExtState("BandSync", "open quiet", "1", false)
   reaper.DeleteExtState("BandSync", "open said", false)

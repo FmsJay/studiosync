@@ -292,7 +292,7 @@ do
   local allowed = {
     ["lib/mirror.lua"] = { 'if select(2, reaper.GetProjExtState(proj, B.SECTION, "hold")) ~= "" then', 'reaper.SetProjExtState(proj, B.SECTION, "hold", "")' },
     ["lib/api.lua"] = { 'api.KINDS = {', 'api.VERBS = {' }, -- (the API's lists never lose a name)
-    ["StudioSync - Panel.lua"] = { 'elseif want == "hold" then' }, -- (the old verb only says it's gone)
+    ["lib/paneldo.lua"] = { 'elseif want == "hold" then' }, -- (the old verb only says it's gone; moved from the panel by WP1, rt-onepanel1)
   }
   local found = {}
   for _, path in ipairs(list) do
