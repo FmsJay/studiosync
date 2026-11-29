@@ -175,6 +175,7 @@ local function loop_body()
     if (fn or ""):find("bandsync-render", 1, true) then return "stop" end
   end
   lobby_ok = true -- (not the hidden renderer: it may answer the web UI)
+  band.try("paneldo.unhomed", require("paneldo").unhomed) -- (a script's request with no studio project in front: dropped. lib/paneldo.lua, rt-onepanel1)
   if not keys_set then -- (Ctrl+Z never rolls back a bandmate's work: lib/undo.lua. Not in the hidden renderer, above)
     keys_set, BANDSYNC_AUTOSTART_STARTED = true, true
     band.try("undo.auto_keys", require("undo").auto_keys, dir)

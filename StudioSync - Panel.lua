@@ -585,25 +585,8 @@ end
 local bar_of = together.bar_of -- "5", or "5 beat 3" off the bar line (lib/together.lua: the web UI's Play page says it the same way)
 
 -- What a track is called for ownership: a "(MIDI)" copy track and a "(studio)" mirror belong to their part.
-local function part_name(tr)
-  local m = band.track_ext(tr, "band_midi_track")
-  return m ~= "" and m or sync.base_name(select(2, reaper.GetTrackName(tr)))
-end
-local function claim(tracks, regions)
-  local c, why = sync.my_claims(cfg, b.song, b.room)
-  if not c then return band.msg(why) end
-  c.tracks, c.regions = c.tracks or {}, c.regions or {}
-  local function add(list, name)
-    for _, n in ipairs(list) do if n:lower() == name:lower() then return end end
-    list[#list + 1] = name
-  end
-  for _, n in ipairs(tracks) do add(c.tracks, n) end
-  for _, n in ipairs(regions) do add(c.regions, n) end
-  -- (claimed by hand: lasting, even if it was one of your auto-claims. lib/claimask.lua, rt-claims)
-  for _, n in ipairs(tracks) do if c.auto then c.auto["tracks:" .. n:lower()] = nil end end
-  for _, n in ipairs(regions) do if c.auto then c.auto["regions:" .. n:lower()] = nil end end
-  sync.set_claims(cfg, b.song, b.room, c)
-end
+local part_name = require("paneldo").part_name -- (lib/paneldo.lua: Live sync's claim from the radial menu and actions uses the same)
+local function claim(tracks, regions) return require("paneldo").claim(cfg, b, tracks, regions) end
 
 local function section_sync()
   ImGui.SeparatorText(ctx, "Sync")
@@ -1089,9 +1072,7 @@ local function section_claims()
 end
 
 -- A change in words, its positions as bars ("to bar 9 beat 3", not "to 20.50 s", which also broke mid-number when wrapped).
-local function describe(e)
-  return (recall.describe(e):gsub("( [at][to]?) (%d+%.%d+) s", function(w, n) return w .. " bar " .. bar_of(tonumber(n)) end))
-end
+local describe = require("paneldo").describe
 -- The Restore page: lib/page_restore.lua (set up with ui.env, below).
 local restore = require("page_restore")
 local function combo(label, cur, list, tip)
@@ -1151,46 +1132,18 @@ local setup = require("setup")
 local page_play = require("page_play")
 
 -- Real time: SonoBus joins the band's group by itself (StudioSync writes it into SonoBus's state).
-local sb_link
+local rtmode = require("rtmode") -- (Real time mode's switch and ways: Live sync carries out the radial menu's too. rt-onepanel1)
 local function sonobus_open()
   local link, m, i = setup.sonobus(cfg, b, proj, true)
   if not link then return band.msg(m) end
-  sb_link = link
+  rtmode.sb_link = link
   reaper.TrackFX_Show(m, i, 3)
 end
 
 -- Real time mode: the one switch for playing together. Real time (SonoBus, set up for the band's group) plus side by side
 -- with no lag: whoever presses play, stop or record, everyone follows at the same spot and hears it at once; what
 -- they record shows on your timeline as they play (MIDI notes) and lands as a take when they stop.
-local function same_room_on()
-  local sb_on, sm, si = live.sonobus_online(proj)
-  return sb_on and live.rt_flag(proj), sm, si -- (its own flag: lib/live.lua rt_flag)
-end
-local function set_same_room(v)
-  local _, sm, si = same_room_on()
-  if v then
-    -- (one or the other: both send your mix, so with both on everyone heard you twice, live and again bars later, and following
-    -- each other wants 0 bars behind for one and an interval for the other. James, 0.59.4)
-    if b and live.ninjam_master(proj) and not page_play.time_sync(false) then return end -- (Time-sync, or Jam from Play/Jam) -- (it didn't go off: not both. Review, 0.59.8)
-    reaper.SetProjExtState(proj, band.SECTION, "rt talk only", "")
-    local link, why = setup.sonobus(cfg, b, proj, true)
-    if not link then return band.msg(why) end
-    sb_link = link
-    reaper.SetProjExtState(proj, band.SECTION, "rt", "1")
-    reaper.SetProjExtState(proj, band.SECTION, "side", "0")
-    reaper.SetExtState(band.SECTION, "live began " .. tostring(proj), "1", false) -- (Live sync starting later leaves it on: review, 0.59.9)
-    band.log("Real time mode on: you hear everyone, and play, stop and record go to everyone")
-  else
-    reaper.SetProjExtState(proj, band.SECTION, "rt", "0")
-    require("page_hear").set_their_time(proj, false) -- (your backing on time again: the delay was for Their time)
-    if sm and select(2, reaper.GetProjExtState(proj, band.SECTION, "call")) == "1" then
-      reaper.SetProjExtState(proj, band.SECTION, "rt talk only", "1") -- (the call stays: SonoBus now carries only the talk mic. 0.59.6)
-      live.rt_sends(proj)
-    elseif sm and not live.sonobus_wanted(proj) then reaper.TrackFX_SetOffline(sm, si, true) end -- (a listener, Solo, producing: it stays)
-    reaper.SetProjExtState(proj, band.SECTION, "side", "")
-    band.log("Real time mode off: changes still sync, but you don't hear each other live")
-  end
-end
+local same_room_on, set_same_room = rtmode.same_room_on, rtmode.set_same_room -- (lib/rtmode.lua)
 -- The call (Chat > Call): Talk to everyone through SonoBus, on its own, whatever Real time mode and Time-sync are doing (James, 0.59.6:
 -- "they just shouldn't be mutually exclusive... real-time mode on and talk/call on separately"). Without Real time mode, SonoBus carries
 -- only the talk mic.
@@ -1217,7 +1170,7 @@ function ui.set_call(v)
   if not same_room_on() then reaper.SetProjExtState(proj, band.SECTION, "rt talk only", "1") end
   local link, why = setup.sonobus(cfg, b, proj, true)
   if not link then reaper.SetProjExtState(proj, band.SECTION, "rt talk only", ""); return band.msg(why) end
-  sb_link = link
+  rtmode.sb_link = link
   reaper.SetExtState(band.SECTION, "live began " .. tostring(proj), "1", false)
   reaper.SetProjExtState(proj, band.SECTION, "call", "1")
   live.rt_sends(proj)
@@ -1526,63 +1479,13 @@ local RT_KINDS = {
   { "their", "Their time", require("livex").THEIR_TIP, builtin = true }, -- (on the studio's own live audio: lib/livex.lua, rt-sonox)
   { "intime", "In time (NINJAM style)", "Recommended. Everyone plays to their own copy of the project: you follow whoever plays, and what they record reaches you %s behind, in time with the project. Built in, no NINJAM server. For playing along to a take. The bars behind: Settings > Options, Parts play. Talk: Chat > Call." },
 }
-function ui.rt_kind()
-  if page_play.time_sync_on() then return "timesync" end
-  if same_room_on() then return require("page_hear").their_time_on(proj) and "their" or "my" end
-  if b and require("livex").their_on(proj) then return "their" end -- (built in: rt-sonox)
-  if b and require("streams").in_time_on(proj) then return "intime" end
-  return nil
-end
+function ui.rt_kind() return rtmode.kind() end -- (lib/rtmode.lua)
 local rt_choosing -- (the switch on with no way picked yet: the three show, nothing's on till one is. 0.59.27)
-function ui.set_rt_kind(kind) -- nil: off
-  local now = ui.rt_kind()
-  if kind == now then return end
-  if now == "intime" then require("streams").set_in_time(proj, false) end -- (one way at a time)
-  if now == "their" and require("livex").their_on(proj) then require("livex").set_their(proj, false); now = "their_live" end
-  if kind == "their" and live.builtin_audio(cfg.root) and not same_room_on() then -- (Their time on the studio's own live audio: rt-sonox)
-    if not b then return band.msg("Their time needs a studio project open.") end
-    if now == "timesync" and not page_play.time_sync(false) then return end
-    local ok, why = require("livex").set_their(proj, true)
-    if not ok then band.msg(tostring(why)) end
-  elseif kind == "timesync" then
-    if not b then return band.msg("Time-sync needs a studio project open.") end
-    if same_room_on() then set_same_room(false) end
-    page_play.time_sync(true)
-  elseif kind == "intime" then
-    if not b then return band.msg("In time needs a studio project open.") end
-    if same_room_on() then set_same_room(false) end
-    if now == "timesync" and not page_play.time_sync(false) then return end
-    require("streams").set_in_time(proj, true)
-  elseif kind then
-    if not same_room_on() then set_same_room(true) end
-    if same_room_on() then require("page_hear").set_their_time(proj, kind == "their") end -- (not if it didn't come on: review, 0.59.8)
-  elseif now == "timesync" then page_play.time_sync(false)
-  elseif now ~= "intime" and now ~= "their_live" then set_same_room(false) end
-  -- (kept once it's on: a Time-sync that failed, with no Tailscale, was kept, tried again at every press of the switch, and My time never came
-  -- back from Home. Onboarding review, 0.59.9)
-  if kind and ui.rt_kind() == kind then
-    reaper.SetProjExtState(proj, band.SECTION, "rt kind", kind)
-    reaper.SetExtState(band.SECTION, "rt kind last", kind, true) -- (the last way picked, for a song that has none yet: 0.59.27)
-  end
-  rt_choosing = nil
-end
--- The Real time switch (Home, the radial menu): the way picked last, or My time when that one doesn't come on.
+function ui.set_rt_kind(kind) if rtmode.set_kind(kind) then rt_choosing = nil end end -- nil: off
+-- The Real time switch (Home): the way picked last, or My time when that one doesn't come on; none picked before: the three show to pick from.
 function ui.rt_switch(v)
-  if not v then return ui.set_rt_kind(nil) end
-  -- (the way picked last: this song's, else the last picked anywhere; never picked, none: the three show and you pick. James, 0.59.27)
-  local last = select(2, reaper.GetProjExtState(proj, band.SECTION, "rt kind"))
-  if last == "" then last = reaper.GetExtState(band.SECTION, "rt kind last") end
-  if last == "timesync" then last = "intime" end -- (Home's in-time way is built in now: rt-audit §2)
-  local builtin = live.builtin_audio(cfg.root)
-  if builtin and last ~= "their" then last = "intime" end -- (the studio's own live audio carries the sound: In time, or its Their time. rt-audit §1, rt-sonox)
-  if last == "" or (last == "intime" and not b) then
-    rt_choosing = true
-    band.log("Real time mode: pick My time, Their time or In time on Home (none was picked before)") -- (from the radial menu, nothing showed)
-    return
-  end
-  local want = last
-  ui.set_rt_kind(want)
-  if want ~= "my" and not builtin and not ui.rt_kind() then ui.set_rt_kind("my") end
+  local r = rtmode.switch(v)
+  if r == "choose" then rt_choosing = true elseif r then rt_choosing = nil end
 end
 local function home_play()
   local kind = ui.rt_kind()
@@ -1727,7 +1630,7 @@ local function home_who()
   if ImGui.SmallButton(ctx, "Invite a SonoBus guest") then
     local link, why = setup.sonobus(cfg, b, proj, true)
     if not link then band.msg(why) else
-      sb_link = link
+      rtmode.sb_link = link
       if not same_room_on() then set_same_room(true) end
       require("guest").set(proj, true)
       local info = band.info(cfg.root)
@@ -1853,29 +1756,9 @@ local function home_who()
 end
 -- Local mixing: your faders and pan stay yours (not sent, not overwritten). Off again: adopt the band's mix, or
 -- send yours.
-function ui.keep_local()
-  local list = {}
-  for i = 0, reaper.CountSelectedTracks(proj) - 1 do list[#list + 1] = reaper.GetSelectedTrack(proj, i) end
-  if #list == 0 then return band.msg("Select the tracks you want to keep on this computer first.") end
-  local n, shared, kept, helpers = require("mirror").keep_local(proj, list)
-  if helpers > 0 and n == 0 and shared == 0 then return band.log("those are StudioSync's own tracks on this computer: they never go out anyway") end
-  if n > 0 then band.log(kept and (n .. " track(s) stay on this computer: nothing on them goes to the others") or (n .. " track(s) shared with the others again")) end
-  if shared > 0 then band.msg(shared .. " of them already went to the others (or are a folder whose tracks aren't all selected), so they stay shared: made local they'd vanish for everyone.\n\n" ..
-    "To keep a copy of your own, duplicate the track and keep the copy local.") end
-end
--- (ui.set_local_mix: the switch, and the bindable action through "panel do")
-function ui.set_local_mix(v)
-  if v then reaper.SetProjExtState(proj, band.SECTION, "local_mix", "1"); require("mirror").begin_local_mix(proj); band.log("Local mixing is on: your faders and pan stay yours")
-  else
-    -- (named choices: as Yes/No, "No" sent your faders and pan to every bandmate: review, 2026-10-31)
-    local take, send = "Use the studio's mix (your faders and pan follow theirs again)", "Send my faders and pan to everyone (the tracks I may change)"
-    local r = band.pick({ "#Local mixing off: whose mix?", take, send, "Cancel (keep Local mixing on)" })
-    if r == take or r == send then
-      require("mirror").end_local_mix(proj, cfg, b.song, b.room, r == take)
-      reaper.SetProjExtState(proj, band.SECTION, "local_mix", "")
-    end
-  end
-end
+function ui.keep_local() return require("paneldo").keep_local(proj) end -- (lib/paneldo.lua: the bindable action's too)
+-- (ui.set_local_mix: the switch; the bindable action is Live sync's, lib/paneldo.lua)
+function ui.set_local_mix(v) return require("paneldo").set_local_mix(proj, cfg, b, v) end
 local function local_mix_row()
   local on = select(2, reaper.GetProjExtState(proj, band.SECTION, "local_mix")) == "1"
   local ch, v = switch_row("##localmix", "Local mixing (your faders and pan stay yours)", on, "Nobody else's faders and pan reach you, and yours don't go out. Also as the action StudioSync - Local mixing.")
@@ -1992,7 +1875,7 @@ function ui.away()
     ImGui.SameLine(ctx, 0, 8)
     if ImGui.SmallButton(ctx, "See what changed##away") then
       require("page_restore").show_since(a.since)
-      reaper.SetExtState(band.SECTION, "panel do", "history", false)
+      reaper.SetExtState(band.SECTION, "panel show", "history", false)
     end
     ImGui.SetItemTooltip(ctx, "Restore's list of changes, only what the others did since you were last here. Click one, then Go to it.")
   end
@@ -3065,12 +2948,7 @@ function F.top_bar()
     for _, x in ipairs(ui.MODE_INFO) do if x[1] == m then said = x[3] end end
     ImGui.SetItemTooltip(ctx, "The driver's play, stop and place in the project go to whoever follows the driver. Who changes what:\n" .. said)
   end
-  -- (no buttons for these: Ctrl+Z and Ctrl+Shift+Z do it, and Edit > Undo: Live sync steps in. The radial menu still asks for them here.)
-  local function undo_redo(redo) -- (lib/undo.lua: the same as the StudioSync - Undo / Redo actions, but always asks)
-    local res, why = require("undo").step(proj, cfg, b, redo, { ask = true, describe = describe })
-    if res then band.log(res) elseif why then require("undo").say(why) end -- (no modal box: rt-fix9)
-    restore.refresh_soon()
-  end
+  -- (no buttons for Undo / Redo: Ctrl+Z and Ctrl+Shift+Z do it, and Edit > Undo: Live sync steps in. The radial menu's are Live sync's: lib/paneldo.lua)
   local tabs_below = false
   if wide then -- the pages, in the bar
     -- (a docker that isn't the whole width, the mixer beside it: they ran off the right, Settings with them. Then under the bar, as when
@@ -3178,10 +3056,10 @@ function F.top_bar()
     ImGui.PopStyleVar(ctx)
     ImGui.SetCursorPosX(ctx, 16)
   end
-  return { wh = wh, compact = compact, fh = fh, nav_item = nav_item, y0 = y0, undo_redo = undo_redo, toast_place = toast_place }
+  return { wh = wh, compact = compact, fh = fh, nav_item = nav_item, y0 = y0, toast_place = toast_place }
 end
 function F.bars(t)
-  local wh, compact, fh, nav_item, y0, undo_redo, toast_place = t.wh, t.compact, t.fh, t.nav_item, t.y0, t.undo_redo, t.toast_place
+  local wh, compact, fh, nav_item, y0, toast_place = t.wh, t.compact, t.fh, t.nav_item, t.y0, t.toast_place
   -- what StudioSync just did, under the bar for a few seconds (actions used to report only to the Console)
   local log = band.activity()
   local newest = log[1]
@@ -3295,36 +3173,17 @@ function F.bars(t)
   end
 end
 function F.page(t)
-  local wh, compact, fh, nav_item, y0, undo_redo, toast_place = t.wh, t.compact, t.fh, t.nav_item, t.y0, t.undo_redo, t.toast_place
+  local wh, compact, fh, nav_item, y0, toast_place = t.wh, t.compact, t.fh, t.nav_item, t.y0, t.toast_place
   ui.asked_page()
   restore.flash_tick() -- (Restore's Go to it: what a change touched blinks a moment)
-  local want
-  want = reaper.GetExtState(band.SECTION, "panel do") -- a choice from the radial menu
-  if want == "" then want = require("api").take_request() or "" end -- (a script's, through the API: lib/api.lua)
+  -- (the radial menu's, the bindable actions' and the API's requests are Live sync's, panel or not: lib/paneldo.lua. The panel only shows a page
+  -- for one where the web view couldn't open, and for its own See what changed. rt-onepanel1)
+  local want = reaper.GetExtState(band.SECTION, "panel show")
   if want ~= "" then
-    reaper.DeleteExtState(band.SECTION, "panel do", false)
-    if want == "undo" or want == "redo" then undo_redo(want == "redo")
-    elseif want == "realtime" and b then -- (as the switch does: the way picked last, or off. Review, 0.59.8)
-      ui.rt_switch(not ui.rt_kind())
-    elseif want == "chat" then page = "Chat"
+    reaper.DeleteExtState(band.SECTION, "panel show", false)
+    if want == "chat" then page = "Chat"
     elseif want:match("^history") then page = "Restore"
-    elseif want:match("^restore ") then page = "Restore"; restore.open_version(want:sub(9)) -- (the web UI's Song history: that version's row opened, its buttons ask as ever)
-    -- (the bindable actions, power-user review 0.58.62: each does what its control on the panel does)
-    elseif want == "hold" then -- (the API's old verb, or a key bound to the old action: rt-nohold)
-      band.log("Hold my changes was removed: to try something without the others getting it, test in a side room (Rooms)")
-    elseif want == "localmix" then ui.set_local_mix(select(2, reaper.GetProjExtState(proj, band.SECTION, "local_mix")) ~= "1")
-    elseif want == "claim" and who and who.mode == "admins" and not require("groups").may_manage(cfg.root, cfg.user) then
-      band.msg("Admins only here: an admin can give you tracks to work on.") -- (as the panel hides its button: Review, 0.58.67)
-    elseif want == "claim" then
-      local list = {}
-      for i = 0, reaper.CountSelectedTracks(proj) - 1 do list[#list + 1] = part_name(reaper.GetSelectedTrack(proj, i)) end
-      if #list == 0 then band.msg("Select the tracks you want to own first.") else claim(list, {}); band.log("claimed " .. table.concat(list, ", ")) end
-    elseif want == "keeplocal" then ui.keep_local()
-    elseif want == "takecontrol" then dofile(dir .. "/StudioSync - Take control.lua")
-    elseif want:match("^timesync") and b then -- ("timesync" flips it; "timesync on" / "timesync off": a script's, or an action. 0.59.1)
-      local on = want == "timesync on" or (want == "timesync" and not page_play.time_sync_on())
-      if on ~= page_play.time_sync_on() then page_play.time_sync(on) end
-    elseif want:match("^chat ") and b then require("page_chat").post(cfg, b, (want:sub(6, 505):gsub("%c", " "))) end -- (a script's: one line, 500 characters. Security review, 0.58.67)
+    elseif want:match("^restore ") then page = "Restore"; restore.open_version(want:sub(9)) end -- (the web UI's Song history: that version's row opened, its buttons ask as ever)
   end
   if ui.short then ImGui.PushStyleVar(ctx, ImGui.StyleVar_ItemSpacing, 8, 1) end
   ImGui.Separator(ctx)
@@ -3466,10 +3325,6 @@ function ui.frame_lobby()
   ui.sync_problem()
   tools.join_requests(ctx, ImGui)
   tools.invite_popup(ctx, ImGui)
-  do -- (a script's request with no studio project in front: said and dropped, not done to whichever project opens next. Review, 0.58.67)
-    local r = require("api").take_request()
-    if r then band.log("a script asked StudioSync for '" .. r:sub(1, 40) .. "', but no studio project is in front: nothing done") end
-  end
   ImGui.Separator(ctx)
   ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, 16, 12)
   local setup_key = "setup " .. tostring(page)
@@ -3498,8 +3353,9 @@ for k, v in pairs({ combo = combo, describe = describe, local_time = local_time,
 restore.init(ui.env)
 page_rooms.init(ui.env)
 for k, v in pairs({ same_room_on = same_room_on, set_same_room = set_same_room, sonobus_open = sonobus_open, bar_of = bar_of, check = check,
-    sb_link = function() return sb_link end }) do ui.env[k] = v end
+    sb_link = function() return rtmode.sb_link end }) do ui.env[k] = v end
 page_play.init(ui.env)
+rtmode.init(ui.env)
 local function frame()
   if b and cfg then recall.warm(cfg, b.song, b.room, 0.004, page ~= "Restore" and page ~= "Chat") end -- (relisted only where it's shown: 0.59.14, review)
   if reaper.time_precise() - last > 1.5 or reaper.EnumProjects(-1) ~= proj then
@@ -3794,8 +3650,8 @@ local function loop_body()
   end
   local minimized = reaper.GetExtState(band.SECTION, "panel minimized") ~= ""
   -- (a request from outside opens it: the box doesn't run the pages, so a script's or an action's request waited until someone clicked the box.
-  -- band.panel_do unfolds it too; this covers anything that only asks. 0.59.37)
-  if minimized and (reaper.GetExtState(band.SECTION, "panel do") ~= "" or require("api").pending()) then ui.set_minimized(false); minimized = false end
+  -- band.panel_show unfolds it too; this covers anything that only asks. 0.59.37. Requests are Live sync's now, only a page shown is the panel's: rt-onepanel1)
+  if minimized and reaper.GetExtState(band.SECTION, "panel show") ~= "" then ui.set_minimized(false); minimized = false end
   local visible, open = false, true
   -- (the system frame is the panel's: the box and strip went out with one too. James, 0.58.98)
   ImGui.SetConfigVar(ctx, ImGui.ConfigVar_ViewportsNoDecoration, (native and not minimized) and 0 or 1)

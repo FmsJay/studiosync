@@ -1,8 +1,8 @@
 -- @description StudioSync: radial menu at the mouse (undo, restore, take control, Real time mode, chat)
 -- A ring of StudioSync's everyday moves that pops up where the mouse is: bind it to a key or a mouse button
 -- (Actions list > "StudioSync - Radial menu" > Add shortcut). Point at a slice to read what it does, click it to do it;
--- Esc, a click anywhere else, or the shortcut again closes it. The panel does the work (it opens if it was closed),
--- so every choice asks first exactly as its button there does.
+-- Esc, a click anywhere else, or the shortcut again closes it. Live sync does the work, the panel open or not (lib/paneldo.lua),
+-- so every choice asks first exactly as its control does; Restore… and Chat open the web view on that page.
 local dir = debug.getinfo(1, "S").source:match("^@?(.*)[/\\]")
 package.path = dir .. "/lib/?.lua;" .. package.path
 local band = require("band")

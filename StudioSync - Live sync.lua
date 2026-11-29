@@ -1274,6 +1274,7 @@ local function tick_body() -- returns true to keep going
   sub_lap("start/hops")
   if sub_due(sub_at, "claimask", tnow) then band.try("claimask.tick", require("claimask").tick, proj, cfg, b) end -- (asks: the panel's answers, ones run out; auto-claims gone idle. lib/claimask.lua, rt-claims)
   sub_lap("start/claimask")
+  band.try("paneldo.tick", require("paneldo").tick, proj, cfg, b, dir) -- (the radial menu's, the bindable actions' and scripts' requests, panel or not: lib/paneldo.lua, rt-onepanel1)
   band.try("webui.tick", require("webui").tick, proj, cfg, b, live_handlers) -- (the web UI: who's here, claims and chat for the browser, its chat sends. lib/webui.lua, James, rt)
   sub_lap("start/webui")
   band.try("hub.tick", require("hub").tick, proj, cfg, b) -- (who's the studio's hub and this song's; the song hub's restore points while idle. lib/hub.lua, James, rt)

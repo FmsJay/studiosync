@@ -331,11 +331,11 @@ said = dawview.action("P1", cfg, b, { play = "start" })
 assert(started_ev and started_ev.type == "start" and started_ev.pos == 2 and started_ev.countin == 2 and started_ev.lead == "James", "the driver: Play together from the edit cursor")
 dawview.action("P1", cfg, b, { play = "stop" })
 assert(started_ev.type == "stop", "Stop together")
--- Restore: handed to the panel, never done here
+-- Restore: handed to History > Versions (lib/paneldo.lua), never done here
 said = dawview.action("P1", cfg, b, { restore = "nope.json" })
 assert(#panel == 0 and said:find("isn't here"), "a version that isn't listed: nothing")
 said = dawview.action("P1", cfg, b, { restore = "v1.json" })
-assert(#panel == 1 and panel[1][2] == "restore v1.json" and said:find("Restore page"), "a listed one: the panel's Restore page opens on it")
+assert(#panel == 1 and panel[1][2] == "restore v1.json" and said:find("History > Versions"), "a listed one: History > Versions opens")
 -- after the page stops asking: nothing more built
 clock = clock + dawview.WANT_FOR + 1
 pubs, cc = {}, 9

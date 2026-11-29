@@ -533,11 +533,12 @@ function dawview.action(proj, cfg, b, a)
     return "Stop together, from the web page"
   end
   if d.restore then
-    -- (never restored from here: the panel's Restore page opens on that version, and its own buttons ask as they always do)
+    -- (never restored from here: History > Versions opens (the panel's Restore page on that version without the web view: lib/paneldo.lua), and
+    -- its own buttons ask as they always do)
     for _, v in ipairs(require("recall").list(cfg, b.song, b.room)) do
       if v.file == d.restore then
         band.panel_do(scripts_dir(), "restore " .. v.file)
-        return "the web page asked to restore '" .. tostring(v.label) .. "': it's open on the panel's Restore page, to confirm there"
+        return "the web page asked to restore '" .. tostring(v.label) .. "': it's under History > Versions, to confirm there"
       end
     end
     return "the web page asked to restore a version that isn't here"

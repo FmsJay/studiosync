@@ -1,7 +1,7 @@
 -- @description StudioSync: claim the selected tracks (only you change them)
 -- The selected tracks become yours, as Home > Claims > Claim selected tracks does.
--- Bind it to a key (Actions list > "StudioSync - Claim selected tracks" > Add shortcut) or a toolbar button. The panel does it (it opens if it was closed),
--- exactly as its control there does.
+-- Bind it to a key (Actions list > "StudioSync - Claim selected tracks" > Add shortcut) or a toolbar button. Live sync does it, the panel open or not
+-- (lib/paneldo.lua), exactly as its control does.
 local dir = debug.getinfo(1, "S").source:match("^@?(.*)[/\\]")
 package.path = dir .. "/lib/?.lua;" .. package.path
 local band = require("band")

@@ -1,7 +1,7 @@
 -- @description StudioSync: Local mixing on or off (your faders and pan stay yours)
 -- Switches Control your own mix (Home) on or off; switching it off asks whose mix to keep, as the switch does.
--- Bind it to a key (Actions list > "StudioSync - Local mixing" > Add shortcut) or a toolbar button. The panel does it (it opens if it was closed),
--- exactly as its control there does.
+-- Bind it to a key (Actions list > "StudioSync - Local mixing" > Add shortcut) or a toolbar button. Live sync does it, the panel open or not
+-- (lib/paneldo.lua), exactly as its control does.
 local dir = debug.getinfo(1, "S").source:match("^@?(.*)[/\\]")
 package.path = dir .. "/lib/?.lua;" .. package.path
 local band = require("band")

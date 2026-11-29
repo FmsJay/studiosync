@@ -110,10 +110,18 @@ function band.imgui()
   band.msg("StudioSync needs ReaImGui 0.10 or newer. Update it in ReaPack (Extensions > ReaPack > Synchronize packages), then run this again.")
 end
 function band.msg(text) reaper.MB(text, "StudioSync", 0) end
--- A request the panel carries out ("panel do": the radial menu's slices, the bindable actions), so each asks first exactly as its button there does.
--- The panel is opened first when it isn't running (running it again would close it). `dir`: the scripts' folder.
+-- A request ("panel do": the radial menu's slices, the bindable actions) that Live sync's tab in front carries out, panel open or not, asking
+-- first exactly as the control does (lib/paneldo.lua, rt-onepanel1). This tab's Live sync is started when it isn't running. `dir`: the scripts' folder.
 function band.panel_do(dir, what)
   reaper.SetExtState(band.SECTION, "panel do", what, false)
+  local proj = reaper.EnumProjects(-1)
+  local beat = tonumber(reaper.GetExtState(band.SECTION, "live " .. tostring(proj)))
+  if not (beat and reaper.time_precise() - beat < 5) and band.binding(proj) then band.start_live(dir) end
+end
+-- The panel at a page ("panel show": "chat", "history", "restore <file>"), where the web view can't open (lib/paneldo.lua show). The panel is
+-- opened first when it isn't running (running it again would close it).
+function band.panel_show(dir, what)
+  reaper.SetExtState(band.SECTION, "panel show", what, false)
   reaper.DeleteExtState(band.SECTION, "panel minimized", true) -- (the pill doesn't run the panel's pages)
   local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
   if not (beat and reaper.time_precise() - beat < 10) then

@@ -4,7 +4,8 @@
 --   state      JSON: the studio project in front (see api.state_of). Live sync for that project rewrites it when something changes.
 --   beat       reaper.time_precise() of Live sync's last look at it: older than 10 s, nobody is keeping the state up to date.
 --   events     JSON list of the last 50 events, oldest first: { seq, kind, time, ... } (see api.KINDS); event_seq is the newest seq.
---   request    one verb (api.VERBS) for the panel to carry out, as its own buttons do (it asks first where they ask). Taken, it's cleared.
+--   request    one verb (api.VERBS) for StudioSync to carry out, as its controls do (it asks first where they ask): Live sync's tab in front
+--              takes it, the panel open or not (lib/paneldo.lua). Taken, it's cleared.
 --   path       this file, for Lua scripts: local ss = dofile(reaper.GetExtState("StudioSync API", "path"))
 -- Reading is free. A request changes the session for everyone, exactly as the panel's control would: nothing a script can't do there.
 -- The fields and verbs only ever grow (api.VERSION goes up when one is added); none is renamed or removed without a new section name.
@@ -72,9 +73,9 @@ function api.event(kind, fields)
   band.set_ext_json(api.SECTION, "events", list, false)
   reaper.SetExtState(api.SECTION, "event_seq", tostring(seq), false)
 end
--- A script's request is waiting (the panel's box opens for it). 0.59.37
+-- A script's request is waiting. 0.59.37
 function api.pending() return reaper.GetExtState(api.SECTION, "request") ~= "" end
--- The panel, every frame: a script's request, handed to the same "panel do" its own controls and the bindable actions use. -> the verb, or nil.
+-- Live sync's tab in front, every tick (lib/paneldo.lua): a script's request, done as the radial menu's and the bindable actions' are. -> the verb, or nil.
 function api.take_request()
   local r = reaper.GetExtState(api.SECTION, "request")
   if r == "" then return nil end
@@ -100,11 +101,12 @@ function api.events_since(seq)
   return out, math.max(seq, tonumber(reaper.GetExtState(api.SECTION, "event_seq")) or 0)
 end
 function api.newest() return tonumber(reaper.GetExtState(api.SECTION, "event_seq")) or 0 end
--- Ask the panel to do something (api.VERBS; "chat <text>"): the panel opens if it was closed.
+-- Ask StudioSync to do something (api.VERBS; "chat <text>"): Live sync's tab in front does it (started if it isn't running), panel or not.
 function api.request(verb)
   reaper.SetExtState(api.SECTION, "request", tostring(verb), false)
-  local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
-  if not (beat and reaper.time_precise() - beat < 10) and here then band.panel_do(here:match("^(.*)[/\\]lib$") or here, "") end
+  local proj = reaper.EnumProjects(-1)
+  local beat = tonumber(reaper.GetExtState(band.SECTION, "live " .. tostring(proj)))
+  if not (beat and reaper.time_precise() - beat < 5) and here and band.binding(proj) then band.start_live(here:match("^(.*)[/\\]lib$") or here) end
 end
 
 return api
