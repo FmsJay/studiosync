@@ -1,22 +1,22 @@
-version 0.66.2
-StudioSync - Autostart.lua	25766	a2bb70f854518b05
-StudioSync - Claim selected tracks.lua	851	7b9f063bd6e689a2
+version 0.66.3
+StudioSync - Autostart.lua	25920	44dab1d13db1e8d5
+StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	28530	69861b104a44a33e
 StudioSync - Final mix.lua	5932	284f3a2ed056c70a
-StudioSync - Keep selected tracks local.lua	919	7e14e198d67980ff
+StudioSync - Keep selected tracks local.lua	926	cee1a656e37dd144
 StudioSync - Live audio deafen.lua	718	1ebe0bf446b4139f
 StudioSync - Live audio hold to talk.lua	823	9ca847974df2ee11
 StudioSync - Live audio mute me.lua	739	2aebac4be01e3c87
 StudioSync - Live audio talkback.lua	732	52116d361b0bd7f9
-StudioSync - Live sync.lua	129144	8bc67d0d5c62d639
-StudioSync - Local mixing.lua	880	3935fc47bea24b38
+StudioSync - Live sync.lua	129360	05d2ddeb15908628
+StudioSync - Local mixing.lua	887	941a400b2bb7ddbd
 StudioSync - Measure guest delay.lua	4258	5e58725276d34e9d
 StudioSync - Offload track FX.lua	1392	3073681a9ffd1dc0
 StudioSync - Open session.lua	10097	c085309a21a2889c
-StudioSync - Panel.lua	264171	05c800172a06178f
+StudioSync - Panel.lua	254674	1fbc80091a7e8023
 StudioSync - Prepare session.lua	6470	2cb8f23129d9d3c2
 StudioSync - Publish session.lua	6189	14789fbc0e7b60f5
-StudioSync - Radial menu.lua	7866	797ba2389ea0ae85
+StudioSync - Radial menu.lua	7926	e89eb75ea405ac5a
 StudioSync - Redo.lua	1028	8ec239630ea9da4e
 StudioSync - Run plug-in on a bandmate.lua	2470	e764334ad61ada93
 StudioSync - Settings.lua	608	6a8af3f0b93ce835
@@ -29,9 +29,9 @@ lib/ablink.lua	17550	13fbd9e433871601
 lib/access.lua	7696	aea24b869574343b
 lib/ai.lua	41233	07f9d72ca8940838
 lib/alerts.lua	4108	92d3618fe772d5a2
-lib/api.lua	7230	54afeaa36188ce81
+lib/api.lua	7417	dfb073705ab490d3
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	133442	662bd3a577b0d815
+lib/band.lua	134022	63e4dcb201034a8c
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -48,7 +48,7 @@ lib/content.lua	13504	af01bd87b8962354
 lib/controllers.lua	25175	d4e9d74e188d4e58
 lib/dawedit.lua	19115	316cdfadb36b2751
 lib/dawmidi.lua	32412	740d53f4a565b74a
-lib/dawview.lua	41631	81deec0970163dd8
+lib/dawview.lua	41689	6ed0a630f1af3a35
 lib/debugmode.lua	16339	e67172630461b8c9
 lib/direct.lua	62445	696fd8fb26e620bf
 lib/double.lua	41242	a55f4e98b426a13a
@@ -109,6 +109,7 @@ lib/page_play.lua	25274	fb1899749a030137
 lib/page_plugins.lua	19338	5e4407396b752bf8
 lib/page_restore.lua	39218	e10214530715441b
 lib/page_rooms.lua	19596	e5e8a7eb6af628ab
+lib/paneldo.lua	9017	f25075417ba549f1
 lib/peaks.lua	4621	c1ca6a847db20f17
 lib/people.lua	22694	bea655443ee50c28
 lib/persons.lua	11524	752dd6da4cabeb4c
@@ -128,6 +129,7 @@ lib/removal.lua	32278	03eb0e7af69fcb65
 lib/review.lua	17484	4158621f25ef00ea
 lib/rooms.lua	12602	a119201f4f04738e
 lib/rthealth.lua	13122	da08ec46f171abeb
+lib/rtmode.lua	7055	2d0e15f4e922d323
 lib/services.lua	111526	eac382adbb6b2d4d
 lib/sessionfile.lua	14534	da9eabd2398a98f5
 lib/setup.lua	8228	d7d2d436f7682ab0
@@ -149,7 +151,7 @@ lib/together.lua	16159	405347bba08c97a5
 lib/tools.lua	49678	c4ceecc43d60beff
 lib/trim.lua	14640	7d84a47b10a91cb8
 lib/trust.lua	32764	0cdc71b9f06b073c
-lib/undo.lua	30205	e9fde5533dfbafad
+lib/undo.lua	30920	88350cd06150b71b
 lib/urlhandler.lua	19340	6cff32e337b07888
 lib/video.lua	5854	bf71f9270e831134
 lib/webcall.lua	20843	82b48a2c8e7d1bdf
@@ -169,24 +171,24 @@ lib/webroute.lua	3048	3ef2b3af7dae4b92
 lib/websession.lua	22046	eb2a4a49c89562f2
 lib/websettings.lua	25656	3027b0e6159e9706
 lib/webui.lua	26555	fb4dfb5cf0c53112
-sha256 25930f9bdd43fa9fe93f56930f6a602e79f4a364b0c0f7426620007f75d48112 StudioSync - Autostart.lua
-sha256 9095e8f1f7d3e5299d8173a4a0b576c5156cce9a368b592be1d30f7e4353764e StudioSync - Claim selected tracks.lua
+sha256 7862ab836898654017cd8797915292bb2d66463dc5d76ac70112b836944ea875 StudioSync - Autostart.lua
+sha256 5c9f68209f397dea2597f59178d5e6a025d1d86de6878ddb561f6bbd5ad3bb1d StudioSync - Claim selected tracks.lua
 sha256 574f3b304a48548c31b06ac4a03664e1dc14a22ec9996f13f7736ea06c7a5db6 StudioSync - Draw.lua
 sha256 02bcad0a97595b55351debfd7ec98ae2ca77bea3d163b49a0f6e38f25b22ab9a StudioSync - Final mix.lua
-sha256 b31d06a400c7b2626f35a0b06e15b3da436d4305eefb52bd25f875dac94eaeea StudioSync - Keep selected tracks local.lua
+sha256 e273fbbb353630deb944f7640e1030d8cf92911641e47240537bbadfb9862b91 StudioSync - Keep selected tracks local.lua
 sha256 50e4222c8c74f449e73f395ca51a486b0a71a018a131004b4826a1e3359822ed StudioSync - Live audio deafen.lua
 sha256 1a2d7f7708b7f2279afcb8858b9c9750f6d5ab2430cbd346a3db560945fcfcaf StudioSync - Live audio hold to talk.lua
 sha256 89ed77cd26225ed6784eae1951b5fe794f34cb8be81c8f1cef92d2871910387a StudioSync - Live audio mute me.lua
 sha256 b65f91c6053c5d996acb2fa4743ffd462c565c8648ebe0dae951d8a4249e92f5 StudioSync - Live audio talkback.lua
-sha256 d0bf26f95236d2cff3a06efb36cff1e9be40ebb0ebfde6ac99f56a0b18931aff StudioSync - Live sync.lua
-sha256 e4e1ce8bdcba08c2a5e0428f549553e6009d4ecac043bbd206d2eed93a2ac1b9 StudioSync - Local mixing.lua
+sha256 96248e67781e060cd63eed460f713c13e6811fc7138d6d17fa64e51262c3c9c4 StudioSync - Live sync.lua
+sha256 2dc70591a5874646fca24b5890613ec822a1e5839091ac18124ca5dd3ae17243 StudioSync - Local mixing.lua
 sha256 d31617685d7fc530ca9e55ce5abb2a6008f6658d766c26660dfc7993836684e3 StudioSync - Measure guest delay.lua
 sha256 d70f807dfb5ef7e1a1e93d05700fb6f55cd38b27708346d36b9eccfa423348ef StudioSync - Offload track FX.lua
 sha256 386a84568d0f1c6ca04235b225d366313f4a80ecb472f8d2d858cdfe02eef7d8 StudioSync - Open session.lua
-sha256 2590cc3064240de69ec063a4c0d64ea557a6bb946fbe355a924c8324da15bbf7 StudioSync - Panel.lua
+sha256 79fc37fbed6b0da2a0d2b1d7f755d58afbb9b91c228f60ac5a6c258e5eb8b829 StudioSync - Panel.lua
 sha256 4b565cdf84067d7bbe53c4082ccfd6fba4643f40f565789de1d27eb150180bf2 StudioSync - Prepare session.lua
 sha256 3cf56521c31115be414e8b86b8945f67c3c25bc8e4be0ed861f4dd84360cbf20 StudioSync - Publish session.lua
-sha256 c05c99aa01148b711394cb977235ec1e1be30e4036cd1c32fda0c8ed42834270 StudioSync - Radial menu.lua
+sha256 20eeaa562b49bd65755cfc3ba57d7a920389ace6145cd4cae8d67a71b4f16caa StudioSync - Radial menu.lua
 sha256 21c88b69f45ec7ce31edea010ad191d18916acadc6f48941446fcbe78b329e92 StudioSync - Redo.lua
 sha256 67d4347cd56144269bbf522cd888eddaa1c2b144f972d3fff647d303e6fbdbf1 StudioSync - Run plug-in on a bandmate.lua
 sha256 756437d1f6cad9eb76e69fbbc1cef815c8b6a92a3891765299d8aa90c3a71378 StudioSync - Settings.lua
@@ -199,9 +201,9 @@ sha256 db938eee5ea69fb5b799cdb7487af45f604b4e0b043aaec3263b4c74e6982c8e lib/abli
 sha256 1637c77ffe95690ba06da17507d2ca126f9e1dd3968b2bac4cb3a3171c2a3103 lib/access.lua
 sha256 e027eeddfeda5a1e8847b05b9df78fd49e67c138a1b76d6fcae02dfe59c8ee34 lib/ai.lua
 sha256 9178f966b2a5be07cc7a72c3595717685029776292d2c0a0a4228fe6caef4277 lib/alerts.lua
-sha256 153dea2968aa950af8ed3f85740b680e3206426eb6ecc38c0f3634607c880819 lib/api.lua
+sha256 c928a94f333dc30fb0531dedf0805f7a634e012d2b5350187fbd59d152413211 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 755266ca10f5d1870b96376baabd4261a7d6dc4f79450dffd564f2e087d8e0a3 lib/band.lua
+sha256 d3043ac8f0e06389f9422f06a9a4b41e7d218d0793ab7d67269cbd04ed0ab37c lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
@@ -218,7 +220,7 @@ sha256 998138277fbc281760a98d3d0822c07744f26e1053be433b957591c92ed6c34b lib/cont
 sha256 f1a3cde1587613a69d5e502410cbaa300facec98693ca998b2bd5c2fd9bca62b lib/controllers.lua
 sha256 188c2dedcbf60bebe7160431f0a6756615d298a6ca38cdff7341f8f60cfae312 lib/dawedit.lua
 sha256 707c898de2b9572b930c39037c5862baf65dc04f99d93a085731a7e7125f8715 lib/dawmidi.lua
-sha256 c136de4d8248d5f72d3c895b0ea0058a94da1eb6d6bb1680a415ef7c160032c8 lib/dawview.lua
+sha256 16c715a0ac616ed0693fb94e0f9ad9f7637f3688c290f008afb02d926b1ac196 lib/dawview.lua
 sha256 01db395fc256fb4b75c378e4203146db9be44babf574cb74c69a7b65f0e0e9bd lib/debugmode.lua
 sha256 55acc64e74d0c2cdcf7f56dec41448981af7ace6a3305a735e0b600f89717db4 lib/direct.lua
 sha256 9cfee76cc3be01c122da0cdca3da9ebf0d421f1944912ab7e8e45a84cd473a93 lib/double.lua
@@ -279,6 +281,7 @@ sha256 89e33cc3a2d640203bc0ff99c9ab61881cc65099fe3b4139715cf2099f6b42f3 lib/page
 sha256 ec9834227b62807bb00d5c6307f678503ffb92bf60c7b487580a230eb7412042 lib/page_plugins.lua
 sha256 f637e6a5e9ae6d68db07da6263cbcdae3e0242dab786594f64999a05e582fd49 lib/page_restore.lua
 sha256 6b30cb86f9cc6eebd216529281c27f952d75c18319d3046d26716fd6c9cf6553 lib/page_rooms.lua
+sha256 84f6ea2addd9ed4654c8512d943f01358f083d3f12a5207548276e07ed16d961 lib/paneldo.lua
 sha256 840b8a4e738e6c6b6697321803d96ef6f21e263df678603ed8bc3ebd0f008f63 lib/peaks.lua
 sha256 5b4f35c56d1019de1e42dbe17d93cb2af939a6e68d27d4cfaee9dd8e5b46edfe lib/people.lua
 sha256 b77fd410264b2d14b439686dc6b49f2fd6a8692cc1b1d2f314adb4d2b574138a lib/persons.lua
@@ -298,6 +301,7 @@ sha256 1be2df7dc14ea3b3f06e6d878848cf07ae5b704953a668b6cf287c2536f50472 lib/remo
 sha256 e71788476f3180d5596b7cc1d1b580b220e9564cf6a14afaf44a590fda014bb8 lib/review.lua
 sha256 fb911bc5685f9379ce0cecc5a4da8ac62caf6c8409d3e3f2714ac87c56b87b96 lib/rooms.lua
 sha256 919ac0f433adf3c9961a49eeaf94a84581a5adf685b4cc0f5416664cf77e371f lib/rthealth.lua
+sha256 a16935405e5918cf5c8042cbb80520aa288dd4c80d490ff023be6e6e10b8c644 lib/rtmode.lua
 sha256 bc015655dac4118698673e538138c314cd1d640cbe7c10d09a8a798144d57d0f lib/services.lua
 sha256 b86fae2dc4fb99c0b893281b1a5c0c50397a6c3c13f3ac441072d5abfa315b20 lib/sessionfile.lua
 sha256 611036554759119d63d3510312a1154d31d06cec47bc512955294db2071e7e07 lib/setup.lua
@@ -319,7 +323,7 @@ sha256 66e6998ed7dd4bf46464525e9f275afbb004b77a8a9cc8b6fbb57165bba3ed67 lib/toge
 sha256 f3d96f1a755eccfa66c2403383d2d0f5b5d3043986d144cd75df516cc91a751e lib/tools.lua
 sha256 42e2d95fe369f6bc8eb72be154caed10b2c067ecf5f39c598b13bd53c7f2da15 lib/trim.lua
 sha256 171287fa97fbdc82dd6561bca6f00a9dc4eb5b144711d504839e05d5a5b77848 lib/trust.lua
-sha256 59f0e79a4bed8c89468477bc9fe6a82107338ff42961fd90b73134359f268a45 lib/undo.lua
+sha256 a84fceec7227be29d339c3e49d128df2a39731fbe33f7381444feba8cfdc0d9d lib/undo.lua
 sha256 2712957c26e87e2d54c6282bc6d2b6d460fe60af75810976f374d3eaa05c7dd4 lib/urlhandler.lua
 sha256 7de72225755da3d918e44be17ac55fe7fa8dee23c01263482aac9a4d74a6e765 lib/video.lua
 sha256 de5419740c89088abd779f00ce38992d50ed0e73115b91409bcb53426811fec6 lib/webcall.lua
