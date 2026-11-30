@@ -46,18 +46,42 @@ at(8.1); assert(not tick() and #settled == 2 and settled[2] == 2 and guard.reloa
 at(9); name = "Other"; assert(tick(), "a new file in the tab: held")
 at(9.05); assert(tick(), "held while it settles")
 at(10.6); assert(not tick() and #settled == 3, "and looked at once it has loaded")
+-- the same file loaded again (File > Revert, the .rpp opened again): no tick ran while it loaded and the name stays (live ld1 a1, a2), so
+-- it's told by the undo history emptying, or the applied marks going back to the file's (rt-livechk bug 1, rt-c8)
+local undo_top, redo_top, back = nil, nil, 0
+rawset(reaper, "Undo_CanUndo2", function() return undo_top end)
+rawset(reaper, "Undo_CanRedo2", function() return redo_top end)
+package.loaded.sync = { marks_moved = function() return back end }
+at(10.7); assert(not tick(), "no history yet: nothing to tell")
+undo_top = "StudioSync: changes from the band"
+at(10.8); assert(not tick(), "edits made")
+undo_top, redo_top = nil, "Add track"
+at(10.9); assert(not tick(), "undone all the way back: its redo is there, no load")
+redo_top = nil
+at(11.0); assert(tick(), "nothing to undo or redo where there was: the file loaded again, held")
+at(11.05); assert(tick() and #settled == 3, "held while it settles")
+at(12.6); assert(not tick() and #settled == 4 and settled[4] == 4 and guard.reloaded(P), "settled again: the reload is seen")
+undo_top = "Add track" -- (a script's edit straight after the load, in the same call: history again, but the file lacked a change applied here)
+at(12.7); assert(not tick(), "an edit")
+back = 1
+at(12.8); assert(tick(), "the marks went back: loaded again, held")
+at(12.85); assert(tick(), "held while it settles")
+at(14.4); assert(not tick() and #settled == 5, "and settled")
+at(14.5); assert(not tick(), "marks steady: nothing more")
+package.loaded.sync = nil
+rawset(reaper, "Undo_CanUndo2", function() return nil end); rawset(reaper, "Undo_CanRedo2", function() return nil end)
 -- someone clicking all the time doesn't hold it for ever
-at(11); local st2 = guard.new(reaper.time_precise())
+at(15); local st2 = guard.new(reaper.time_precise())
 local held_for = 0
 for i = 1, 400 do
-  at(11 + i * 0.1); F.cc = F.cc + 1
+  at(15 + i * 0.1); F.cc = F.cc + 1
   if not guard.hold(st2, P) then break end
   held_for = i * 0.1
 end
 assert(held_for >= guard.MAX - 0.2 and held_for <= guard.MAX + 0.2, "MAX s at most, clicking or not (" .. held_for .. ")")
--- what it asks REAPER once settled: only whether it's busy and the tab's name (two cheap calls a tick)
+-- what it asks REAPER once settled: whether it's busy, the tab's name and its undo history (cheap calls a tick)
 F.reset_counts()
-for i = 1, 30 do at(60 + i * 0.03); guard.hold(st2, P) end
+for i = 1, 30 do at(70 + i * 0.03); guard.hold(st2, P) end
 assert((F.calls.GetProjectStateChangeCount or 0) == 0, "no change count asked once settled")
 -- no GetCurrentProjectInLoadSave (an older REAPER): never busy
 rawset(reaper, "GetCurrentProjectInLoadSave", nil)

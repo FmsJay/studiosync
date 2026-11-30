@@ -319,6 +319,21 @@ function direct.path(cfg, dir, f)
   end
   return p
 end
+-- One event file read (decoded): the shared folder's copy, or the inbox's where that's missing or doesn't read (half-synced, damaged), so
+-- a file asked for by id (lib/needlist.lua) heals as soon as a bandmate's copy arrives, not after sync.UNREADABLE_SECS. `cfg` nil: as
+-- direct.path. -> the table, or nil. (rt-sync2j Recommendation 2, rt-c8)
+function direct.read_event(cfg, dir, f)
+  local p = dir .. "/" .. f
+  local ev = band.read_json(p)
+  if type(ev) == "table" or not direct.available() then return ev end
+  for root in pairs(cfg and { [cfg.root] = true } or direct.started) do
+    local idir = direct.inbox_dir({ root = root }, dir)
+    local q = idir and idir .. "/" .. f
+    local iev = q and q ~= p and reaper.file_exists(q) and band.read_json(q)
+    if type(iev) == "table" then return iev end
+  end
+  return ev
+end
 -- The event files in the inbox for a room's events folder, with no cfg, as direct.path: for mirror.room_newest, which has only the folder
 -- (heal read the folder alone, and put the version before a change that had come over the link back over it. F5, rt-undo). -> names;
 -- some may be in the folder too. Never raises.
@@ -345,7 +360,11 @@ function direct.prune(cfg)
         local made = direct.id_time(f)
         if made and boot then made = math.max(made, boot) end
         -- (.json only: a .part file may be one the extension is writing this moment)
-        if f:match("%.json$") and (reaper.file_exists(cfg.root .. "/" .. rel .. "/" .. f) or (made and now - made > direct.KEEP_SECS)) then
+        -- (and only once the folder's copy is the same file: one that doesn't read (damaged, a cloud drive still writing it) leaves the
+        -- inbox's as the one read, direct.read_event. rt-c8)
+        local shared = cfg.root .. "/" .. rel .. "/" .. f
+        local arrived = reaper.file_exists(shared) and band.read_raw(shared) == band.read_raw(base .. "/" .. rel .. "/" .. f)
+        if f:match("%.json$") and (arrived or (made and now - made > direct.KEEP_SECS)) then
           if os.remove(base .. "/" .. rel .. "/" .. f) then n = n + 1 end
         end
       end

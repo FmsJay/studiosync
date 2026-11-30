@@ -1819,8 +1819,22 @@ function sync.floor(cfg, fresh)
   sync.floor_now = sync.floor_read(cfg, fresh)
   local risen = was ~= nil and was.level ~= sync.floor_now.level
   if risen or not sync.floor_now.below then sync.floor_said = nil end
-  if risen then sync.floor_held = nil end
+  if risen then sync.floor_held, sync.held_seen = nil, {} end
   return sync.floor_now
+end
+-- Whose changes this computer holds by the floor, for Health ("Cee's changes are held"): per sender, the newest time of a change of theirs held,
+-- and of one with a level that wasn't (sync.receive). Held newer than landed: they're still on the old StudioSync. A held change still
+-- unapplied is met again each receive pass; one not met for HELD_FRESH s has left the room (trimmed, deleted). -> sorted names, not `me`.
+-- (rt-floor Recommendation 5, rt-c8)
+sync.held_seen = {} -- user -> { held = time, ok = time (each by the sender's own clock), seen = os.time() a held one was last met }
+sync.HELD_FRESH = 300
+function sync.held_users(me)
+  local out = {}
+  for u, s in pairs(sync.held_seen) do
+    if u ~= me and (s.held or "") > (s.ok or "") and os.time() - (s.seen or 0) < sync.HELD_FRESH then out[#out + 1] = u end
+  end
+  table.sort(out)
+  return out
 end
 -- Is this computer below the studio's floor (as last read)? Then nothing goes out (sync.post refuses; the look, heal and Undo don't run).
 function sync.below_floor() return sync.floor_now ~= nil and sync.floor_now.below end
@@ -1889,7 +1903,8 @@ function sync.receive(proj, cfg, song, room, can)
     if not settled[f] and ext(proj, sync.APPLIED, f:sub(1, -6)) ~= "" then sync.settle(settled, f) end
     if not settled[f] and not cache[f] and reaper.time_precise() - t_read > budget then cut = true; break end
     if not settled[f] then
-      local ev = cache[f] or band.read_json(from and from[f] or dir .. "/" .. f)
+      -- (the folder's copy, or the inbox's where that doesn't read: an asked-for file heals at once. rt-c8)
+      local ev = cache[f] or (from and from[f] and band.read_json(from[f])) or require("direct").read_event(cfg, dir, f)
       -- a malformed or half-synced file must not stop everything behind it; one still unreadable after 10 minutes
       -- (not a file a cloud drive is still writing) is skipped for good, or it counts as "still to come" for ever
       -- and Who's here never shows the same project again (laptop, block K: a truncated file left pending at 1)
@@ -2035,6 +2050,14 @@ function sync.receive(proj, cfg, song, room, can)
   for _, ev in ipairs(pending) do
     if budget_out then break end
     local obj = ev.type == "obj"
+    local held = sync.held_by_floor(ev) -- (sync.held_users: Health's row)
+    if (held or tonumber(ev.lv)) and type(ev.time) == "string" then
+      local hs = sync.held_seen[tostring(ev.user)] or {}
+      sync.held_seen[tostring(ev.user)] = hs
+      local k = held and "held" or "ok"
+      if ev.time > (hs[k] or "") then hs[k] = ev.time end
+      if held then hs.seen = os.time() end
+    end
     if sync.OLD_TYPES[ev.type] then
       setext(proj, sync.APPLIED, ev.id, "1")
       if not sync.old_types_said then sync.old_types_said = true; band.log("skipped changes from " .. tostring(ev.user) .. "'s older StudioSync (before 0.32.0): they should update") end

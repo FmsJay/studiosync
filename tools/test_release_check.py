@@ -84,6 +84,36 @@ class ReleaseCheck(unittest.TestCase):
         self.assertTrue(any(x.startswith("lib/files.txt doesn't match") for x in p), p)
         self.assertTrue(any("plugin/dist/mac/StudioSync Hop.clap is missing" in x for x in p), p)
 
+    def test_floor(self):  # (rt-floor Recommendation 2, rt-c8: a hash or format change since the last release needs a higher sync.LEVEL)
+        (self.root / "lib" / "mirror.lua").write_text("mirror.HV = 15 -- how object hashes are made\n")
+        (self.root / "lib" / "sync.lua").write_text("sync.LEVEL = 16 -- the floor\n")
+        (self.root / "lib" / "band.lua").write_text(f'local band = {{ VERSION = "{VER}", FORMAT = 3, SECTION = "BandSync" }}\n')
+        was = {}
+        real = release_check.levels_at
+        release_check.levels_at = lambda root, tag: was.get(tag)
+        try:
+            def floor():
+                return [x for x in self.problems() if "sync.LEVEL" in x]
+            self.assertEqual(floor(), [], "no tag levels known: nothing said")
+            was["v0.59.49"] = {"mirror.HV": 14, "band.FORMAT": 3, "sync.LEVEL": 16}
+            f = floor()
+            self.assertTrue(len(f) == 1 and "mirror.HV 14 -> 15 since v0.59.49" in f[0], f)
+            was["v0.59.49"] = {"mirror.HV": 15, "band.FORMAT": 2, "sync.LEVEL": 16}
+            f = floor()
+            self.assertTrue(len(f) == 1 and "band.FORMAT 2 -> 3" in f[0], f)
+            was["v0.59.49"] = {"mirror.HV": 14, "band.FORMAT": 2, "sync.LEVEL": 15}
+            self.assertEqual(floor(), [], "raised with them: fine")
+            was["v0.59.49"] = {"mirror.HV": 15, "band.FORMAT": 3, "sync.LEVEL": 16}
+            self.assertEqual(floor(), [], "nothing changed: fine")
+            self.tags.discard("v0.59.49")
+            was["v0.59.49"] = {"mirror.HV": 14, "band.FORMAT": 3, "sync.LEVEL": 16}
+            self.assertEqual(floor(), [], "the last release's tag isn't here: not checked")
+        finally:
+            release_check.levels_at = real
+        self.assertEqual(release_check.levels(lambda f: {"lib/mirror.lua": "x\nmirror.HV = 9 -- c\n", "lib/band.lua": "local band = { FORMAT = 2 }",
+                                                         "lib/sync.lua": "sync.LEVEL = 11\n"}.get(f)), {"mirror.HV": 9, "band.FORMAT": 2, "sync.LEVEL": 11})
+        self.assertEqual(release_check.levels(lambda f: None), {"mirror.HV": None, "band.FORMAT": None, "sync.LEVEL": None})
+
     def test_newer(self):
         self.assertTrue(release_check.newer("0.60.0", "0.59.49.97"))
         self.assertTrue(release_check.newer("0.59.49.1", "0.59.49"))

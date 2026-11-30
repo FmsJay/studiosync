@@ -277,6 +277,14 @@ function H.build_rows()
       rows[#rows + 1] = { "update floor", false, "red", "", sync.floor_words(f) .. " " .. require("live").PLACES.update .. ".",
         action = { "Update StudioSync", function() return H.web_act("@update", true) end } }
     end
+    -- (and at the floor: whose changes it holds, as they're still on an older StudioSync. sync.held_users, rt-floor Recommendation 5, rt-c8)
+    local held = okf and type(f) == "table" and not f.below and sync.held_users(cfg.user) or {}
+    if #held > 0 then
+      local who = #held > 1 and (table.concat(held, ", ", 1, #held - 1) .. " and " .. held[#held]) or held[1]
+      rows[#rows + 1] = { "held " .. table.concat(held, ","), false, "yellow", "", string.format("%s's changes are held: their StudioSync is older " ..
+        "than the studio's (level %s), so nothing they change reaches anyone. They need to update StudioSync; what they changed meanwhile goes out then.",
+        who, tostring(f.level)) }
+    end
   end
   pcall(require("drive").root, cfg) -- (what it says next is about the group it last looked at: this tab's, then. Mac, 0.51.12)
   local dmiss = reaper.GetExtState(band.SECTION, "drive_root") ~= "off" and require("drive").missing

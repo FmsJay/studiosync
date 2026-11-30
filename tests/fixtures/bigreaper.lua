@@ -297,7 +297,7 @@ function B.new(m)
     NamedCommandLookup = function() return 0 end,
     file_exists = function() return false end,
     JS_Mouse_GetState = function() return 0 end,
-    Undo_CanRedo2 = function() return nil end,
+    Undo_CanRedo2 = function() return nil end, Undo_CanUndo2 = function() return nil end,
     Track_GetPeakInfo = function() return 0 end,
     GetTrackAutomationMode = function() return 0 end,
     GetGlobalAutomationOverride = function() return -1 end,

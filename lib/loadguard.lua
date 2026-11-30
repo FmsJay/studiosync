@@ -16,9 +16,21 @@ end
 
 function loadguard.new(now) return { since = now, ready = false } end
 
--- One look at the tab: busy, its name and, until it has settled, its change count, track count and the mouse.
+-- A reload of the same file is seen neither way: REAPER runs no defer callback while it loads, even a big project (live check ld1 a1: 2.8 s,
+-- no tick), so busy() never answers then, and the tab keeps its name (ld1 a2, rt-livechk bug 1). Two things a load does show, looked at
+-- each tick once settled: the project's undo history starts empty (nothing to undo or redo, where there was; an undo all the way back
+-- still has its redo), and the project's applied marks go back to the file's (sync.marks_moved: the file lacks a change this session
+-- applied, which catches a load followed at once by an edit from a script, as ld1 a2 does). Either one starts the settling over. rt-c8
+-- shortcut: a reload of a file saved after every change here, with no undo history before it, is still unseen (nothing differs then).
+local function history(proj) return reaper.Undo_CanUndo2(proj) ~= nil or reaper.Undo_CanRedo2(proj) ~= nil end
+local function marks_back(proj)
+  local s = package.loaded.sync -- (Live sync's; nothing in a script without sync loaded)
+  return s and s.marks_moved and s.marks_moved(proj) or nil
+end
+
+-- One look at the tab: busy, its name, its undo history and marks (above) and, until it has settled, its change count, track count and the mouse.
 function loadguard.observe(st, proj)
-  local o = { busy = loadguard.busy(), name = reaper.GetProjectName(proj), now = reaper.time_precise() }
+  local o = { busy = loadguard.busy(), name = reaper.GetProjectName(proj), now = reaper.time_precise(), hist = history(proj), back = marks_back(proj) }
   if not st.ready then
     o.cc, o.tracks = reaper.GetProjectStateChangeCount(proj), reaper.CountTracks(proj)
     o.mouse = reaper.JS_Mouse_GetState ~= nil and reaper.JS_Mouse_GetState(1) & 1 == 1
@@ -31,7 +43,9 @@ end
 function loadguard.step(st, o)
   if o.busy then st.ready, st.since, st.cc = false, o.now, nil; return true, false end
   if st.name ~= nil and o.name ~= st.name then st.ready, st.since, st.cc = false, o.now, nil end -- (another file opened into this tab)
-  st.name = o.name
+  -- (the same file loaded again: its history emptied, or its marks went back. Above)
+  if st.ready and ((st.hist and o.hist == false) or (st.back and o.back and o.back > st.back)) then st.ready, st.since, st.cc = false, o.now, nil end
+  st.name, st.hist, st.back = o.name, o.hist, o.back
   if st.ready then return false, false end
   if o.cc == nil then return true, false end -- (observed while ready: looked at again next tick)
   if st.cc == nil or o.cc ~= st.cc or o.tracks ~= st.tracks then st.cc, st.tracks, st.quiet_from = o.cc, o.tracks, o.now end

@@ -272,6 +272,31 @@ def only_timeline(ctx):
     ctx.check(abs(d["qp"] - 20) < 1e-5 and abs(d["qe"] - d["qp"] - 12) < 1e-5, f"REAPER didn't keep Gtr's item on its beats: QN {d['qp']} + {d['qe'] - d['qp']}")
 
 
+@scenario("f9 script-made automation follows a tempo change (realise_envs)", "rt-fixlive2 1, Recommendation 1 (rt-c8)", needs=("d",), wants=("l", "x"))
+def script_env(ctx):
+    """LV.env_add now writes automation as a person does (the envelope shown first), so f1 and f6 no longer make the envelope REAPER doesn't
+    count. This keeps that case: Drums' points written the script way (LV.env_add(..., "script")), then a 110 bpm marker at 2 s. Every computer
+    moves the points onto their beats (mirror.realise_envs made the desktop's real) and only the timeline goes out."""
+    prep(ctx, drums=False)
+    pts = "{" + ",".join("{%r,%r}" % (float(t), v) for t, v in DRUMS) + "}"
+    ctx.do("d", f"LV.env_add(P, {lua_str(T(ctx, 'Drums'))}, {pts}, 'script'); return LV.out(true)")
+    ctx.quiet(timeout=150)
+    agree(ctx, "Drums' script-made automation on every computer", lambda w: [(round(p["t"], 6), round(p["v"], 4)) for p in env(ctx, w)], 1e-6, 150)
+    sleep(SETTLE)
+    t0 = mark_time()
+    set_tempo(ctx, "d", (-1, 2, 110, False))
+    agree(ctx, "the 110 bpm marker everywhere", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 90)
+    ctx.quiet()
+    sleep(10)
+    got = agree(ctx, "Drums' points after the tempo change", lambda w: [round(p["qn"], 5) for p in env(ctx, w)], 1e-5, 90)
+    for w, qn in got.items():
+        ctx.check(qn == [0.0, 8.0, 16.0, 24.0], f"{NAMES[w]}: Drums' points left their beats (QN {qn}): REAPER kept them in seconds")
+    evs = events(ctx, t0)
+    ctx.check([e.get("type") for e in evs["d"]] == ["timeline"], f"the desktop sent {[(e.get('type'), e.get('obj')) for e in evs['d']]}, not one timeline event")
+    objs = no_obj(ctx, evs)
+    ctx.check(not objs, f"obj events went after the tempo change: {objs}")
+
+
 @scenario("f2 cross-map landing: fades, snap offset, rate", "sync2f 2", needs=("d", "x"), wants=("l",))
 def cross_map(ctx):
     prep(ctx, drums=False)

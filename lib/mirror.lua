@@ -2878,7 +2878,7 @@ function mirror.will_wait(proj, ev, putting_back)
   -- (and within FX_SET_GAP of the band's last chain on it, as apply waits. Round 4 review, 0.59.49)
   if kind == "fx" then
     return reaper.GetPlayStateEx(proj) ~= 0 or reaper.EnumProjects(-1) ~= proj or
-      reaper.time_precise() - (mirror.fx_set_at[tostring(proj) .. ev.oid] or -math.huge) < mirror.FX_SET_GAP
+      reaper.time_precise() - mirror.fx_set_when(tostring(proj) .. ev.oid) < mirror.FX_SET_GAP
   end
   if kind == "env" or kind == "recv" or kind == "misc" then return reaper.GetPlayStateEx(proj) & 4 == 4 or reaper.EnumProjects(-1) ~= proj end
   if kind == "item" and not ev.gone and reaper.MIDIEditor_GetActive then
@@ -3040,7 +3040,7 @@ function mirror.apply(proj, ev, media_dir, local_mix, no_standin)
     -- (not again within 5 s of the last: a second chain replaced RS5K seconds after the first had loaded its sample, and REAPER crashed in
     -- the middle of it, the sample perhaps still loading. Plug-in test, 0.59.14. Tried again on a later pass)
     local set_key = tostring(proj) .. ev.oid
-    if reaper.time_precise() - (mirror.fx_set_at[set_key] or -math.huge) < mirror.FX_SET_GAP then return false end
+    if reaper.time_precise() - mirror.fx_set_when(set_key) < mirror.FX_SET_GAP then return false end
     require("fxfiles").fetch(ev.files, media_dir, (ev.name or "") ~= "" and ev.name or "a track") -- (before the plug-ins load)
     local _, chunk = reaper.GetTrackStateChunk(tr, "", false)
     local sync = require("sync")
@@ -3056,7 +3056,7 @@ function mirror.apply(proj, ev, media_dir, local_mix, no_standin)
     end
     local parm_ai = mirror.ai_lines(tr, "parm") -- (the plug-ins' automation items belong to the automation part: kept through this)
     local new = sync.chunk_set_block(chunk, "FXCHAIN", block ~= "" and block or nil)
-    if new and new ~= chunk then reaper.SetTrackStateChunk(tr, new, false); mirror.set_ai(proj, tr, parm_ai, "parm"); mirror.fx_set_at[set_key] = reaper.time_precise() end
+    if new and new ~= chunk then reaper.SetTrackStateChunk(tr, new, false); mirror.set_ai(proj, tr, parm_ai, "parm"); mirror.fx_set(set_key) end
     -- (ReaInsert and ReaStream reach outside REAPER: the sender's audio interface channels, or a computer on their network. Here they
     -- play or send whatever those settings mean on this machine, so it's said, once per track. Plug-ins review, 0.58.76)
     local outside = block:match('<VST "VSTi?: (ReaInsert)') or block:match('<VST "VSTi?: (ReaStream)')
@@ -3612,7 +3612,8 @@ local function plain_event(room_dir, evid)
   if plain_cache[key] then return plain_cache[key] end
   local band = require("band")
   -- (or the direct link's inbox copy, until Syncthing's is here: lib/direct.lua. James, 0.60.0-rt)
-  local ev = band.read_json(require("direct").path(nil, room_dir .. "/events", evid .. ".json"))
+  -- (and the inbox's where the folder's doesn't read: direct.read_event, rt-c8)
+  local ev = require("direct").read_event(nil, room_dir .. "/events", evid .. ".json")
   if not ev then
     room_parent[room_dir] = room_parent[room_dir] or (band.read_json(room_dir .. "/room.json") or {}).parent -- (it may not have synced here yet: not noted as none)
     ev = room_parent[room_dir] and plain_event((room_dir:gsub("[^/]+$", (room_parent[room_dir]:gsub("%%", "%%%%")))), evid) or nil
@@ -3756,6 +3757,16 @@ local function knobs_agreed(proj, o, rk)
   mirror.fxk_ok[rk] = true
 end
 mirror.fx_set_at = recs.view("fx_set_at") -- proj .. chain oid -> when a band's chain last replaced it here
+-- (and in ExtState, for every script of this REAPER: StudioSync's Undo runs in its own (the Ctrl+Z action, the live checks' hook), found no
+-- time there, and replaced a chain seconds after the band's had. rt-c8)
+function mirror.fx_set(key)
+  local now = reaper.time_precise()
+  mirror.fx_set_at[key] = now
+  reaper.SetExtState(require("band").SECTION, "fx set " .. key, tostring(now), false)
+end
+function mirror.fx_set_when(key)
+  return math.max(mirror.fx_set_at[key] or -math.huge, tonumber(reaper.GetExtState(require("band").SECTION, "fx set " .. key)) or -math.huge)
+end
 mirror.FX_SET_GAP = 5 -- seconds between two of the band's chains replacing one track's here (tests that land chains back to back set 0)
 mirror.fx_readback = recs.view("fx_readback") -- proj .. chain oid -> what its hash reads as here, now the band's has landed
 mirror.fx_loading = recs.view("fx_loading") -- proj .. chain oid -> until when it may be still loading
@@ -4224,6 +4235,16 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
   end
   list = sorted
   local done, refused, kept, kept_names, there, waiting, edited, gone_since = 0, 0, 0, {}, 0, 0, 0, 0
+  -- (a plug-in chain that waits only on FX_SET_GAP, the band's chain having replaced it here seconds ago: lib/undo.lua carries the press out
+  -- once the gap passes (opts.gap_retry), not "do it again". rt-c8)
+  local gap_oids, gap_until = {}, nil
+  local function wait_one(p)
+    waiting = waiting + 1
+    local at = p.t and p.t.obj == "fx" and mirror.fx_set_when(tostring(proj) .. p.oid)
+    if at and reaper.GetPlayStateEx(proj) == 0 and reaper.EnumProjects(-1) == proj and reaper.time_precise() - at < mirror.FX_SET_GAP then
+      gap_oids[#gap_oids + 1], gap_until = p.oid, math.max(gap_until or -math.huge, at + mirror.FX_SET_GAP)
+    end
+  end
   local tree_par -- (the studio's folders, read once: a track's below. rt-sync2d)
   local function one(p)
     local rev, h, evid = mirror.known(proj, p.oid)
@@ -4332,7 +4353,7 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
         remember(proj, p.oid, ev.rev, nh, id, mirror.order_of(ev))
         done = done + 1
         p.landed = true
-      else waiting = waiting + 1 end -- (can't land here now: not sent, and said. 0.59.14, review)
+      else wait_one(p) end -- (can't land here now: not sent, and said. 0.59.14, review)
     -- (or an Undo or Redo of your own change that only a bandmate's auto-claim, made since, stands in front of: it goes through as the edit did,
     -- when the newest version of the thing is still yours, so nothing of theirs is in it. "19 brought back (2 not yours to change)" left a
     -- copied item on every computer because the laptop had auto-claimed the track meanwhile. A lasting claim still refuses. opts.soft: lib/undo.lua.
@@ -4356,7 +4377,7 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
         -- track lands (sync.receive). mirror.apply placed this one alone: a folder's own track moved without the tracks in it, and its child
         -- sat out of the folder on the undoing computer only. The long soak's 9018, rt-sync2f)
         if p.t.obj == "track" and mirror.ranked(proj) then mirror.owe(proj, "order") end
-      else waiting = waiting + 1 end
+      else wait_one(p) end
     else
       local kind = mirror.KIND[p.oid:sub(1, 1)] or "item"
       -- (a part: emptied on its track, which apply needs named. One that can't change now isn't sent: sent, this computer's chain went out
@@ -4391,12 +4412,14 @@ function mirror.revert(proj, cfg, song, room, plan, opts)
     for n in pairs(kept_names) do names[#names + 1] = n end
     table.sort(names)
     if done == 0 and there > 0 and refused == 0 and kept == 0 and waiting == 0 and edited == 0 then return "it's already back: REAPER rebuilt it from its pass, so nothing changed", 0 end
+    local later = opts.gap_retry and waiting > 0 and #gap_oids == waiting and { at = gap_until, oids = gap_oids } or nil -- (-> when lib/undo.lua tries those again)
     -- (and how many, for lib/undo.lua: an Undo that took nothing back leaves nothing to redo. rt-converge)
     return string.format("%d change(s) brought back and sent to the others%s%s%s%s", done, refused > 0 and string.format(" (%d not yours to change, left as they are)", refused) or "",
       (kept > 0 and string.format(" (kept what collaborators added since: %s)", table.concat(names, ", ")) or "")
         .. (gone_since > 0 and string.format(" (%d deleted by a bandmate since, left deleted)", gone_since) or ""),
       edited > 0 and string.format(" (%d left as they are: you've changed them here since, and that hasn't gone out yet. Let it go out, or undo it, then do this again)", edited) or "",
-      waiting > 0 and string.format(". %d couldn't change here yet and weren't sent (plug-ins change only while stopped, and plug-ins, automation and sends only with this project's tab in front; an item may still be arriving, or open in the MIDI editor): do it again then", waiting) or ""), done
+      later and string.format(". %d plug-in chain(s) wait a few seconds (a bandmate's chain just landed on that track, and REAPER needs a moment between two): they go back by themselves then", waiting)
+      or waiting > 0 and string.format(". %d couldn't change here yet and weren't sent (plug-ins change only while stopped, and plug-ins, automation and sends only with this project's tab in front; an item may still be arriving, or open in the MIDI editor): do it again then", waiting) or ""), done, later
   end
   if #list <= mirror.REVERT_AT_ONCE or opts.at_once then
     reaper.Undo_BeginBlock2(proj)
@@ -5080,7 +5103,7 @@ local lazy_state = { __index = function(ev, k)
   if k ~= "state" then return nil end
   -- (where its file is now: one that came over the direct link is in the link's inbox until Syncthing's copy is here. F5, rt-undo)
   local dir, f = rawget(ev, "path_"):match("^(.*)/([^/]+)$")
-  local full = require("band").read_json(require("direct").path(nil, dir, f))
+  local full = require("direct").read_event(nil, dir, f) -- (or the inbox's where the folder's doesn't read: rt-c8)
   local st = type(full) == "table" and full.state or nil
   rawset(ev, "state", st) -- (kept once asked for: apply reads it many times)
   return st
@@ -5091,7 +5114,7 @@ local function light_event(room_dir, f, inbox) -- (inbox: it's in the direct lin
   local ev = box[f]
   if ev == nil then
     local path = room_dir .. "/events/" .. f
-    ev = require("band").read_json(inbox and require("direct").path(nil, room_dir .. "/events", f) or path)
+    ev = require("direct").read_event(nil, room_dir .. "/events", f) -- (the folder's, else the inbox's: rt-c8)
     if type(ev) ~= "table" then return nil end -- (half-synced: read again next time)
     if ev.state ~= nil then ev.state, ev.path_ = nil, path; setmetatable(ev, lazy_state) end
     box[f] = ev

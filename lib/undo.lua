@@ -122,6 +122,7 @@ end
 undo.ASK_WAIT = 30
 undo.confirm = nil -- (tests: function(words) -> true answers Yes at once, false No)
 local function ask_key(proj) return "undo ask " .. tostring(proj) end
+local retry_key -- (undo.tick, below)
 function undo.pending(proj) -- -> the ask waiting in this tab ({ id, redo, text, till }), or nil
   local a = band.ext_json(band.SECTION, ask_key(proj))
   if type(a) == "table" and type(a.id) == "string" and type(a.text) == "string" and (tonumber(a.till) or 0) >= os.time() then return a end
@@ -401,6 +402,10 @@ function undo.step(proj, cfg, b, redo, opts)
   -- (your own acts by your own clock, and which of them your Undos took back: undo.last_mine / last_undo. rt-sync2i)
   local g
   if redo then g = undo.last_undo(all, cfg.user) else g = undo.last_mine(all, cfg.user, passed) end
+  if opts.retry then -- (undo.tick: the chains a press couldn't replace yet, of the act it took back)
+    g = undo.retry_act(all, cfg.user, opts.retry)
+    if not g then return nil, "undo: you've changed things since, so the plug-in chain that waited stays as it is" end
+  end
   if not g then
     return nil, redo and "Nothing to redo: you haven't undone anything since your last change." or "You haven't changed anything here yet."
   end
@@ -454,7 +459,7 @@ function undo.step(proj, cfg, b, redo, opts)
   -- "now 130 bpm" while a bandmate's 100 stayed. rt-r4, rt-fix9)
   local what = (redo and "redo: " or "undo: ") .. (e.kind == "timeline" and sync.timeline_words(cfg, b.song, b.room, all, tl, band.read_json(band.session_path(cfg, b.song)))
     or (opts.describe or recall.describe)(e))
-  if (opts.ask or #others > 0) and opts.confirmed ~= tostring(e.id) then
+  if (opts.ask or #others > 0) and opts.confirmed ~= tostring(e.id) and not opts.retry then -- (a retry: the press was answered already)
     local text = what:sub(1, 1):upper() .. what:sub(2) .. "? It goes to everyone." .. (#others > 0 and (" " .. table.concat(others, ", ") ..
       " changed it after that: what they changed stays, unless it's what you changed.") or "")
     local a = undo.pending(proj)
@@ -468,6 +473,7 @@ function undo.step(proj, cfg, b, redo, opts)
   local can, who = sync.authority(cfg, b.song, b.room, band.read_json(band.session_path(cfg, b.song)))
   -- (every change this press makes carries one step id: a Redo then takes back all of them, whatever second each was written in. rt-edits)
   local step_id = string.format("%s-%s-%s%d", sync.id_user(cfg.user), os.date("!%Y%m%d%H%M%S"), redo and "r" or "u", math.random(0, 999999))
+  if opts.retry then step_id = opts.retry.step end -- (one act with the press it finishes: a Redo takes back both)
   -- (every change of the act on each change this press writes, only when there are several: the next presses redid the same restore. A few
   -- bytes an event. Round 1 review, 0.59.45)
   local act = #g.rows > 1 and {} or nil
@@ -506,10 +512,50 @@ function undo.step(proj, cfg, b, redo, opts)
     local okt, err = pcall(sync.undo_timeline, proj, cfg, b.song, b.room, all, tl, tags, band.read_json(band.session_path(cfg, b.song)))
     if not okt then band.log("undo: the tempo map and markers stay as they are (" .. tostring(err) .. ")") end
   end
-  local ok, res, n = pcall(mirror.revert, proj, cfg, b.song, b.room, plan, o)
+  o.gap_retry = not redo and (opts.tries or 0) < undo.RETRIES or nil -- (a Redo of part of an Undo finds the next Undo: no retry there)
+  local ok, res, n, later = pcall(mirror.revert, proj, cfg, b.song, b.room, plan, o)
   if not ok then return nil, "undo failed: " .. tostring(res) end
   took(n)
+  if later then
+    band.set_ext_json(band.SECTION, retry_key(proj), { key = g.key, step = step_id, oids = later.oids, at = later.at + undo.RETRY_PAD, tries = (opts.tries or 0) + 1 }, false)
+  end
   return res
+end
+
+-- A plug-in chain an Undo couldn't replace yet (the band's chain had replaced it here seconds before: mirror.FX_SET_GAP, REAPER's crash
+-- guard) is put back by Live sync once the gap has passed, for whichever script pressed (the Ctrl+Z action, the panel, the bar's Yes), as it
+-- carries the bar's Yes (claimask.tick). Only that act, and only if it's still the newest with something left: anything of yours since,
+-- or an Undo by hand meanwhile, and there's nothing to do. rt-sync2i Recommendation 2, rt-c8
+undo.RETRIES = 3     -- presses carried out at most, each after its own gap
+undo.RETRY_PAD = 0.5 -- seconds past the gap
+undo.RETRY_LATE = 60 -- a retry not carried out within this (Live sync wasn't running) is dropped
+retry_key = function(proj) return "undo retry " .. tostring(proj) end
+-- The act a retry finishes, as undo.last_mine gives one, with only the chains that waited (`r.oids`): nil when your newest act is neither it
+-- nor the press that took part of it back (`r.step`). Pure.
+function undo.retry_act(entries, user, r)
+  local list = undo.acts(entries, user)
+  local top = list[1]
+  if not top or (top.key ~= r.key and top.key ~= "a" .. tostring(r.step)) then return nil end
+  local want = {}
+  for _, oid in ipairs(r.oids) do want[oid] = true end
+  for _, g in ipairs(list) do
+    if g.key == r.key and g.kind == "edit" then
+      local rows = {}
+      for _, j in ipairs(g.rows) do if entries[j].kind == "obj" and want[entries[j].oid] then rows[#rows + 1] = j end end
+      return rows[1] and { key = g.key, rows = rows, top = rows[1], kind = "edit" } or nil
+    end
+  end
+end
+function undo.tick(proj, cfg, b)
+  local r = band.ext_json(band.SECTION, retry_key(proj))
+  if r == nil then return end
+  local now, at = reaper.time_precise(), type(r) == "table" and tonumber(r.at) or 0
+  if now < at then return end
+  reaper.DeleteExtState(band.SECTION, retry_key(proj), false)
+  if type(r) ~= "table" or type(r.key) ~= "string" or type(r.step) ~= "string" or type(r.oids) ~= "table" or now - at > undo.RETRY_LATE then return end
+  local ok, res, why = pcall(undo.step, proj, cfg, b, false, { retry = r, tries = tonumber(r.tries) or 1 })
+  band.log(not ok and ("undo: " .. tostring(res)) or res or why or "undo: nothing was done")
+  return true
 end
 
 return undo

@@ -1916,4 +1916,69 @@ do
   print("rt-converge 39: nothing refused on receive: a change past a claim lands at once everywhere; its claimer is told who didn't ask")
 end
 
+-- ---- 40. an Undo of a chain just after the band's chain landed on it: carried out by Live sync once FX_SET_GAP has passed, not "do it again"
+-- (rt-sync2i Recommendation 2, rt-c8). The gap's time is in ExtState too, so the Ctrl+Z action's own script sees it (it found none before)
+do
+  local undo = require("undo")
+  local S = studio("Conv40", "everyone")
+  local A, B = S.computer("James"), S.computer("Bee")
+  fx_api(A); fx_api(B)
+  local function knobs(c) local t = S.track(c, "Keys"); return (t.body:gsub("\n", " "):gsub(".-QUFB(%d+)AAAA", "%1 ", 2):match("^(%d+ %d+)")) end
+  S.edit(A, function(F) F.add_track("Keys", nil, chain(100, 200)) end)
+  A.F.clock = A.F.clock + 70
+  S.settle(A)
+  S.recv(B)
+  B.F.clock = B.F.clock + 70
+  S.settle(B)
+  T = T + 20
+  S.edit(A, function(F) S.track(A, "Keys").body = chain(100, 300); F.changed() end) -- (James's act: the compressor's knob)
+  A.F.clock = A.F.clock + 20
+  S.settle(A)
+  S.recv(B)
+  B.F.clock = B.F.clock + 20
+  T = T + 20
+  S.edit(B, function(F) S.track(B, "Keys").body = chain(150, 300); F.changed() end) -- (then Bee's EQ knob)
+  B.F.clock = B.F.clock + 20
+  S.settle(B)
+  S.recv(A) -- (lands on James's: a chain replaced here this second)
+  assert(knobs(A) == "150 300", "Bee's knob on James's (" .. tostring(knobs(A)) .. ")")
+  S.as(A)
+  local in_ext = false
+  for k in pairs(A.F.gext) do if k:find("\0fx set " .. tostring(A.F.proj), 1, true) then in_ext = true end end
+  assert(in_ext, "the chain's time is in ExtState, for every script")
+  for k in pairs(mirror.fx_set_at) do mirror.fx_set_at[k] = nil end -- (the Ctrl+Z action's own script: no time in its own Lua)
+  A.F.clock = A.F.clock + 1
+  local said = tostring(undo.step(A.F.proj, A.cfg, S.b, false, {}))
+  assert(said:find("wait a few seconds", 1, true) and not said:find("do it again", 1, true), "said it waits and goes by itself: " .. said)
+  assert(knobs(A) == "150 300", "nothing replaced inside the gap")
+  local r = band.ext_json(band.SECTION, "undo retry " .. tostring(A.F.proj))
+  assert(type(r) == "table" and r.key and r.step and #r.oids == 1, "a retry waits for Live sync")
+  assert(not undo.tick(A.F.proj, A.cfg, S.b), "not before the gap has passed")
+  A.F.clock = A.F.clock + 6
+  local n0 = #logged
+  assert(undo.tick(A.F.proj, A.cfg, S.b), "carried out once it has")
+  assert(logged[n0 + 1] and logged[n0 + 1]:find("^1 change"), "and logged: " .. tostring(logged[n0 + 1]))
+  assert(knobs(A) == "150 200", "James's compressor knob back, Bee's EQ knob kept (" .. tostring(knobs(A)) .. ")")
+  assert(band.ext_json(band.SECTION, "undo retry " .. tostring(A.F.proj)) == nil and not undo.tick(A.F.proj, A.cfg, S.b), "once")
+  S.settle(A)
+  B.F.clock = B.F.clock + 6
+  S.recv(B)
+  assert(knobs(B) == "150 200", "and on Bee's (" .. tostring(knobs(B)) .. ")")
+  -- the Redo takes the carried-out Undo back as one act with the press
+  A.F.clock = A.F.clock + 6
+  S.as(A) -- (James's REAPER again after Bee's receive)
+  local rr, rwhy = undo.step(A.F.proj, A.cfg, S.b, true, {})
+  assert(tostring(rr):find("^1 change"), "the Redo: " .. tostring(rr) .. " / " .. tostring(rwhy))
+  assert(knobs(A) == "150 300", "redone (" .. tostring(knobs(A)) .. ")")
+  -- a retry for an act that isn't the newest any more (a change of yours since) does nothing
+  undo.retry_act({}, "James", { key = "x", step = "y", oids = {} })
+  local entries = { { kind = "obj", user = "James", oid = "F-1", id = "e1", act = "a1", hlc = 1 }, { kind = "obj", user = "James", oid = "T-1", id = "e2", act = "a2", hlc = 2 } }
+  assert(undo.retry_act(entries, "James", { key = "aa1", step = "s", oids = { "F-1" } }) == nil, "a newer act of yours: nothing")
+  local g = undo.retry_act(entries, "James", { key = "aa2", step = "s", oids = { "T-1", "X" } })
+  assert(g and #g.rows == 1 and g.rows[1] == 2 and g.kind == "edit", "the act's rows of the waiting objects only")
+  entries[3] = { kind = "obj", user = "James", oid = "F-1", id = "e3", act = "s", hlc = 3, undoes = "e1" }
+  assert(undo.retry_act(entries, "James", { key = "aa1", step = "s", oids = { "F-1" } }), "the press that took part of it back is newer: still on")
+  print("rt-c8 40: an Undo of a chain inside FX_SET_GAP is carried out once the gap passes, as one act with its press")
+end
+
 print("ok rt-converge")

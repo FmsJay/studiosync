@@ -208,7 +208,8 @@ do
   local proxy = setmetatable({}, { __index = band })
   proxy.read_json = function(path) local v = files[path]; if type(v) == "table" then return band.json_decode(band.json_encode(v)) end end
   package.loaded.band = proxy
-  package.loaded.direct = package.loaded.direct or { path = function(_, dir, f) return dir .. "/" .. f end }
+  package.loaded.direct = package.loaded.direct or { path = function(_, dir, f) return dir .. "/" .. f end,
+    read_event = function(_, dir, f) return require("band").read_json(dir .. "/" .. f) end } -- (rt-c8)
   local mirror = require("mirror")
   local RD = "C:/fake/Song/rooms/main"
   local function item(pos) return "<ITEM\nPOSITION " .. pos .. "\nSNAPOFFS 0\nLENGTH 2\nLOOP 1\nNAME \"Bass 1\"\n<SOURCE WAVE\nFILE \"{media}/b.flac\"\n>\n>\n" end

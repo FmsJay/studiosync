@@ -1,8 +1,9 @@
 """Is this tree ready to publish through ReaPack (index.xml on main)? Run after tools/make_index.py and before pushing the tag.
 Checks what broke or could break a release: an index entry whose files point at a tag that doesn't exist (0.59.49.1 and extension 1.0.9 did,
 on the realtime branch: every computer's ReaPack would have offered them and failed), a version that older copies don't see as newer, a test
-build's four-number version, the extension's three version numbers disagreeing or a binary of another version, a stale lib/files.txt, and the
-Hop plug-in builds the installers hand out (plugin/dist). docs/rt/install-realtime.md "Releasing".
+build's four-number version, the extension's three version numbers disagreeing or a binary of another version, a stale lib/files.txt, the
+Hop plug-in builds the installers hand out (plugin/dist), and a hash or event format change since the last release without a higher sync.LEVEL
+(the studio's version floor, docs/rt/rt-floor.md). docs/rt/install-realtime.md "Releasing".
 usage: python tools/release_check.py   (exit 1 when something isn't ready)"""
 import pathlib, re, subprocess, sys
 import xml.etree.ElementTree as ET
@@ -41,6 +42,43 @@ def grab(path, pattern):
     return m.group(1) if m else None
 
 
+LEVELS = {"mirror.HV": ("lib/mirror.lua", r"(?m)^mirror\.HV = (\d+)"), "band.FORMAT": ("lib/band.lua", r"\bFORMAT = (\d+)"),
+          "sync.LEVEL": ("lib/sync.lua", r"(?m)^sync\.LEVEL = (\d+)")}
+
+
+def levels(read):
+    """{name: number or None} from read(relative path) -> text or None."""
+    out = {}
+    for k, (f, pat) in LEVELS.items():
+        m = re.search(pat, read(f) or "")
+        out[k] = int(m.group(1)) if m else None
+    return out
+
+
+def levels_at(root, tag):
+    """The levels as tag had them (git show), or None when git can't say."""
+    def read(f):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "show", f"{tag}:{f}"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        except OSError:
+            return None
+        return r.stdout if r.returncode == 0 else None
+    got = levels(read)
+    return got if got["mirror.HV"] is not None or got["band.FORMAT"] is not None else None
+
+
+def floor_problem(now, was, tag):
+    """A hash (mirror.HV) or event format (band.FORMAT) change since `was` without sync.LEVEL rising: older code would mix with it and nothing
+    holds it (rt-floor Recommendation 2). -> words, or None."""
+    if not was:
+        return None
+    moved = [k for k in ("mirror.HV", "band.FORMAT") if now.get(k) is not None and now.get(k) != was.get(k) and was.get(k) is not None]
+    if moved and (now.get("sync.LEVEL") or 0) <= (was.get("sync.LEVEL") or 0):
+        return (", ".join(f"{k} {was[k]} -> {now[k]}" for k in moved) + f" since {tag} but sync.LEVEL stays {now.get('sync.LEVEL')}: "
+                "raise sync.LEVEL in lib/sync.lua, or computers on the old code mix with the new (docs/rt/rt-floor.md)")
+    return None
+
+
 def problems(root=ROOT, tags=None):
     root = pathlib.Path(root)
     out = []
@@ -68,6 +106,11 @@ def problems(root=ROOT, tags=None):
     top = max(others, key=nums, default=None)
     if top and not newer(version, top):
         out.append(f"VERSION {version} isn't newer than {top} in index.xml: copies on {top} wouldn't update to it")
+    if top and tags is not None and f"v{top}" in tags:  # (the floor: against the release before this one)
+        now = levels(lambda f: (root / f).read_text(encoding="utf-8", errors="replace") if (root / f).exists() else None)
+        fp = floor_problem(now, levels_at(root, f"v{top}"), f"v{top}")
+        if fp:
+            out.append(fp)
     entry = next((v for v in main.findall("version") if v.get("name") == version), None)
     if entry is not None:
         files = {s.get("file") for s in entry.findall("source")}

@@ -29,6 +29,7 @@ package.loaded.trust = { claim_ok = function() return true end }
 local link_ok, reach, wire = true, nil, {}
 package.loaded.direct = {
   path = function(_, dir, f) return dir .. "/" .. f end,
+  read_event = function(_, dir, f) return require("band").read_json(dir .. "/" .. f) end, -- (rt-c8)
   send_live = function(cfg, kind, d) if not link_ok then return false end; wire[#wire + 1] = { kind = kind, d = d, from = cfg.user }; return true end,
   live_available = function() return reach ~= nil end,
   reach = function() return reach or {} end,

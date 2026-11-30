@@ -570,9 +570,18 @@ function LV.stretch_add(p, name, marks, i)
 end
 -- A track's volume envelope; `make`: shown first when it has none (REAPER's "Track: Toggle track volume envelope visible", 40406, on the
 -- track alone selected in the song's tab).
+-- (make "script": only when the chunk lookup finds none, as a script that writes points straight into a hidden volume envelope does: on a track
+-- made with REAPER's defaults it finds one REAPER doesn't count as the track's, whose points stay in seconds at a tempo change (rt-fixlive2
+-- problem 1; mirror.realise_envs makes it real). Any other make: also when it isn't one of the track's, as a person's "show volume envelope"
+-- (40406) makes it. rt-fixlive2 Recommendation 1, rt-c8)
+local function counted(t, env)
+  for i = 0, reaper.CountTrackEnvelopes(t) - 1 do if reaper.GetTrackEnvelope(t, i) == env then return true end end
+  return false
+end
 local function vol_env(p, name, make)
   local t = LV.track(p, name); if not t then error("no track " .. name, 0) end
   local env = reaper.GetTrackEnvelopeByChunkName(t, "<VOLENV2")
+  if make and make ~= "script" and env and not counted(t, env) then env = nil end
   if not env and make then
     local was = reaper.EnumProjects(-1)
     if was ~= p then reaper.SelectProjectInstance(p) end
@@ -585,11 +594,12 @@ local function vol_env(p, name, make)
   return env
 end
 -- Volume automation points: pts = { { time, gain }, ... }, gain as an amplitude (1 = 0 dB), what REAPER's chunk holds. "Add point".
+-- how: nil, as a person does (the envelope shown first); "script", into the envelope the chunk lookup gives (vol_env).
 -- (the API's values are raw: a volume envelope in fader scaling (VOLTYPE 1, REAPER's default) takes 0 to 1000 there, so a raw 0.5 was a gain of
 -- 2.5e-10, which the chunk writes as 0: every receiver read 0 (live checks sync2f f1, f3, f6 on 0.63.0; measured on REAPER 7.86, Windows and
 -- Linux). Converted with the envelope's own scaling mode both ways. rt-sync2g)
-function LV.env_add(p, name, pts)
-  local env = vol_env(p, name, true)
+function LV.env_add(p, name, pts, how)
+  local env = vol_env(p, name, how or true)
   local mode = reaper.GetEnvelopeScalingMode(env)
   block(p, "Add point", function()
     for _, q in ipairs(pts) do reaper.InsertEnvelopePoint(env, q[1], reaper.ScaleToEnvelopeMode(mode, q[2]), 0, 0, false, true) end

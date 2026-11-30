@@ -4,7 +4,7 @@ path the Ctrl+Z / Ctrl+Shift+Z scripts take for a change StudioSync made (an ask
 (lib/webrestore.lua). i3 and i4 set the project timebase to beats (position, length, rate) on every computer and put it back after, and leave
 the tempo on one marker of 120 bpm. Nothing is saved."""
 import time
-from live import scenario, Fail, lua_str, NAMES
+from live import scenario, Fail, Skip, lua_str, NAMES
 from sets._lv import B, setup, T, add, sleep, ask_of, answer
 from sets.sync2f import force_120, tmap
 
@@ -233,3 +233,43 @@ def history_undo(ctx):
     ctx.note(f"Undo this change on the Restore's row: {said}")
     ctx.wait("today's 100 bpm back everywhere", lambda: all(bpm(ctx, w) == 100 for w in ctx.on), timeout=60)
     both(ctx, ("H", "the item at today's 7 s everywhere"), lambda x: x and abs(x["p"] - 7) < 1e-6 and x["m"] == 1)
+
+
+def chain(ctx, w, short):
+    """The track's plug-ins on w (names) and the first one's first knob (x 1000). None: no track."""
+    return ctx.do(w, f"local t = LV.track(P, {lua_str(T(ctx, short))}); if not t then return LV.out(false) end\n"
+                     "local n = {}; for i = 0, reaper.TrackFX_GetCount(t) - 1 do n[#n + 1] = select(2, reaper.TrackFX_GetFXName(t, i)) end\n"
+                     "return LV.out({ fx = n, k = #n > 0 and math.floor(reaper.TrackFX_GetParamNormalized(t, 0, 0) * 1000 + 0.5) or -1 })") or None
+
+
+@scenario("i5 Undo of a plug-in change just after the band's chain landed: carried out by itself", "rt-sync2i Recommendation 2 (rt-c8)",
+          needs=("d",), wants=("l", "x"))
+def fx_gap_undo(ctx):
+    """The desktop adds ReaComp after ReaEQ; the bandmate turns ReaEQ's first knob; within FX_SET_GAP (5 s) of that chain landing on the
+    desktop, the desktop's Undo (StudioSync's own, as Ctrl+Z runs it, in its own script) can't replace the chain yet. It says the chain waits
+    a few seconds and goes back by itself, not "do it again", and Live sync carries it out once the gap has passed (undo.tick)."""
+    bm = B(ctx)
+    add(ctx, "d", "Gap")
+    t = lua_str(T(ctx, "Gap"))
+    ctx.do("d", f"local t = LV.track(P, {t}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaEQ', false, -1) end) return LV.out(true)")
+    def n_fx(w):
+        return len((chain(ctx, w, "Gap") or {}).get("fx") or [])
+    ctx.wait("ReaEQ on every computer", lambda: all(n_fx(w) == 1 for w in ctx.on), timeout=90)
+    sleep(SETTLE)
+    ctx.do("d", f"local t = LV.track(P, {t}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaComp', false, -1) end) return LV.out(true)")
+    ctx.wait("ReaEQ and ReaComp on every computer", lambda: all(n_fx(w) == 2 for w in ctx.on), timeout=90)
+    sleep(SETTLE)
+    k0 = chain(ctx, "d", "Gap")["k"]
+    k1 = 300 if abs(k0 - 300) > 50 else 700
+    marks = ctx.log_marks(["d"])
+    ctx.do(bm, f"local t = LV.track(P, {t}); LV.block(P, 'Adjust FX', function() reaper.TrackFX_SetParamNormalized(t, 0, 0, {k1 / 1000}) end) return LV.out(true)")
+    ctx.wait(f"{NAMES[bm]}'s knob on the desktop", lambda: (chain(ctx, "d", "Gap") or {}).get("k") == k1, timeout=60, every=0.5)
+    u = ss(ctx, "d")
+    words = (u.get("r") or "") + (u.get("why") or "")
+    if "wait a few seconds" not in words:
+        raise Skip(f"the Undo ran more than 5 s after the chain landed (no wait): {words[:200]}")
+    ctx.check("do it again" not in words, f"the Undo still says 'do it again': {words[:300]}")
+    ctx.wait("the chain back to ReaEQ alone on every computer, by itself", lambda: all(n_fx(w) == 1 for w in ctx.on), timeout=60, every=2)
+    line = [l for l in ctx.log_since("d", marks) if "brought back and sent" in l]
+    ctx.note(f"desktop's log after the wait: {line[-1][:200] if line else '(nothing)'}")
+    ctx.check(line, "the desktop's log has no line from the carried-out Undo")

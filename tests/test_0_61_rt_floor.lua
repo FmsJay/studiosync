@@ -265,6 +265,17 @@ do
   assert(sync.pending_events(B.F.proj, B.cfg, "Floor5", "main") == 0, "and not counted as still to come")
   assert(told("their changes wait"), "and the log says whose wait")
   print("rt-floor 6: a change made below the floor is held at the floor; history from before it lands")
+  -- Health's row (rt-floor Recommendation 5, rt-c8): whose changes are held here, until a change of theirs at the floor lands
+  assert(table.concat(sync.held_users("Bee"), ",") == "Cee,Old", "Health names Cee and Old: " .. table.concat(sync.held_users("Bee"), ","))
+  put("Cee", "Gtr", "Gtr by Cee", 11, "2099-01-01T00:00:00Z") -- (Cee updated)
+  S.recv(B)
+  S.as(B)
+  assert(S.track(B, "Gtr by Cee"), "Cee's change at the floor lands: " .. S.names(B))
+  assert(table.concat(sync.held_users("Bee"), ",") == "Old", "Cee's gone from the row once theirs land again: " .. table.concat(sync.held_users("Bee"), ","))
+  assert(#sync.held_users("Old") == 0, "never yourself")
+  sync.held_seen.Old.seen = os.time() - sync.HELD_FRESH - 1
+  assert(#sync.held_users("Bee") == 0, "a held change not met for HELD_FRESH s has left the room")
+  print("rt-c8 floor: Health names whose changes are held, until theirs land again")
   sync.LEVEL = LEVEL
 end
 

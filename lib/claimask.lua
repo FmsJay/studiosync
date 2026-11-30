@@ -531,6 +531,7 @@ function claimask.tick(proj, cfg, b)
     end
     undo.clear(proj)
   end
+  require("undo").tick(proj, cfg, b) -- (and an Undo's plug-in chains that waited on FX_SET_GAP, once it has passed: lib/undo.lua, rt-c8)
   local da = band.ext_json(band.SECTION, "delete answer " .. tostring(proj)) -- (the bar's Yes / No to a big deletion: claimask.big_delete)
   if da ~= nil then
     reaper.DeleteExtState(band.SECTION, "delete answer " .. tostring(proj), false)

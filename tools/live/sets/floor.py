@@ -164,6 +164,12 @@ return LV.out(id)""")
         ctx.note(f"{NAMES[w]}: {o}, applied '{applied}', log {len(said)} line(s)")
         ctx.check("Bass HELD" not in o and applied in ("", None), f"{NAMES[w]} took the held change")
         ctx.check(said, f"{NAMES[w]}'s log doesn't say LiveCheck's StudioSync is older")
+    # (and the desktop's web Health says so too: a yellow "held" row, sync.held_users. It goes HELD_FRESH (300 s) after the clean-up deletes the
+    # held file. rt-floor Recommendation 5, rt-c8)
+    def row():
+        txt = json.dumps(json.load(urllib.request.urlopen("http://127.0.0.1:47281/api/state", timeout=10)))
+        return "LiveCheck's changes are held" in txt and txt
+    ctx.wait("the desktop's web Health row for LiveCheck's held changes", row, timeout=60)
 
 
 @scenario("f5 two folder moves at once, no write-back", "rt-floor 5", needs=("d", "x"), wants=("l",))
