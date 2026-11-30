@@ -89,7 +89,7 @@ function H.build_rows()
             "it opens in the studio's order.", who))
           or string.format("This project isn't the same as %s's, though every change has arrived on both (%d s now). StudioSync brings in line what never " ..
             "landed as soon as it sees this. If this stays, ask the driver to use Restore > Restore whole project to here, " ..
-            "or close and reopen this project.", who, secs))
+            "or close and reopen this project.", who, math.floor(secs))) -- (secs is a time_precise difference: %d of a float threw, and the whole Health build with it. Live floor f4, 0.67.4)
         or "Some changes from the others came out different here than on their machine (the Console names them). Ask the driver to " ..
           "use Restore > Restore whole project to here, or close and reopen this project." }
     end)(),

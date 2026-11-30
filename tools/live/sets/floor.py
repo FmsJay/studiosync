@@ -1,7 +1,7 @@
 """rt-floor's Live checks (docs/rt/rt-floor.md "Live checks", 6 scenarios): the studio's version floor. Needs every computer on the
 floor build (0.62.0 or later: sync.LEVEL exists); refuses to run otherwise. A test floor file is never left behind: each scenario that
 writes one deletes it in a clean-up, and every setup deletes a stray one first (a stray floor file stops everyone sending)."""
-import json, time, urllib.request
+import json, re, time, urllib.request
 from live import scenario, Skip, Fail, NoAnswer, lua_str, NAMES
 from sets._lv import B, USER, SONG, T, names, add, order, quiet_order, sleep
 from sets import _lv
@@ -141,6 +141,9 @@ def held(ctx):
     add(ctx, "d", "Bass")
     ctx.quiet()
     t0 = time.time()
+    # (marked before the held file is written: the desktop's receive met it within a second, before a mark taken after, and its log said
+    # nothing. Live floor f4 on 0.67.4)
+    marks = ctx.log_marks()
     made = ctx.do("d", f"""
 local dir = LV.studio_root() .. "/" .. SONG .. "/rooms/main/events"
 local band = LV.lib()
@@ -158,7 +161,6 @@ band.write_json(dir .. "/" .. id .. ".json", ev)
 return LV.out(id)""")
     path = f"{SONG}/rooms/main/events/{made}.json"
     ctx.cleanups.append(lambda: ctx.raw("d", f"os.remove(LV.studio_root() .. '/' .. {lua_str(path)}) return LV.out(true)"))
-    marks = ctx.log_marks()
     sleep(30)
     for w in ctx.on:
         o = order(ctx, w)
@@ -171,7 +173,8 @@ return LV.out(id)""")
     # held file. rt-floor Recommendation 5, rt-c8)
     def row():
         txt = json.dumps(json.load(urllib.request.urlopen("http://127.0.0.1:47281/api/state", timeout=10)))
-        return f"{who}'s changes are held" in txt and txt
+        # (an earlier run's sender still held, for HELD_FRESH s, shares the row: "LiveCheck9990 and LiveCheck10012's changes are held")
+        return re.search(re.escape(who) + r"[^\"]*'s changes are held", txt) and txt
     ctx.wait(f"the desktop's web Health row for {who}'s held changes (whichever tab is in front)", row, timeout=60)
 
 
