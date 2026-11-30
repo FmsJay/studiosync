@@ -52,6 +52,12 @@ c6 e2 failed in REAPER: with the docked view and six pop-outs open, a seventh na
 - **The check.** The seventh pop now uses a route not popped yet (`plugins/find`). `chat/chat` again would name the first pop-out's window,
   which a let-through `window.open` would load afresh: the same symptom for another reason.
 - **Test.** rt_c6_browser: seven pages with one page's channel muted still leave no room.
+- **Then, on 0.67.3: "seven REAPER windows should hold one event stream, not -1" (the check).** The server's thread for a stream finds a
+  closed page only when a write to it fails: a change, or its ping every 15 s. On Windows the first write after the close can even succeed.
+  Until then the stream is still counted in `clients`, so e2's baseline, read 3 s after closing the docked view, still held that view's dead
+  stream (and maybe another), and the count dropped once they were reaped. The counter is fine (1.0.45 gives `clients`). Every stream count
+  in c6 now goes through `streams_now`: two changes to the checks' own `lvc6reap` topic, a second apart, so dead streams are reaped, then the
+  lowest of a few reads.
 - **Left (C++, not changed):** past six, REAPER hands a pop-out to the browser. Refusing it there too would need an extension release.
 
 ## Files

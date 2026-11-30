@@ -50,6 +50,17 @@ def publish(ctx, topic, obj, w="d"):
     return ctx.raw(w, f"reaper.StudioSync_WebUIPublish({lua_str(topic)}, {lua_str(json.dumps(obj))}) return LV.out(true)")
 
 
+def streams_now(ctx, w="d"):
+    """The event streams open now, dead ones reaped first. The server's thread for a stream notices a closed page only when a write to it fails
+    (a change, or its ping every 15 s; on Windows the first write after the close can still succeed), and counts it until then: e2 on 0.67.3
+    read a baseline with the closed docked view's stream still in it, and "seven windows add -1". So two changes go out first, a second
+    apart. (The lvc6reap topic is the checks' own; set back to null after.)"""
+    for i in range(2):
+        publish(ctx, "lvc6reap", {"at": time.time(), "i": i}, w)
+        time.sleep(1.2)
+    return clients_now(ctx, w)
+
+
 def local_pages(c, ctx, w):
     for name in filter(None, os.environ.get("WC_LOCAL_PAGES", "").split(",")):
         f = pathlib.Path(__file__).resolve().parents[3] / "lib" / "webui" / name
@@ -61,13 +72,13 @@ def local_pages(c, ctx, w):
 def one_stream(ctx):
     from playwright.sync_api import sync_playwright
     w = "d"
-    ctx.cleanups.append(lambda: publish(ctx, "lvc6", None))
+    ctx.cleanups.append(lambda: (publish(ctx, "lvc6", None), publish(ctx, "lvc6reap", None)))
     with reach(w) as base, sync_playwright() as pw:
         b = pw.chromium.launch(headless=True, args=CHROME_ARGS, channel="chrome")
         try:
             c = b.new_context(permissions=[], viewport={"width": 900, "height": 700})
             local_pages(c, ctx, w)
-            before = clients_now(ctx, w)
+            before = streams_now(ctx, w)
             ctx.note(f"connections open before: {before} (the docked view's stream and any other browser's count here)")
             routes = ["#session/here", "?pop=chat", "?pop=project/mixer", "?pop=project/sheet", "?pop=project/beat", "?pop=plugins", "?pop=call", "#history"]
             pgs, errs = [], []
@@ -86,7 +97,7 @@ def one_stream(ctx):
             ctx.check(all(pg.evaluate("() => ssStream.shared") for pg in pgs), "a page without Web Locks or BroadcastChannel (its own stream)")
             lead = [i for i, pg in enumerate(pgs) if pg.evaluate("() => ssStream.leader")]
             ctx.check(len(lead) == 1, f"pages holding the stream: {lead}")
-            after = clients_now(ctx, w)
+            after = streams_now(ctx, w)
             ctx.note(f"connections open with eight pages: {after}")
             ctx.check(after - before == 1, f"eight pages should add one event stream, not {after - before}")
             publish(ctx, "lvc6", {"stamp": STAMP + "a"})
@@ -105,7 +116,7 @@ def one_stream(ctx):
             publish(ctx, "lvc6", {"stamp": STAMP + "b"})
             for pg in pgs:
                 pg.wait_for_function("(s) => (ssTabs.topics.lvc6 || {}).stamp === s", arg=STAMP + "b", timeout=10000)
-            ctx.check(clients_now(ctx, w) - before == 1, "after the handover: still one stream")
+            ctx.check(streams_now(ctx, w) - before == 1, "after the handover: still one stream")
             late = c.new_page()
             late.goto(base + "?pop=chat", wait_until="domcontentloaded", timeout=30000)
             late.wait_for_function("(s) => window.ssTabs && (ssTabs.topics.lvc6 || {}).stamp === s && !ssStream.own", arg=STAMP + "b", timeout=20000)
@@ -114,7 +125,7 @@ def one_stream(ctx):
         finally:
             b.close()
     time.sleep(2)
-    ctx.check(clients_now(ctx, w) <= before, "the stream didn't end with the browser")
+    ctx.check(streams_now(ctx, w) <= before, "the stream didn't end with the browser")
 
 
 DOCK_STATE = """
@@ -130,6 +141,7 @@ def reaper_windows(ctx):
     if not st["dock"]:
         raise Skip("this REAPER's extension has no docked view")
     was_open = st["open"]
+    ctx.cleanups.append(lambda: publish(ctx, "lvc6reap", None))
 
     def put_back():
         ctx.raw(w, "reaper.StudioSync_WebUIDock(0) return LV.out(true)")
@@ -139,7 +151,7 @@ def reaper_windows(ctx):
     ctx.cleanups.append(put_back)
     ctx.raw(w, "reaper.StudioSync_WebUIDock(0) return LV.out(true)")  # (closed first: its pop-outs go with it, and the count starts clean)
     time.sleep(3)
-    before, served0 = clients_now(ctx, w), status(ctx, w)[1]
+    before, served0 = streams_now(ctx, w), status(ctx, w)[1]
     r = ctx.raw(w, "return LV.out(reaper.StudioSync_WebUIDock(1))")
     ctx.check(r == 1, f"the docked view didn't open: {r} ({ctx.raw(w, 'return LV.out(reaper.GetExtState([[BandSync]], [[web ui dock error]]))')})")
     ctx.wait("the docked view's page loaded (its files served, its stream open)", lambda: status(ctx, w)[1] - served0 > 20 and clients_now(ctx, w, 2) - before >= 1, timeout=40, every=1)
@@ -153,7 +165,7 @@ def reaper_windows(ctx):
             raise Fail(f"pop-out {i + 1} ({pg}/{sub}) didn't load a page: no window, or its files waited (the seventh-page hang)")
         time.sleep(1.5)
     time.sleep(3)
-    now = clients_now(ctx, w)
+    now = streams_now(ctx, w)
     ctx.note(f"connections: {before} with the view closed, {now} with the docked view and six pop-outs")
     ctx.check(now - before == 1, f"seven REAPER windows should hold one event stream, not {now - before}")
     # (a seventh pop-out is refused by the page: REAPER's own limit is six, and past it REAPER hands the window to the browser. A route not
