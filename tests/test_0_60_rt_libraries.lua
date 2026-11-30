@@ -130,4 +130,21 @@ package.loaded.libraries = { lacks = function() error("broken") end }
 assert(prints.midi_prints(rs5k, nil, {}) == true, "an error in the look: as before")
 package.loaded.libraries = nil
 
+-- ---- a plug-in's files are kept by its id AND its name: a chain set without ids (the band's, through mirror) gives the new plug-ins the old
+-- ids by position, so the plug-in now at that id must not be read as the old one (rt-livechk) ------------------------------------------
+do
+  local fx = { name = "VST3i: Kontakt (Native Instruments)", chunk = "C:/Libs/Piano/a.wav" }
+  reaper.TrackFX_GetFXGUID = function() return "{SAME-ID}" end
+  reaper.TrackFX_GetNamedConfigParm = function(_, _, k)
+    if k == "fx_name" then return true, fx.name elseif k == "fx_type" then return true, "VST3" elseif k == "vst_chunk" then return true, fx.chunk end
+    return false, ""
+  end
+  reaper.TrackFX_GetPreset = function() return false, "" end
+  local s1 = libraries.fx_refs({}, 0, 600)
+  assert(type(s1) == "table" and s1[1] == "C:/Libs/Piano/a.wav", "the first plug-in's sample: " .. tostring(s1 and s1[1]))
+  fx.name, fx.chunk = "VST3i: sforzando (Plogue)", "C:/Libs/Drums/b.wav" -- (the band's chain: another plug-in, the same id)
+  local s2 = libraries.fx_refs({}, 0, 600)
+  assert(type(s2) == "table" and s2[1] == "C:/Libs/Drums/b.wav", "the plug-in now at that id is read as itself: " .. tostring(s2 and s2[1]))
+end
+
 print("ok")

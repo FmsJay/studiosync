@@ -131,7 +131,9 @@ end
 -- whole multi: opaque rather than seconds of decoding).
 local states, states_n = {}, 0
 local function state_paths(tr, i, fresh)
-  local guid = reaper.TrackFX_GetFXGUID(tr, i) or (tostring(tr) .. ":" .. i)
+  -- (by its id and its name: a chain set from blocks without ids (the band's, through mirror) gives the new plug-ins the old ids by position,
+  -- so another plug-in read the old one's files for up to 10 minutes. rt-livechk)
+  local guid = (reaper.TrackFX_GetFXGUID(tr, i) or (tostring(tr) .. ":" .. i)) .. " " .. fx_name(tr, i)
   local c, now = states[guid], reaper.time_precise()
   if c and now - c.at < fresh then return c.paths end
   local _, kind = reaper.TrackFX_GetNamedConfigParm(tr, i, "fx_type")

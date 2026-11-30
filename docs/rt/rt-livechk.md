@@ -135,3 +135,31 @@ missing.
 - ld1 a2's assertions after the reload: the catch-up put the tracks back on the laptop, but only one file shape was tried (a song file
   with no tracks and a stale EXTSTATE).
 - ld4 b2, b3, b5 can't pass until a release carries the put_block fix.
+
+## Sweep: FX GUID lookups after a chain write (11-30)
+
+REAPER gives plug-ins that arrive without an FXID line the old chain's ids by position (proven in a scratch tab: ReaComp + ReaEQ set
+over ReaComp + Hop, and ReaEQ read the Hop's GUID). Mirror sets the band's chains that way. Every place in `lib/` and the top-level scripts
+that finds a plug-in by its GUID:
+
+| Lookup | Verdict |
+|---|---|
+| hops: `rec.hop` (tick's put-back and deleted-by-hand checks, `stop`, `long_link`) | **fixed** `f46f3b6`: `hops.hop_at` checks the name too |
+| hops: `put_block` (a borrowed block) | **fixed** `83be99d`: its own FXID |
+| hops offload: `rec.held` / `band_fx_held` after the band replaces the chain (`keep_offload` re-hold, hand back) | **fixed**: the old held states matched the band's new plug-ins by id. Re-held from the band's chain, and nothing put back over a changed chain (test in test_0_60_rt_borrow) |
+| libraries: `state_paths`' cache (files a plug-in's state names, kept 2 s for prints, 10 min for Health) | **fixed**: keyed by id + name (test in test_0_60_rt_libraries) |
+| hops: `rec.of`, `hops.of_fx`, `prints.hop_plays` (S.stand) | safe: `rec.of` is found again each tick by index + name (`find_fx`) and `stands` re-chooses a track whose set changed; at worst one choose in the 0.5 s before that tick, then put right |
+| page_plugins translations and drum maps, controllers, webmixer (band_local_fx) | safe: mirror empties band_local_fx in the same call as the chain write, and the rest read the chain afresh each time |
+| mirror `live_fx`, the master's live FX | safe: by name; mirror drops their FXID on purpose |
+| hoptry's keep (`fx_blocks` on the hidden track) | safe: read at once, the owner's own track |
+| plug-in claims, Undo, sync | no FX GUIDs: claims and undo are by track id |
+
+Not GUID-related, seen on the way: `page_plugins.used` takes a song plug-in as "yours" when its GUID appears as a translation's `for=`
+target in band_local_fx (`find(guid)` anywhere in the string), so a translated plug-in drops out of the used list. Left as it is.
+
+**Mirror: should it write an FXID for each block it sets?** Recommendation: **yes, but not fresh ids for every block.** Keep the
+plug-in's old id when the plug-in at that place has the same name (what REAPER does now, and what the knob memory, hops' `rec.of` and
+offload rely on), and write a new `reaper.genGuid` id only where the name differs. A fresh id on every write would make every received
+chain look like all-new plug-ins to anything keyed by id, at every knob change that rewrites a chain. Not done here: mirror's write
+path is shared and needs `python tools/soak/soak.py --scenario all` before and after. The fixes above make the known readers safe either
+way.

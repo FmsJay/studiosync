@@ -172,7 +172,7 @@ reaper.GetSetMediaItemTakeInfo_String = function(tk, k, v, set) if set then tk[k
 -- mirror.fx_blocks, ExtState, items for prints --------------------------------------------------------------------------------------------
 local function fx_group(f)
   local head = f.block_head or string.format('<VST "%s" x.dll 0 "" 0<00>', f.name)
-  return { "BYPASS 0 0 0", head, f.state or "U1RBVEU=", ">", "FLOATPOS 0 0 0 0", "FXID " .. f.guid, "WAK 0 0" }
+  return { f.bypass or "BYPASS 0 0 0", head, f.state or "U1RBVEU=", ">", "FLOATPOS 0 0 0 0", "FXID " .. f.guid, "WAK 0 0" }
 end
 reaper.GetTrackStateChunk = function(tr)
   local out = { "<TRACK", "NAME x", "<FXCHAIN", "SHOW 0" }
@@ -318,6 +318,25 @@ table.remove(vox.fx, 3)
 tick()
 assert(next(hops.records("P1")) == nil and not fx1.off and not fx2.off and vox.ext.band_fx_held == "", "its Hop deleted: back on here, as Stop does")
 assert(not vox.ext.band_local_fx:find("for=hop", 1, true) and hops.S.back[#hops.S.back].text:find("Vox's effects are back on this computer: its StudioSync Hop was removed", 1, true), "said")
+-- offloaded, then the band's chain replaces the track's: REAPER gives its plug-ins the old ids by position, and the band had bypassed
+-- ReaComp. Held as the band has it now, not as it was held before (what was held matched the new plug-ins by id). Live check ld4 b5, rt-livechk
+oid = hops.offload("P1", cfg, vox, "Bo", "bo-pc.tail99.ts.net:47281", "Song", "main")
+assert(oid and fx1.off and fx2.off, "offloaded again")
+table.remove(vox.fx, 3); vox.ext.band_local_fx = ""; fx1.off, fx2.off = false, false; fx2.bypass = "BYPASS 1 0 0"
+tick()
+local orec
+for _, r in pairs(hops.records("P1")) do orec = r end
+assert(orec and hops.is_hop_name(vox.fx[3].name) and fx1.off and fx2.off, "the band's chain, the same plug-ins: the Hop back, held off here again")
+assert(orec.held[fx2.guid] == "1 0 0" and orec.held[fx1.guid] == "0 0 0", "held as the band has it now (ReaComp bypassed by them)")
+-- the band changes the effects themselves: ReaDelay where ReaComp was, with ReaComp's old id. Handed back, and nothing held goes back over
+-- their chain (ReaComp's held "bypassed" would have bypassed their ReaDelay)
+table.remove(vox.fx, 3); vox.ext.band_local_fx = ""
+local fx3 = plugin("VST3: ReaDelay (Cockos)")
+fx3.guid = fx2.guid
+vox.fx[2] = fx3; fx1.off = false
+tick()
+assert(next(hops.records("P1")) == nil and not fx3.off and not fx1.off and vox.ext.band_fx_held == "", "handed back: the band's chain as they sent it")
+vox.fx[2] = fx2; fx2.bypass = nil; fx2.off = false
 -- a plug-in installed since: it runs here, the hop stops (it would apply it twice)
 id = hops.make("P1", cfg, gtr, 1, "Bo", "bo-pc.tail99.ts.net:47281", "Song", "main")
 amp.offline = false

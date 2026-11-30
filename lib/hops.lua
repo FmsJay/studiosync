@@ -791,12 +791,17 @@ local function keep_offload(proj, cfg, key, rec, tr, now)
     local chain = chain_here(proj, tr)
     local same = chain ~= nil and #chain == #rec.chain
     for k, e in ipairs(same and chain or {}) do same = same and e.fx == rec.chain[k].fx end
+    -- (the Hop gone with its tag: the band replaced the chain, and REAPER gave its plug-ins the old ids by position, so what was held would
+    -- match them: nothing of it goes back over the band's chain, and it's held as the band has it now. Live check ld4 b5, rt-livechk)
+    local recs0 = hops.records(proj)
+    if recs0[key] then recs0[key].held = {}; save(proj, recs0) end
+    rec.held = {}
     if not same then hops.hand_back(proj, cfg, rec, "the band changed its effects (offload it again to move them)"); return false end
     local idx = add_hop(tr, reaper.TrackFX_GetCount(tr), math.floor(rec.id), hops.LATENCY, 1)
     if not idx then hops.hand_back(proj, cfg, rec, "the StudioSync Hop didn't load again"); return false end
     rec.hop = reaper.TrackFX_GetFXGUID(tr, idx)
     band.set_track_ext(tr, "band_local_fx", band.track_ext(tr, "band_local_fx") .. rec.hop .. hops.TAG)
-    rec.held = hops.hold_chain(tr, rec.held) -- (a replaced chain has new ids: the band's states now)
+    rec.held = hops.hold_chain(tr, rec.held) -- (emptied above: the band's states now)
     local recs = hops.records(proj)
     recs[key] = rec
     save(proj, recs)
