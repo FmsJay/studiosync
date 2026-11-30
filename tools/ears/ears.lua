@@ -20,10 +20,11 @@
 --                                               the sound test's settings: send (Play only, not muted or deafened), recv (Mute me, not
 --                                               deafened), restore (Deafen on, the rest as it was); live audio volume V. guard=N (send):
 --                                               restore by itself N s later, if the caller dies first (an unattended run. rt-l5)
---  relay     json=<StudioSync_LiveAudioRelay json> [secs=N]
+--  relay     json=<StudioSync_LiveAudioRelay json> [secs=N] [want=1]
 --                                               the relay straight to the extension (on, all, order: docs/rt/rt-audio4.md); with secs, told
 --                                               again every second for N s (Live sync tells it only when its own answer changes), then
---                                               after=<json> if given. -> the status's relay block. rt-l5
+--                                               after=<json> if given. want=1: an armed tap here asks the relay for its stream while
+--                                               Deafen stays on ("ears_want", docs/rt/rt-lease.md). -> the status's relay block. rt-l5
 --  hub       peer=<name:port> serve=0|1         who mixes, straight to the extension (Live sync asks again only when its own plan changes)
 --  capread   slot=1 out=<file.wav>              a capture slot into a 32-bit float WAV
 --  tap       peer=<name:port>|"" stream=talk|play|hub secs=N out=<file.wav> [wait=N] [over=X]
@@ -260,9 +261,13 @@ end
 function modes.relay()
   assert(reaper.StudioSync_LiveAudioRelay, "needs the StudioSync extension with the relay (1.0.41+)")
   local function block() return ((reaper.StudioSync_LiveAudioStatus() or ""):match('"relay":(%b{})') or "{}") end
-  local r = reaper.StudioSync_LiveAudioRelay(tostring(E.json))
+  local json = tostring(E.json)
+  -- want=1 (rt-lease, extension 1.0.46+): this computer's armed tap asks the relay for its stream though Deafen stays on (nothing is heard);
+  -- it lasts while this json is held, and `after` (or Live sync's own next call) puts it back off
+  if E.want == true or tonumber(E.want) == 1 then json = json:gsub("^%s*{", '{"ears_want":1,', 1) end
+  local r = reaper.StudioSync_LiveAudioRelay(json)
   if tonumber(E.secs) then
-    local t_end, json, after = reaper.time_precise() + tonumber(E.secs), tostring(E.json), E.after
+    local t_end, after = reaper.time_precise() + tonumber(E.secs), E.after
     local next_at = reaper.time_precise() + 1
     reaper.SetExtState(S, "ears relay hold", tostring(t_end), false)
     local function hold()

@@ -1583,11 +1583,11 @@ struct RRoom {
     for (int j = 0; j < n; ++j) if (j != i) list += std::string(list.empty() ? "" : ",") + "\"" + nm[j] + "\"";
     rt_peers(L[i], ("{\"peers\":[" + list + "],\"port\":" + std::to_string(port0 + i) + ",\"secret\":\"studio\"}").c_str());
   }
-  int relay(int i, bool on, bool all, std::vector<int> order)
+  int relay(int i, bool on, bool all, std::vector<int> order, bool ears_want = false)
   {
     std::string o;
     for (int j : order) o += std::string(o.empty() ? "" : ",") + "\"" + (j == i ? std::string() : nm[(size_t)j]) + "\"";
-    return rt_relay(L[i], ("{\"on\":" + std::string(on ? "1" : "0") + ",\"all\":" + (all ? "true" : "false") + ",\"order\":[" + o + "]}").c_str());
+    return rt_relay(L[i], ("{\"on\":" + std::string(on ? "1" : "0") + ",\"all\":" + (all ? "true" : "false") + (ears_want ? ",\"ears_want\":1" : "") + ",\"order\":[" + o + "]}").c_str());
   }
   void buffers(double floor_ms) { for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (j != i) rt_peer_buffer(L[i], nm[j].c_str(), floor_ms, 400); }
   double t() const { return (double)blk * LEN / SR; }
@@ -1894,6 +1894,142 @@ static void relay_test()
   }
 }
 
+// ---- the lease under partitions and a computer with no audio (rt-lease, docs/rt/rt-lease.md; the live finding: docs/rt/rt-l5.md) ----
+static void block(int a, int b, bool on) { rt_sim_net(a, b, on ? -1 : 0, 0, 0); rt_sim_net(b, a, on ? -1 : 0, 0, 0); }
+static void lease_test()
+{
+  if (g_real) { printf("     lease: skipped (SS_RT_REAL=1: it runs on the simulated network)\n"); return; }
+  // 1. rt-l5: D, L, M, X; L and X can't hear each other (both ways), D and M hear both. X puts itself first (it never handed over live);
+  // the others are first forced to L first (as ears.lua relay did), so L and X each hold. Then D first again: L hands D the role while X's
+  // lease is valid at D. Before rt-lease D dropped that handover, L claimed again and handed over every ~5 s for as long as it lasted.
+  {
+    RRoom r(4, 47801);
+    const int D = 0, L = 1, M = 2, X = 3;
+    block(r.port0 + L, r.port0 + X, true);
+    r.run(1.0);
+    for (int i : { D, L, M }) r.relay(i, true, true, { L, D, M, X });
+    r.relay(X, true, true, { X, D, L, M });
+    r.run(4.0);
+    const int split = r.holders();
+    const std::string hl = r.str(L, -1, "holder"), hx = r.str(X, -1, "holder");
+    for (int i : { D, L, M }) r.relay(i, true, true, { D, L, M, X });
+    r.run(15.0);
+    const double c0 = r.num(L, -1, "claims"), h0 = r.num(L, -1, "handovers"), t0 = r.num(D, -1, "term");
+    r.run(20.0);
+    printf("     lease: L and X apart, L first: %d holders (L %s, X %s); D first again: holders %d (D %s), term at D %.0f -> %.0f, L's claims %.0f -> %.0f, handovers %.0f -> %.0f, X yields %s\n",
+           split, hl.c_str(), hx.c_str(), r.holders(), r.str(D, -1, "holder").c_str(), t0, r.num(D, -1, "term"), c0, r.num(L, -1, "claims"), h0, r.num(L, -1, "handovers"), r.str(X, -1, "yields").c_str());
+    check(split == 2 && hl == "\"me\"" && hx == "\"me\"", "lease: two that can't hear each other each hold (one holder per side)");
+    check(r.holders() == 1 && r.str(D, -1, "holder") == "\"me\"" && r.str(M, -1, "holder") == "\"" + r.nm[D] + "\"" && r.str(X, -1, "holder") == "\"" + r.nm[D] + "\"" && r.str(L, -1, "holder") == "\"" + r.nm[D] + "\"",
+          "lease: L's handover is taken by D above X's lease: one holder, the first in the order, followed by all");
+    check(r.num(L, -1, "claims") == c0 && r.num(L, -1, "handovers") == h0 && r.num(D, -1, "term") == t0 && t0 <= 3, "lease: and it stops: no claims, handovers or new terms in 20 s (rt-l5: 643 in an hour)");
+    // 2. The partition heals: nothing moves.
+    block(r.port0 + L, r.port0 + X, false);
+    r.run(5.0);
+    check(r.holders() == 1 && r.str(D, -1, "holder") == "\"me\"" && r.num(D, -1, "term") == t0, "lease: L and X hear each other again: D still holds, same term");
+  }
+  // 3. Two sides that can't hear each other at all ({A, B} | {C, E}), one order: one holder per side, steady; healed, one holder.
+  {
+    RRoom r(4, 47811);
+    for (int a : { 0, 1 }) for (int b : { 2, 3 }) block(r.port0 + a, r.port0 + b, true);
+    r.run(1.0);
+    for (int i = 0; i < 4; ++i) r.relay(i, true, true, { 0, 1, 2, 3 });
+    r.run(8.0);
+    const double c2 = r.num(2, -1, "claims");
+    r.run(10.0);
+    const int sides = r.holders();
+    const bool steady = r.str(0, -1, "holder") == "\"me\"" && r.str(2, -1, "holder") == "\"me\"" && r.num(2, -1, "claims") == c2 && r.num(0, -1, "claims") == 1;
+    for (int a : { 0, 1 }) for (int b : { 2, 3 }) block(r.port0 + a, r.port0 + b, false);
+    r.run(3.0);
+    const double c_all = r.num(0, -1, "claims") + r.num(1, -1, "claims") + r.num(2, -1, "claims") + r.num(3, -1, "claims");
+    r.run(10.0);
+    printf("     lease: two sides apart: %d holders (steady %s); healed: holders %d (%s), claims in 10 s after %+.0f\n", sides, steady ? "yes" : "no", r.holders(), r.str(0, -1, "holder").c_str(),
+           r.num(0, -1, "claims") + r.num(1, -1, "claims") + r.num(2, -1, "claims") + r.num(3, -1, "claims") - c_all);
+    check(sides == 2 && steady, "lease: a partition settles on one holder per side, and stays");
+    check(r.holders() == 1 && r.str(0, -1, "holder") == "\"me\"" && r.str(3, -1, "holder") == "\"" + r.nm[0] + "\"" &&
+          r.num(0, -1, "claims") + r.num(1, -1, "claims") + r.num(2, -1, "claims") + r.num(3, -1, "claims") == c_all, "lease: healed, it converges on one holder and stays");
+  }
+  // 4. One way only: L hears D, D doesn't hear L (L the lower address). L first: both claim term 1, D can't hear L's and holds, L wins
+  // everywhere else (one holder per side). Then D first: L's offer can't reach D; L sees D still holding, gives the lease up and follows D.
+  {
+    RRoom r(4, 47831);
+    const int L = 0, D = 1;
+    rt_sim_net(r.port0 + L, r.port0 + D, -1, 0, 0);
+    r.run(1.0);
+    for (int i = 0; i < 4; ++i) r.relay(i, true, true, { L, D, 2, 3 });
+    r.run(4.0);
+    const int sides = r.holders();
+    const bool m_l = r.str(2, -1, "holder") == "\"" + r.nm[L] + "\"";
+    for (int i = 0; i < 4; ++i) r.relay(i, true, true, { D, L, 2, 3 });
+    r.run(12.0);
+    const double c0 = r.num(L, -1, "claims") + r.num(D, -1, "claims");
+    r.run(10.0);
+    printf("     lease: one way (D deaf to L): L first: %d holders (M follows L %s); D first: holders %d (D %s, M's %s), claims after %+.0f\n", sides, m_l ? "yes" : "no", r.holders(),
+           r.str(D, -1, "holder").c_str(), r.str(2, -1, "holder").c_str(), r.num(L, -1, "claims") + r.num(D, -1, "claims") - c0);
+    check(sides == 2 && m_l, "lease: one way: one holder each side, the others follow the winner");
+    check(r.holders() == 1 && r.str(D, -1, "holder") == "\"me\"" && r.str(L, -1, "holder") == "\"" + r.nm[D] + "\"" && r.str(2, -1, "holder") == "\"" + r.nm[D] + "\"" &&
+          r.num(L, -1, "claims") + r.num(D, -1, "claims") == c0, "lease: one way: an offer into the deaf path ends with the holder following the preferred one, steady");
+    rt_sim_net(r.port0 + L, r.port0 + D, 0, 0, 0);
+  }
+  // 5. No audio: D (first in the order) holds, then its audio stops (no callbacks; its threads run on, as the laptop's in rt-l5). It gives
+  // the lease up at once and L takes it; L's offers to D aren't taken, so L keeps holding (no claims again, no new terms). Its audio back,
+  // the next offer (LEASE_BACK later) is taken.
+  {
+    RRoom r(4, 47821);
+    const int D = 0, L = 1;
+    r.run(1.0);
+    for (int i = 0; i < 4; ++i) r.relay(i, true, true, { 0, 1, 2, 3 });
+    r.run(3.0);
+    const bool d_first = r.str(D, -1, "holder") == "\"me\"";
+    r.down[D] = true;
+    r.run(2.0);
+    const bool l_took = r.holders() == 1 && r.str(L, -1, "holder") == "\"me\"" && r.str(D, -1, "holder") == "\"" + r.nm[L] + "\"";
+    const double c1 = r.num(L, -1, "claims"), dc = r.num(D, -1, "claims");
+    r.run(20.0);
+    printf("     lease: D's audio stops: L took it %s; 20 s on: L holds %s, L's claims %.0f -> %.0f, D's %.0f -> %.0f, terms %s/%s\n", l_took ? "yes" : "no", r.str(L, -1, "holder").c_str(),
+           c1, r.num(L, -1, "claims"), dc, r.num(D, -1, "claims"), r.str(L, -1, "term").c_str(), r.str(2, -1, "term").c_str());
+    check(d_first && l_took, "lease: a holder whose audio stops gives the lease up at once, the next takes it");
+    check(r.str(L, -1, "holder") == "\"me\"" && r.str(D, -1, "holder") != "\"me\"" && r.num(L, -1, "claims") == c1 && r.num(D, -1, "claims") == dc && r.str(L, -1, "term") == "2",
+          "lease: a computer with no audio never takes it back, and the holder keeps it (no flapping)");
+    r.down[D] = false;
+    r.run(62.0);
+    printf("     lease: D's audio back: D holds %s, L's handovers %s\n", r.str(D, -1, "holder").c_str(), r.str(L, -1, "handovers").c_str());
+    check(r.holders() == 1 && r.str(D, -1, "holder") == "\"me\"" && r.str(L, -1, "handovers") == "1", "lease: its audio back, the next offer is taken");
+  }
+  // 6. The test-only want (tools/ears): A deafened (everyone muted), everything through H: A asks H for nothing, so B isn't relayed to it.
+  // With rt_relay's ears_want and A's ears tap on B's Talk armed, H forwards B to A, and A still plays nothing. Live sync's next call
+  // (no ears_want) puts it back off.
+  {
+    RRoom r(3, 47841);
+    const int H = 0, A = 1, B = 2;
+    r.freq[B] = 440;
+    r.run(1.0);
+    r.buffers(60);
+    rt_peer_set(r.L[A], r.nm[B].c_str(), 1.0, 1); rt_peer_set(r.L[A], r.nm[H].c_str(), 1.0, 1);
+    for (int i = 0; i < 3; ++i) r.relay(i, true, true, { H, A, B });
+    r.run(4.0);
+    const double pps0 = r.num(H, -1, "fwd_pps"), in0 = r.num(A, -1, "fwd_in");
+    const bool off0 = r.str(A, -1, "ears_want") == "false";
+    char wav[512];
+    const char *td = getenv("TEMP") ? getenv("TEMP") : getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp";
+    snprintf(wav, sizeof wav, "%s/ss_rt_lease_%d.wav", td, (int)hop_reaper_pid());
+    r.relay(A, true, true, { H, A, B }, true);
+    const int armed = rt_ears(r.L[A], r.nm[B].c_str(), "talk", wav, 5.0);
+    const double s0 = r.t();
+    r.run(3.0);
+    const double pps1 = r.num(H, -1, "fwd_pps"), in1 = r.num(A, -1, "fwd_in");
+    const bool on1 = r.str(A, -1, "ears_want") == "true";
+    r.relay(A, true, true, { H, A, B });
+    r.run(2.0);
+    const double pps2 = r.num(H, -1, "fwd_pps");
+    printf("     lease: ears_want: H forwards %.0f -> %.0f -> %.0f packets/s (off, A's tap armed with it, off again); A took %.0f forwarded copies, plays B at rms %.4f\n",
+           pps0, pps1, pps2, in1 - in0, r.rms(A, s0, r.t()));
+    check(off0 && armed == 1 && on1 && pps1 > pps0 + 150 && in1 - in0 > 300, "lease: ears_want: an armed tap makes a deafened listener ask for its stream, and the relay forwards it");
+    check(r.rms(A, s0, r.t()) < 0.001 && pps2 < pps1 - 150 && r.str(A, -1, "ears_want") == "false", "lease: and the listener still hears nothing; a call without it turns it off");
+    for (int k = 0; k < 400 && r.st(A).find("\"writing\"") != std::string::npos; ++k) r.run(0.1);
+    remove(wav);
+  }
+}
+
 int main(int argc, char **argv)
 {
   setvbuf(stdout, nullptr, _IONBF, 0); // (every line out at once: a crash in a CI log shows where it happened. rt-audio4)
@@ -1915,7 +2051,8 @@ int main(int argc, char **argv)
   if (argc > 1 && strcmp(argv[1], "nothere") == 0) { not_here_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
   if (argc > 1 && strcmp(argv[1], "startorder") == 0) { start_order_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
   if (argc > 1 && strcmp(argv[1], "sim") == 0) { sim_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
-  if (argc > 1 && strcmp(argv[1], "relay") == 0) { relay_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
+  if (argc > 1 && strcmp(argv[1], "lease") == 0) { lease_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
+  if (argc > 1 && strcmp(argv[1], "relay") == 0) { relay_test(); lease_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
   if (argc > 1 && strcmp(argv[1], "pace") == 0) { pace_lite_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
   if (argc > 1 && strcmp(argv[1], "lookup") == 0) { lookup_test(); trace_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
   if (argc > 1 && strcmp(argv[1], "pacegen") == 0) { pace_gen(); pace_lite_test(); printf(fails ? "fails %d\n" : "ok, fails 0\n", fails); return fails ? 1 : 0; }
@@ -2289,6 +2426,7 @@ int main(int argc, char **argv)
   }
   sim_test(); // (the simulated clock and network themselves: rt-audio4)
   relay_test(); // (the relay: forwarding instead of mixing, the lease. rt-audio4)
+  lease_test(); // (the lease under partitions and with no audio: rt-lease)
   pace_lite_test(); // (the light pace law against its golden trace: rt-audio4)
   lookup_test(); // (names looked up off the send thread: rt-audio4)
   trace_test(); // (the control's last minute: rt-audio4)

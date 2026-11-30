@@ -88,6 +88,8 @@ int rt_ears(RtLink *l, const char *peer, const char *stream, const char *path, d
 // (as before it existed); all 1: everyone hears everyone through the relay (a large room: each sends one copy to it), 0: the relay only
 // carries senders a listener gets nothing from directly; order: who should hold it, first to last ("" is this computer; one not listed
 // never claims it). Lua turns it on only when every computer in the room has it (the version gate). rt_status's "relay" says how it goes.
+// Tests only (tools/ears, docs/rt/rt-lease.md): "ears_want":1 makes an armed ears tap (rt_ears, a peer's talk or play) ask the relay for
+// that stream, so a deafened listener is relayed for the tap and still hears nothing; off unless this call says it (Live sync's never do).
 // -> 1 on, 0 off, -1 when the JSON isn't that.
 int rt_relay(RtLink *l, const char *json);
 // The audio thread (REAPER's hook, or the test's clock): capture before REAPER's processing, mix after. No lock, allocation or REAPER call.

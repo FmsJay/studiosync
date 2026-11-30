@@ -250,11 +250,13 @@ const double OWN_MAX = 2.0, OWN_BEFORE = 2 * MODE_EVERY, OWN_GRACE = 0.02;
 // datagram (relay -> listener: the sender's address + its AOO message), or a listener's sink-to-source message for a relayed sender (listener
 // -> relay). The lease: said every LEASE_EVERY, good for LEASE_TTL; claimed LEASE_WAIT after the relay is turned on and LEASE_STEP apart by
 // rank once none is valid; handed to one ranked before the holder heard LEASE_HANDBACK (not back to the one it came from for LEASE_BACK);
-// a peer counts as heard with a datagram in the last ALIVE_S. A listener asks the relay for a sender it got nothing from directly for
+// a peer counts as heard with a datagram in the last ALIVE_S. The handover is an offer the holder makes while it keeps holding, taken by
+// a higher term; one not taken in LEASE_OFFER isn't made to that computer again for LEASE_BACK. A computer with no audio callback in
+// AUDIO_S neither claims nor keeps the lease (rt-lease). A listener asks the relay for a sender it got nothing from directly for
 // DIRECT_STALE; a forwarded copy that pauses past FWD_GAP starts its run again. The merge: a /start within MERGE_SEQ blocks of what plays is
 // the same stream; a /stop passes only when no other copy came in MERGE_STOP.
 const char FWD[4] = { 'S', 'S', 'F', '1' };
-const double LEASE_EVERY = 0.5, LEASE_TTL = 2.0, LEASE_STEP = 0.3, LEASE_WAIT = 1.0, LEASE_HANDBACK = 5.0, LEASE_BACK = 60.0, ALIVE_S = 1.0;
+const double LEASE_EVERY = 0.5, LEASE_TTL = 2.0, LEASE_STEP = 0.3, LEASE_WAIT = 1.0, LEASE_HANDBACK = 5.0, LEASE_BACK = 60.0, ALIVE_S = 1.0, LEASE_OFFER = 2.0, AUDIO_S = 1.0;
 const double DIRECT_STALE = 1.5, FWD_GAP = 0.04, MERGE_STOP = 0.2;
 const int MERGE_SEQ = 800;
 
@@ -356,7 +358,7 @@ struct Slot {
   std::atomic<unsigned> l_term{ 0u };
   std::atomic<double> l_at{ -1e9 };
   std::atomic<float> l_ttl{ 0.f };
-  double alive_since = 0;
+  double alive_since = 0, refused_at = -1e9; // (refused_at: when the holder's offer to it last went untaken. rt-lease)
 };
 // The ears tap (rt_ears; docs/rt/rt-ears.md "Left", docs/rt/rt-p11.md): one stream as this computer hears it, or its own Play as it goes out,
 // copied by the audio thread into a lock-free ring (stereo, interleaved) that a worker writes as a 32-bit float WAV. The audio thread only
@@ -497,6 +499,13 @@ struct RtLink {
   std::atomic<unsigned long long> hand_from{ 0 }; // (the receive thread's: who handed the role to this computer)
   unsigned long long handed_from = 0;            // (and the send thread's: not handed back to it for LEASE_BACK)
   double handed_at = -1e9;
+  // rt-lease: the offering holder's term (the receive thread's, before hand_to_me); the send thread's offer (to whom, since when); the last
+  // audio callback (rt_capture's); the test-only want (rt_relay's "ears_want": an armed ears tap asks the relay for its stream)
+  std::atomic<unsigned> hand_term{ 0u };
+  unsigned long long offer_to = 0;
+  double offer_at = 0, audio_since = 0; // (audio_since: since when the audio has run without a break, 0 not now)
+  std::atomic<double> cb_at{ -1e9 };
+  std::atomic<bool> ears_want{ false };
   unsigned char fwdbuf[MAX_DGRAM + 64];
   // Name lookups off the send thread (rt-audio4, rt-audio3's recommendation 5): what each name resolved to and when (res_mx), the names
   // waiting for the resolver thread; res_dirty: one finished, the send thread looks at its list again. In rt_sim no thread: rt_sim_run
@@ -1849,9 +1858,9 @@ void relay_ctl_l(RtLink *l, Slot &h, const unsigned char *d, int n, double now)
   memcpy(&ttl, d + 4, 2);
   const bool hand = (d[6] & 1) != 0 && n == 13;
   h.l_term.store(term);
-  h.l_ttl.store(hand ? 0.f : std::min(10.f, ttl / 1000.f)); // (handed over: its lease ends now)
+  h.l_ttl.store(std::min(10.f, ttl / 1000.f)); // (an offer keeps its lease: the holder holds until a higher term takes it. rt-lease)
   h.l_at.store(now);
-  if (hand) { sockaddr_in a; get_addr(d + 7, a); if (same_addr(a, l->me)) { l->hand_from.store(akey(h.addr)); l->hand_to_me.store(true); } }
+  if (hand) { sockaddr_in a; get_addr(d + 7, a); if (same_addr(a, l->me)) { l->hand_from.store(akey(h.addr)); l->hand_term.store(term); l->hand_to_me.store(true); } }
   wake_up(l);
 }
 // A forwarded datagram (FWD): to this computer as a listener (its inner message is for a sink here: the sender's copy, through the relay
@@ -1932,11 +1941,13 @@ void relay_apply(RtLink *l, double now)
 // The lease (the send thread's, each pass; docs/rt/rt-audio4.md 3.4). The holder says 'L' to everyone every LEASE_EVERY, good for
 // LEASE_TTL. With none valid here, the computer ranked r among those it hears in its order claims r x LEASE_STEP after the last one ran
 // out (term + 1). A higher term wins, equal terms the lower address: the same answer on every computer, whatever its order. Only the holder
-// moves the role: to one ranked before it, heard for LEASE_HANDBACK.
-void lease_say(RtLink *l, const Slot *next)
+// moves the role: it offers it to one ranked before it, heard for LEASE_HANDBACK, and keeps holding until that one's claim (a higher term)
+// is heard; one handed it takes it when the offer's term is the highest valid lease it knows (above one the holder can't hear, rt-l5).
+// ttl 0: the lease given up (no audio here).
+void lease_say(RtLink *l, const Slot *next, double ttl_s = LEASE_TTL)
 {
   unsigned char b[13];
-  const unsigned short ttl = (unsigned short)(LEASE_TTL * 1000);
+  const unsigned short ttl = (unsigned short)(ttl_s * 1000);
   memcpy(b, &l->my_term, 4);
   memcpy(b + 4, &ttl, 2);
   b[6] = next ? 1 : 0;
@@ -1947,6 +1958,7 @@ Slot *slot_named(RtLink *l, const std::string &peer) { for (int i = 0; i < l->ns
 void lease_tick(RtLink *l, double now)
 {
   l->holder = nullptr;
+  const bool handed = l->hand_to_me.exchange(false); // (consumed every pass: an offer counts only while it's being made)
   if (!l->relay_on) {
     if (l->holding) { l->holding = false; l->hold_flag.store(false); }
     l->holder_key.store(0);
@@ -1955,6 +1967,7 @@ void lease_tick(RtLink *l, double now)
   for (int i = 0; i < l->nslots; ++i) { Slot &p = *l->slots[i]; p.alive_since = now - p.rx_at.load() < ALIVE_S ? (p.alive_since > 0 ? p.alive_since : now) : 0; }
   Slot *best = nullptr;
   unsigned bt = 0;
+  l->lease_end = -1e9; // (from each peer's newest lease: one given up (ttl 0) ends there, not where its last renewal would have. rt-lease)
   for (int i = 0; i < l->nslots; ++i) {
     Slot &p = *l->slots[i];
     const double until = p.l_at.load() + p.l_ttl.load();
@@ -1966,9 +1979,16 @@ void lease_tick(RtLink *l, double now)
     if (!best || t > bt || (t == bt && akey(p.addr) < akey(best->addr))) { best = &p; bt = t; }
   }
   const unsigned long long me = akey(l->me);
-  if (l->holding && best && (bt > l->my_term || (bt == l->my_term && akey(best->addr) < me))) { l->holding = false; ++l->yields; } // (a winning lease)
-  if (!l->holding) {
-    bool claim = l->hand_to_me.exchange(false) && !best; // (handed to me)
+  const bool audio = now - l->cb_at.load() < AUDIO_S; // (no audio callbacks: it hears nobody, so it can relay nobody. rt-lease)
+  l->audio_since = audio ? (l->audio_since > 0 ? l->audio_since : now) : 0;
+  if (l->holding && best && (bt > l->my_term || (bt == l->my_term && akey(best->addr) < me))) { // (a winning lease: the one offered it, or another)
+    l->holding = false;
+    if (l->offer_to && akey(best->addr) == l->offer_to) ++l->handovers; else ++l->yields;
+  }
+  if (l->holding && !audio) { lease_say(l, nullptr, 0); l->holding = false; } // (given up: the next by rank claims at once)
+  if (!l->holding) l->offer_to = 0;
+  if (!l->holding && audio) {
+    bool claim = handed && (!best || l->hand_term.load() >= bt); // (handed to me, by the highest valid lease here: claimed above them all)
     if (claim) { l->handed_from = l->hand_from.load(); l->handed_at = now; }
     if (!best && !claim) { // (none valid: my turn by rank among those I hear, after the last lease ran out)
       int r = -1, n = 0;
@@ -1976,7 +1996,7 @@ void lease_tick(RtLink *l, double now)
         if (e.empty()) { r = n; break; }
         if (Slot *p = slot_named(l, e)) n += p->alive_since > 0 ? 1 : 0;
       }
-      claim = r >= 0 && now >= std::max(l->lease_end, l->relay_since + LEASE_WAIT) + r * LEASE_STEP;
+      claim = r >= 0 && now >= std::max(l->lease_end, std::max(l->relay_since, l->audio_since) + LEASE_WAIT) + r * LEASE_STEP; // (audio back: the room heard first)
     }
     if (claim) { l->my_term = ++l->max_term; l->holding = true; l->held_since = now; l->next_lease = 0; ++l->claims; best = nullptr; }
   }
@@ -1985,10 +2005,17 @@ void lease_tick(RtLink *l, double now)
     for (const std::string &e : l->rorder) {
       if (e.empty()) break;
       Slot *p = slot_named(l, e);
-      if (p && p->alive_since > 0 && now - p->alive_since >= LEASE_HANDBACK && !(akey(p->addr) == l->handed_from && now - l->handed_at < LEASE_BACK)) { pref = p; break; }
+      if (p && p->alive_since > 0 && now - p->alive_since >= LEASE_HANDBACK && !(akey(p->addr) == l->handed_from && now - l->handed_at < LEASE_BACK) &&
+          now - p->refused_at >= LEASE_BACK) { pref = p; break; }
     }
-    if (pref && now - l->held_since >= LEASE_HANDBACK) { lease_say(l, pref); l->holding = false; l->lease_end = now; ++l->handovers; }
-    else if (now >= l->next_lease) { lease_say(l, nullptr); l->next_lease = now + LEASE_EVERY; }
+    if (!pref || now - l->held_since < LEASE_HANDBACK) l->offer_to = 0;
+    else if (akey(pref->addr) != l->offer_to) { l->offer_to = akey(pref->addr); l->offer_at = now; l->next_lease = 0; } // (offered: said at once)
+    else if (now - l->offer_at >= LEASE_OFFER) { // (not taken: it can't hold (no audio), or it can't hear me)
+      pref->refused_at = now;
+      l->offer_to = 0;
+      if (now < pref->l_at.load() + pref->l_ttl.load()) { lease_say(l, nullptr, 0); l->holding = false; ++l->handovers; } // (it holds too, deaf to me: I follow it)
+    }
+    if (l->holding && now >= l->next_lease) { lease_say(l, l->offer_to ? pref : nullptr); l->next_lease = now + LEASE_EVERY; }
   }
   l->hold_flag.store(l->holding);
   l->term_now.store(l->holding ? l->my_term : best ? bt : 0u);
@@ -2002,6 +2029,10 @@ void lease_tick(RtLink *l, double now)
 void relay_watch(RtLink *l, double now)
 {
   Slot *h = l->holder;
+  // (tests only, rt-lease: with rt_relay's ears_want, an armed ears tap asks for its stream, so a deafened listener is relayed for the tap
+  // and still hears nothing: its mute and levels are untouched)
+  const int ek = l->ears_want.load() ? l->ears.kind.load(std::memory_order_acquire) : 0;
+  auto ear = [&](const Slot &x, int k) { return ek == k && same_addr(l->ears.addr, x.addr); };
   std::vector<sockaddr_in> heard;
   bool heard_ever = false;
   if (h) { std::lock_guard<std::mutex> g(l->mix_mx); heard = h->heard; heard_ever = h->heard_ever; }
@@ -2018,7 +2049,7 @@ void relay_watch(RtLink *l, double now)
       if (!x.relayed) continue;
       const bool m = x.mute.load();
       put_addr(f, x.addr);
-      f.push_back((unsigned char)((!m && x.gain.load() > 0 ? 1 : 0) | (!m && x.pgain.load() > 0 ? 2 : 0)));
+      f.push_back((unsigned char)(((!m && x.gain.load() > 0) || ear(x, 2) ? 1 : 0) | ((!m && x.pgain.load() > 0) || ear(x, 3) ? 2 : 0)));
       ++f[0];
     }
     const size_t nd = f.size();
@@ -2034,7 +2065,7 @@ void relay_watch(RtLink *l, double now)
     const double line = std::max(FWD_GAP, (x.target_ms - RESCUE_LEAD) / 1000.0);
     // (every stream asked for flowing: one the relay doesn't forward, an older computer's Talk with no talkback list there, keeps its
     // sender sending directly)
-    const bool mt = !x.mute.load(), want_t = mt && x.gain.load() > 0, want_p = mt && x.pgain.load() > 0 && x.pstreaming;
+    const bool mt = !x.mute.load(), want_t = (mt && x.gain.load() > 0) || ear(x, 2), want_p = ((mt && x.pgain.load() > 0) || ear(x, 3)) && x.pstreaming;
     auto flows = [&](int k) { return now - x.fwd_first[k].load() >= ENTER_S && now - x.fwd_at[k].load() < line; };
     const bool m = l->relay_on && l->relay_all && x.relayed && (want_t || want_p) && (!want_t || flows(0)) && (!want_p || flows(1));
     if (m != x.msaid || (m && again)) { const unsigned char v = m ? 1 : 0; send_ctl(l, x, 'M', &v, 1); x.msaid = m; for (int j = 0; j < l->nslots; ++j) l->slots[j]->switch_at = now; }
@@ -2541,7 +2572,7 @@ int rt_relay(RtLink *l, const char *json)
 {
   if (!l || !json) return -1;
   const std::string j = json;
-  bool on = false, all = false;
+  bool on = false, all = false, ew = false;
   std::vector<std::string> order;
   size_t i = 0;
   json_ws(j, i);
@@ -2575,6 +2606,7 @@ int rt_relay(RtLink *l, const char *json)
       const bool yes = v == "true" || atoi(v.c_str()) != 0;
       if (key == "on") on = yes;
       else if (key == "all") all = yes;
+      else if (key == "ears_want") ew = yes;
       i = e;
     }
     json_ws(j, i);
@@ -2587,6 +2619,7 @@ int rt_relay(RtLink *l, const char *json)
   l->want_rall = all;
   l->want_rorder = order;
   l->rdirty = true;
+  l->ears_want.store(on && ew); // (tests only: every call says it again, so Live sync's own calls, which never do, put it back off. rt-lease)
   wake_up(l);
   return on ? 1 : 0;
 }
@@ -2741,9 +2774,9 @@ std::string rt_status(RtLink *l)
     for (int i = 0; i < l->nslots; ++i) { relayed += l->slots[i]->relayed.load() ? 1 : 0; asking += now - l->slots[i]->fwd_asked.load() < MODE_FRESH ? 1 : 0; }
     std::string rj = "\"relay\":{\"holder\":";
     json_str(rj, hn);
-    snprintf(b, sizeof(b), ",\"on\":%s,\"all\":%s,\"term\":%u,\"claims\":%lld,\"yields\":%lld,\"handovers\":%lld,\"relayed\":%d,\"asking\":%d,\"fwd_pps\":%.0f,\"fwd_kbps\":%.0f,\"fwd_in\":%lld,\"fwd_refused\":%lld},",
+    snprintf(b, sizeof(b), ",\"on\":%s,\"all\":%s,\"term\":%u,\"claims\":%lld,\"yields\":%lld,\"handovers\":%lld,\"relayed\":%d,\"asking\":%d,\"fwd_pps\":%.0f,\"fwd_kbps\":%.0f,\"fwd_in\":%lld,\"fwd_refused\":%lld,\"ears_want\":%s},",
              l->relay_flag.load() ? "true" : "false", l->rall_flag.load() ? "true" : "false", l->term_now.load(), l->claims.load(), l->yields.load(), l->handovers.load(),
-             relayed, l->hold_flag.load() ? asking : 0, l->fwd_pps, l->fwd_kbps, l->fwd_in.load(), l->fwd_refused.load());
+             relayed, l->hold_flag.load() ? asking : 0, l->fwd_pps, l->fwd_kbps, l->fwd_in.load(), l->fwd_refused.load(), l->ears_want.load() ? "true" : "false");
     o.insert(o.size() - 9, rj + b);
   }
   for (int i = 0; i < l->nslots; ++i) {
@@ -2810,7 +2843,9 @@ void rt_capture(RtLink *l, const double *const *in, int nin, int len, double sra
     l->callbacks.fetch_add(1, std::memory_order_relaxed);
     l->seen_sr.store(srate, std::memory_order_relaxed);
     l->seen_len.store(len, std::memory_order_relaxed);
-    l->tfed = clock_step(l->clk, len, srate, now_s(), aoo_getCurrentNtpTime()); // (every block, paused or not: the device's clock runs on)
+    const double tnow = now_s();
+    l->cb_at.store(tnow, std::memory_order_relaxed); // (the audio runs: the relay's lease may be held here. rt-lease)
+    l->tfed = clock_step(l->clk, len, srate, tnow, aoo_getCurrentNtpTime()); // (every block, paused or not: the device's clock runs on)
     l->clk_cb = l->callbacks.load(std::memory_order_relaxed);
     if (l->live.load() && (int)srate == l->cfg_sr && len == l->cfg_len) {
       if (const int k = l->skip_in.exchange(0)) l->src->reportXRun(k); // (blocks a reconfigure paused: the stream keeps its time)
@@ -3111,7 +3146,7 @@ void rtaudio_register(reaper_plugin_info_t *rec)
     { "StudioSync_LiveAudioHub", (void *)api_hub, (void *)vla_hub,
       "int\0const char*,int\0peer,serve\0The hub's live mix: peer (in the list) mixes for this computer, which then sends its streams to it alone and hears the one stream it mixes at this computer's own levels, back to everyone's own streams at once when that mix stops; \"\": peer to peer. serve 1: this computer mixes for every listener that asks. StudioSync_LiveAudioStatus's hub (peer, state direct/joining/hub, serve, serving, load, max_us, skipped, fallbacks, join_fails (asks no mix answered in 5 s: asked again 10 s later), latency_ms, in_ms, direct_ms, hub_load) and per peer via_hub (heard in the hub's mix; one the hub doesn't hear is heard directly), direct say how it goes. Returns 1." },
     { "StudioSync_LiveAudioRelay", (void *)api_relay, (void *)vla_relay,
-      "int\0const char*\0json\0The relay (docs/rt/rt-audio4.md), in place of the hub's mix: the hub forwards each bandmate's packets and every listener mixes them itself; the role is a lease one computer holds and renews. json: {\"on\":1,\"all\":1,\"order\":[\"name:port\",...,\"\"]}: on 0 turns it off; all 1: everyone hears everyone through it, 0: it carries only bandmates a listener gets nothing from directly; order: who should hold it, first to last (\"\" is this computer). Only when every computer in the room has it. StudioSync_LiveAudioStatus's relay (holder, on, all, term, claims, yields, handovers, relayed, asking, fwd_pps, fwd_kbps, fwd_in, fwd_refused) and per peer relayed, fwd_ago say how it goes. Returns 1 on, 0 off, -1 when the JSON isn't that." },
+      "int\0const char*\0json\0The relay (docs/rt/rt-audio4.md), in place of the hub's mix: the hub forwards each bandmate's packets and every listener mixes them itself; the role is a lease one computer holds and renews. json: {\"on\":1,\"all\":1,\"order\":[\"name:port\",...,\"\"]}: on 0 turns it off; all 1: everyone hears everyone through it, 0: it carries only bandmates a listener gets nothing from directly; order: who should hold it, first to last (\"\" is this computer). Only when every computer in the room has it. Tests only (tools/ears): \"ears_want\":1 makes an armed StudioSync_LiveAudioEars tap of a bandmate's talk or play ask the relay for that stream (a deafened listener is relayed for the tap and still hears nothing); off unless the call says it. StudioSync_LiveAudioStatus's relay (holder, on, all, term, claims, yields, handovers, relayed, asking, fwd_pps, fwd_kbps, fwd_in, fwd_refused, ears_want) and per peer relayed, fwd_ago say how it goes. Returns 1 on, 0 off, -1 when the JSON isn't that." },
     { "StudioSync_LiveAudioTrace", (void *)api_trace, (void *)vla_trace,
       "const char*\0const char*\0peer\0The read-rate control's last minute for one bandmate (docs/rt/rt-audio4.md), as JSON: per stream (talk, play, mix) each window and event, oldest first, as [seconds ago, level ms, held at ms, error ms, R ppm, P ppm, events (1 window, 2 jump, 4 re-buffer, 8 underrun, 16 fast loop, 32 rough, 64 settling)]. {} when that peer isn't in the list." },
   };
