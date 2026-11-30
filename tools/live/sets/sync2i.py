@@ -248,25 +248,38 @@ GAP_WIDE = 30  # (i5's press: mirror.FX_SET_GAP in the hook's Lua state alone, f
 @scenario("i5 Undo of a plug-in change just after the band's chain landed: carried out by itself", "rt-sync2i Recommendation 2 (rt-c8)",
           needs=("d",), wants=("l", "x"))
 def fx_gap_undo(ctx):
-    """The desktop adds ReaComp after ReaEQ; the bandmate turns ReaEQ's first knob; within FX_SET_GAP (5 s) of that chain landing on the
-    desktop, the desktop's Undo (StudioSync's own, as Ctrl+Z runs it, in its own script) can't replace the chain yet. It says the chain waits
-    a few seconds and goes back by itself, not "do it again", and Live sync carries it out once the gap has passed (undo.tick)."""
+    """The desktop adds ReaComp after ReaEQ; the bandmate adds ReaDelay; within the gap of that chain landing on the desktop (mirror.FX_SET_GAP,
+    widened for the press: below), the desktop's Undo (StudioSync's own, as Ctrl+Z runs it, in its own script) can't replace the chain yet. It
+    says the chain waits a few seconds and goes back by itself, not "do it again", and Live sync carries it out once its own 5 s gap has passed
+    (undo.tick): ReaComp goes on every computer."""
     bm = B(ctx)
     add(ctx, "d", "Gap")
     t = lua_str(T(ctx, "Gap"))
     ctx.do("d", f"local t = LV.track(P, {t}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaEQ', false, -1) end) return LV.out(true)")
-    def n_fx(w):
-        return len((chain(ctx, w, "Gap") or {}).get("fx") or [])
-    ctx.wait("ReaEQ on every computer", lambda: all(n_fx(w) == 1 for w in ctx.on), timeout=90)
+    def fx_of(w):
+        return (chain(ctx, w, "Gap") or {}).get("fx") or []
+    def has(w, name):
+        return any(name in f for f in fx_of(w))
+    ctx.wait("ReaEQ on every computer", lambda: all(len(fx_of(w)) == 1 for w in ctx.on), timeout=90)
     sleep(SETTLE)
     ctx.do("d", f"local t = LV.track(P, {t}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaComp', false, -1) end) return LV.out(true)")
-    ctx.wait("ReaEQ and ReaComp on every computer", lambda: all(n_fx(w) == 2 for w in ctx.on), timeout=90)
+    ctx.wait("ReaEQ and ReaComp on every computer", lambda: all(len(fx_of(w)) == 2 for w in ctx.on), timeout=90)
     sleep(SETTLE)
-    k0 = chain(ctx, "d", "Gap")["k"]
-    k1 = 300 if abs(k0 - 300) > 50 else 700
     marks = ctx.log_marks(["d"])
-    ctx.do(bm, f"local t = LV.track(P, {t}); LV.block(P, 'Adjust FX', function() reaper.TrackFX_SetParamNormalized(t, 0, 0, {k1 / 1000}) end) return LV.out(true)")
-    ctx.wait(f"{NAMES[bm]}'s knob on the desktop", lambda: (chain(ctx, "d", "Gap") or {}).get("k") == k1, timeout=60, every=0.5)
+    # (a plug-in added, not a knob: shared controllers show a bandmate's knob within ~50 ms over the link, and the band's chain then lands on a
+    # chain that already reads the same, so nothing is replaced and no gap starts (rightly: no plug-in reloads). Waiting on the knob, the press
+    # came during the preview, which reads as "changed here since": 0.67.3, "-1.0 s after the chain landed". rt-c8)
+    ctx.do(bm, f"local t = LV.track(P, {t}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaDelay', false, -1) end) return LV.out(true)")
+    # (the landing: the time Live sync writes for every script (mirror.fx_set's ExtState), read from the hook's own Lua state as Ctrl+Z's script
+    # reads it. Never there would mean the C8 crash guard can't work from Ctrl+Z)
+    def landed():
+        a = ctx.do("d", f"local m = (LV.lib() and require('mirror')); local t = LV.track(P, {t})\n"
+                        "local oid = 'F' .. select(2, reaper.GetSetMediaTrackInfo_String(t, 'P_EXT:band_oid', '', false)):sub(2)\n"
+                        "local at = m.fx_set_when(tostring(P) .. oid)\n"
+                        "return LV.out(at > -math.huge and reaper.time_precise() - at or -1)")
+        return isinstance(a, (int, float)) and 0 <= a < GAP_WIDE
+    ctx.wait(f"{NAMES[bm]}'s chain landing on the desktop (its time in ExtState, for every script)", landed, timeout=90, every=0.5)
+    ctx.check(has("d", "ReaDelay"), f"the landed chain hasn't {NAMES[bm]}'s ReaDelay on the desktop: {fx_of('d')}")
     # (the press: the chain's landing reaches the desktop seconds late and these round trips take more, so 5 s was always gone (three runs on
     # 0.67.3). The Undo runs in the hook's own Lua state, as Ctrl+Z's does, so the gap is widened there alone, for this one press:
     # Live sync's stays 5 s and carries the retry out by its own. rt-c8)
@@ -284,7 +297,10 @@ def fx_gap_undo(ctx):
     if "wait a few seconds" not in words:
         raise Skip(f"the Undo ran more than {GAP_WIDE} s after the chain landed (no wait): {words[:200]}")
     ctx.check("do it again" not in words, f"the Undo still says 'do it again': {words[:300]}")
-    ctx.wait("the chain back to ReaEQ alone on every computer, by itself", lambda: all(n_fx(w) == 1 for w in ctx.on), timeout=GAP_WIDE + 60, every=2)
+    ctx.wait("ReaComp gone on every computer, by itself", lambda: all(fx_of(w) and not has(w, "ReaComp") for w in ctx.on), timeout=GAP_WIDE + 60, every=2)
+    ends = {NAMES[w]: fx_of(w) for w in ctx.on}
+    ctx.note(f"chains after: {ends}")
+    ctx.check(len({tuple(v) for v in ends.values()}) == 1, f"the computers' chains differ: {ends}")
     line = [l for l in ctx.log_since("d", marks) if "brought back and sent" in l]
     ctx.note(f"desktop's log after the wait: {line[-1][:200] if line else '(nothing)'}")
     ctx.check(line, "the desktop's log has no line from the carried-out Undo")

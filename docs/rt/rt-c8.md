@@ -143,3 +143,10 @@ left, or marks moved) before it treats a look as an opening.
   5 s, on three runs. The press now runs in one eval with `mirror.FX_SET_GAP` widened to 30 s in the hook's own Lua state for that press
   only (put back in the same eval). Live sync's gap stays 5 s and carries the retry out by itself about 30 s after the landing. The note
   says how long after the landing the press came.
+- **i5 again on 0.67.3: "-1.0 s after the chain landed", and "changed here since".** Not a product bug. The check waited for the bandmate's
+  knob, but shared controllers (lib/controllers.lua) show a knob within ~50 ms over the link, long before the band's chain lands; -1 meant no
+  landing time yet, and the press during the preview read the chain as changed here. A knob change also never starts the gap: the landing
+  finds the chain already reading the same, so nothing is replaced (rightly, no plug-in reloads). i5 now has the bandmate add ReaDelay (not
+  previewed) and waits for the landing time in ExtState, read from the hook's own Lua state as Ctrl+Z's script reads it. Live run
+  `sync2i-20261130-042235`: **pass**. The press came 1.0 s after the landing and waited; Live sync carried it out at 04:22:11; ReaComp
+  went and Bee's ReaDelay stayed, on both computers. That also shows C8's shared landing time works in REAPER from another script's state.
