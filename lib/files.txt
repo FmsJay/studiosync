@@ -1,4 +1,4 @@
-version 0.67.6
+version 0.67.7
 StudioSync - Autostart.lua	25537	0d8caa95230c8f63
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	32728	4829ad6e9c90bb01
@@ -30,7 +30,7 @@ lib/ai.lua	39137	fa7add6a928574ea
 lib/alerts.lua	4596	ae1d213e1d8bdda3
 lib/api.lua	7468	84d09019c89740f6
 lib/audience.lua	20822	b37a9d8f6ba42e04
-lib/band.lua	133066	d3bfd2dba40d8dd0
+lib/band.lua	133066	3a30e8508a88ab79
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40018	29d7e202338561c0
@@ -117,7 +117,7 @@ lib/recall.lua	20932	d555a5343c60fe56
 lib/recap.lua	23383	9ef5da9c094ad27b
 lib/recformat.lua	4698	71755f1a646d8e9d
 lib/removal.lua	32278	03eb0e7af69fcb65
-lib/review.lua	13851	3deea8d23ce4c5aa
+lib/review.lua	15003	5676e92b0c6313ab
 lib/rooms.lua	12602	a119201f4f04738e
 lib/rthealth.lua	13122	da08ec46f171abeb
 lib/rtmode.lua	3735	d775cd662adb15bd
@@ -191,7 +191,7 @@ sha256 63a1df86559775622bdf0bbb611876b41e98db0608b4e7229154b0c75aa8e943 lib/ai.l
 sha256 1bc102cb6cdb7f56514688d27665c4bbeae82ceb8c735337684f67dfb9f3a8d9 lib/alerts.lua
 sha256 46ab67d26e2c8b8dedc1c822f8eb17f3213f971a885a8bd30b2b75e6047c1981 lib/api.lua
 sha256 a1ade72213a7defac3b3619f693a3827bb4f344aa2d64a92f340f44ab2205525 lib/audience.lua
-sha256 72a02186c7bf6facd1e23204b30f131c638917e478320f524e880cf299f58066 lib/band.lua
+sha256 026e0cd645abc6bed8c28d2197ecb450674f2038dd63bea6b58818e80391e4ef lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 fea4a8dddd4ae07c18d2a665fc4e092b4e54432b55df6190d5f74f26c5afc1dd lib/bounces.lua
@@ -278,7 +278,7 @@ sha256 731025ccfde374f8b2770d16c005c1979ed8ef85b8d91f3eac6a171431ab1c70 lib/reca
 sha256 842e9ee2552a1698f6011afe2c43c42db626d55c9294a87e3c9422ea9bb1f47e lib/recap.lua
 sha256 866e99756257d470897bc3269963d7de4944743b4896ec98bc9a2d9df44345ff lib/recformat.lua
 sha256 1be2df7dc14ea3b3f06e6d878848cf07ae5b704953a668b6cf287c2536f50472 lib/removal.lua
-sha256 12075d4ba16fb5caedfab3a5b5666b74029a9b91b27c3db7cbc73d6274751a29 lib/review.lua
+sha256 2bff2a1010ff5a470f55e3c977d2b7b21d8e7424f9047114a83f4f41821f8992 lib/review.lua
 sha256 fb911bc5685f9379ce0cecc5a4da8ac62caf6c8409d3e3f2714ac87c56b87b96 lib/rooms.lua
 sha256 919ac0f433adf3c9961a49eeaf94a84581a5adf685b4cc0f5416664cf77e371f lib/rthealth.lua
 sha256 b360d0990df12cb9b7b9a60d654b3f6e4e41735c627f0d41e977b5698c3921fd lib/rtmode.lua
