@@ -20,6 +20,9 @@ set OUT=reaper_%NAME%-x64.dll
 if not "%DLL_OUT%"=="" set OUT=%DLL_OUT%
 call "C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul 2>nul
 cd /d "%~dp0"
+rem (rebuild the deps when any vendored AOO/Opus source is newer than the library: on 11-30 a stale library from an earlier build was linked
+rem  and a release DLL nearly shipped the old AOO, without rt-aoocrash's fix. After a fresh checkout every source looks newer: one rebuild.)
+if not "%RTLIB%"=="" powershell -NoProfile -Command "$l = Get-Item 'third_party\build\studiosync_deps-x64.lib' -ErrorAction SilentlyContinue; if ($l -and (Get-ChildItem 'third_party\aoo','third_party\opus' -Recurse -File | Where-Object { $_.LastWriteTime -gt $l.LastWriteTime } | Select-Object -First 1)) { Remove-Item 'third_party\build\studiosync_deps-x64.lib','third_party\build\studiosync_nat3-x64.lib' -ErrorAction SilentlyContinue; 'deps older than their sources: rebuilding' }"
 if not "%RTLIB%"=="" if not exist third_party\build\studiosync_deps-x64.lib call third_party\build_windows.cmd || exit /b 1
 if not "%RTLIB%"=="" if not exist third_party\build\studiosync_nat3-x64.lib call third_party\build_windows.cmd || exit /b 1
 if not "%RES%"=="" rc /nologo /fo %RES% studiosync.rc || exit /b 1
