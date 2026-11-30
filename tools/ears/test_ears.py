@@ -265,6 +265,20 @@ class EarsTest(unittest.TestCase):
         self.assertEqual(r["gap_ms"], 0, r)
         self.assertAlmostEqual(r["lag_ms"], 100.0, delta=2.0, msg=r)
 
+    def test_read_unfinished_tap(self):
+        # rt-l5 relay gate g02: the Mac's tap was copied before its header was finished (RIFF and data sizes 0): read to the file's end
+        import struct
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), "t.wav")
+        x = np.linspace(-0.5, 0.5, 4800).astype(np.float32)
+        with open(p, "wb") as f:  # (the tap's 44-byte header, its sizes still 0)
+            f.write(b"RIFF" + struct.pack("<I", 0) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 3, 2, 48000, 48000 * 8, 8, 32) + b"data" + struct.pack("<I", 0))
+            f.write(np.stack([x, x], axis=1).astype("<f4").tobytes())
+        sr, y = ears.read_wav(p)
+        self.assertEqual(sr, 48000)
+        self.assertEqual(len(y), 4800)
+        self.assertAlmostEqual(float(y[-1]), 0.5, places=5)
+
     def test_drop_lone(self):
         # rt-l5: one window matched a click off (132 ms between 41s) is left out; a real step (every later window) is not
         self.assertEqual(ears.drop_lone([41.2, 41.1, 132.4, 39.6, 39.6]), ([41.2, 41.1, 39.6, 39.6], 1))

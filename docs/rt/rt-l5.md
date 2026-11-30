@@ -5,8 +5,14 @@ it at a hub, and that had never run on a real network. Measured with `tools/ears
 1.0.45, song "LV Checks" (Smiley Studios), computers d (desktop), l (laptop) and m (the Mac). LinuxBox (x) was in the room's live audio
 (another agent's runs) but was never driven or read.
 
-**Short answer: the relay's audio path could not be measured, and the relay's lease misbehaves on the real network. C4's "delete the hub
-mix" is not safe yet.** The direct path to the Mac over the internet passed an hour of checks (below).
+**Short answer (first round, 0.67.3): the relay's audio path could not be measured, and the relay's lease misbehaves on the real network.
+C4's "delete the hub mix" is not safe yet.** The direct path to the Mac over the internet passed an hour of checks (below).
+
+**Second round (0.67.4, extension 1.0.46, rt-lease's fix and `ears_want`): the relay carried sound on the real network for the first
+time**, desktop -> laptop (relay) -> Mac: 12 of 13 relayed minutes pass against 13 of 13 direct ones in the same half hour, same latency
+(median 213 vs 210 ms), one 10 ms hole. The 5 s flap is gone, but the lease still moved about 50 times in 26 minutes, following the
+laptop's audio stalls; then the desktop's REAPER audio stopped (08:16, not recovered) and ended the run at minute 26. C4: still not yet.
+See "Second round" at the end.
 
 ## The computers as found
 
@@ -201,6 +207,89 @@ so the order I'd take: fix the lease claim rule (a native test with a one-way pa
 preferred computer that hears both), give the relay a way to be measured by a deafened tap (or James's OK for an inaudible listener),
 bring the laptop's audio back, run L5's relay steps then, and only then delete the mix. rt-audio4 recommendation 1 (our own jitter buffer)
 matters more for what James will hear over the internet than the mix's deletion does.
+
+## Second round: StudioSync 0.67.4, extension 1.0.46 (07:35-08:55 MST)
+
+After rt-lease (`docs/rt/rt-lease.md`: a handover is an offer; no audio, no lease; the test-only `ears_want`) and James switching the
+laptop's device (WASAPI Voicemeeter Out A5 / In 5, 48 kHz, running). LinuxBox was suspended and left so; the laptop held the relay.
+Found: d holding at term 4 on all three, gaps mode.
+
+Setup as round one (the desktop sends the pattern, Play only, volume 0, guard; the Mac deafened and muted, nothing armed). The relay
+forced on d, l and m: `{"on":1,"all":1,"order":[laptop, ...]}`, held, `after` = the desktop first in gaps mode; on the Mac the same with
+`want=1` for relayed runs. The laptop took the lease within seconds (term 5).
+
+### Single runs
+
+| Run | Path | Latency | Gaps | Steady | Verdict |
+|---|---|---|---|---|---|
+| b1 | d -> m direct (Live sync's state) | 189.3 ms | 0 | -4.6 to -1.8 ms | pass |
+| r1 | d -> l (relay) -> m | 187.5 ms | 0 | -13.4 to -7.3 ms | pass |
+| r2 | d -> l (relay) -> m | 355.8 ms | 0 | -5.9 to -3.1 ms | pass (the Mac's buffer had grown to ~300 ms after an underrun at the end of r1) |
+
+During r1/r2: the Mac's entry for the desktop `relayed: true`, `fwd_ago` 0.00-0.02 s; the laptop forwarding **~200 packets/s, 226 kbit/s**
+for one Play stream (104 kbit/s while the stream was quiet); level and spectrum as direct. The desktop's `direct` to the Mac (`'M'`)
+**flickered** true/false every few seconds while relayed (the forwarded copy's flow check failing now and then), so the direct copy came
+back and went again: harmless by the merge's design, but a relayed tap isn't purely relayed all the time. The Mac's `hold_ms` read 233-241
+ms while relayed against 96-106 direct.
+
+### The relay gate (07:49-08:49, alternate minutes; minutes 0-25 usable)
+
+Even minutes the Mac's tap asked the relay (`want=1`), odd minutes it didn't (direct, the relay still on with the laptop holding): paired,
+same half hour, same network. At minute 26 (08:16) **the desktop's REAPER audio stopped** (below), so g26-g59 have no sender: 26 minutes.
+
+| | Relayed (13) | Direct (13) |
+|---|---|---|
+| Pass | **12** | **13** |
+| Latency median (range) | **213 ms** (160-446) | **210 ms** (157-415) |
+| Gaps | 1 run, 10 ms (g20, with a +107 ms step) | none |
+| Level, spectrum, speed | within limits in every run | within limits in every run |
+
+Over those 26 minutes the Mac counted for the desktop `play_underruns` and `play_resyncs` 3 -> 14, `play_trims` 2 -> 8, `loss` 0;
+`hold_ms` median 106, max 752. So the relay leg added nothing measurable in latency or faults over the direct path here (both legs of the
+relay ride the same uplink to the Mac's side; the laptop is on the desktop's LAN).
+
+### The lease with the fix
+
+- **No 5 s flap**: no claim/handover loop at any point, and after 08:16 the term stayed at 69 for 40 minutes.
+- **But it moved about 50 times in the 26 minutes** (term 5 -> 59): the laptop claimed 23 times and yielded 22; the desktop claimed 24,
+  handed over 14, yielded 9; the Mac claimed 5 times (held once, briefly, at 08:20). The laptop's audio was stalling: 1400-2500 callbacks
+  per 30 s against the 2810 its 48 kHz / 512 should make, its hook missing 30 s answers several times, ssh to it timing out at 07:52.
+  rt-lease's "no audio, no lease" (AUDIO_S 1 s) gives the lease up at each stall, the desktop claims, and the forced order (laptop first)
+  offers it back once the laptop's audio returns. That's the rule working as written, on a flaky holder; each move shifts the relayed path,
+  and the relayed minutes still held (one 10 ms hole).
+- Suggested (not built): hysteresis for audio-flaky holders, e.g. don't offer the role to a computer whose audio stalled in the last
+  minute (as LEASE_BACK does for a refused offer), or require some seconds of steady audio before an offer.
+- After the desktop's audio died, the laptop kept the lease and the desktop never claimed: "no audio, no lease" right.
+
+### The desktop's REAPER audio stopped at 08:16 (unexplained; left for James)
+
+StudioSync's audio hook counters on the desktop (`callbacks`, `hook.pre`, `hook.post`) froze at 358087 from 08:16:21 and were still frozen
+at 08:53; `Audio_IsRunning` still 1; REAPER answers (the eval hook works; it had restarted at 07:40:43 for 1.0.46); its TimeCritical
+thread idle (10.5 s of CPU, unchanged over 5 s) while the main thread works. Nothing in StudioSync's log from 08:13 to 08:18. The desktop's
+own Play tap then sat in "writing" with 0 frames (later "failed"), which is why every later run had no sender WAV. Whether the Focusrite
+ASIO driver stopped or something holds REAPER's audio thread (REAPER's or the extension's) can't be told from here; **the desktop's REAPER
+audio is still stopped** and needs a look (an audio reset or a restart; this check didn't restart James's main REAPER).
+
+### Second round's harness fixes
+- `ears.py read_wav`: a tap copied before its header was finished (RIFF and data sizes 0; relay gate g02) is read to the file's end
+  (it read as empty and the compare crashed). Test `test_read_unfinished_tap`. The gate script (scratch) also fetched the WAV before the
+  stamp said "done"; fetch the `.json` first next time.
+
+### Second round's clean-up
+- The desktop: `live role=restore` (Deafen 1, Mute me 1), XT Ears deleted, ears.jsfx removed; read back on d, l, m: Deafen 1, Mute me 1,
+  nothing armed. The Mac: never changed; `/tmp/rt-ears` removed. Nothing saved, no restart, LinuxBox not started.
+- The relay: the holds' `after` put the desktop and the laptop back in gaps mode; the Mac set to gaps mode directly (its last per-minute
+  hold had the forced json as its `after`). At the end all three read `all: false`, `ears_want: false`, the laptop holding at term 69 (the
+  desktop can't while its audio is stopped).
+
+### C4, again
+
+**Still not yet, but the relay itself is no longer the reason.** Its sound works on the real network and matched the direct path minute
+for minute. Before deleting the hub mix:
+1. Diagnose the desktop's audio stop (if it's the extension, it matters more than C4).
+2. One full relayed hour without an audio failure (this run got 26 minutes).
+3. Lease hysteresis for a holder with flaky audio (50 moves in 26 minutes here), or keep holders to computers with steady audio.
+4. rt-audio4 steps 4 and 7: a relay stall / holder loss heard in a tap, and two senders through the relay (`fwd_kbps` at about 2 x 226).
 
 ## Review later (security)
 

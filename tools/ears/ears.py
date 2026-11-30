@@ -457,7 +457,17 @@ def compare_env(x, meta, send_rows, recv_rows, peer, hub=False, gain=1.0, offset
 # Two recordings (wav): alignment, latency, gaps, level, spectra.
 # ---------------------------------------------------------------------------------------------------------------------------------------
 def read_wav(path):
-    sr, x = wavfile.read(path)
+    try:
+        sr, x = wavfile.read(path)
+    except (ValueError, UnboundLocalError):  # (scipy on a RIFF size of 0)
+        sr, x = 0, np.zeros(0)
+    if x.size == 0:  # (rt-l5: a tap copied before its header was finished says 0 bytes of data: the float frames run to the file's end)
+        with open(path, "rb") as f:
+            head = f.read(44)
+            if head[:4] == b"RIFF" and head[36:40] == b"data" and head[20:22] == b"\x03\x00":
+                ch, sr = int.from_bytes(head[22:24], "little"), int.from_bytes(head[24:28], "little")
+                raw = np.frombuffer(f.read(), dtype="<f4")
+                x = raw[:len(raw) // ch * ch].reshape(-1, ch) if ch > 1 else raw
     if x.dtype == np.int16:
         x = x / 32768.0
     elif x.dtype == np.int32:
