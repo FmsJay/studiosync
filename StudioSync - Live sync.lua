@@ -1549,8 +1549,9 @@ tick = function()
     band.try("band.sws_colours", band.sws_colours) -- (lib/band.lua)
     band.try("mirror.note_open_fx", require("mirror").note_open_fx, proj)
     -- (with no audio device REAPER builds no peaks by itself: a bandmate's take stayed a blank box: Mac, 0.57.6. Built a step a tick, in any tab:
-    -- REAPER's "Build any missing peaks" held it in a modal box, front tab only. lib/peaks.lua, rt-setup)
-    if sync.landed_media and reaper.Audio_IsRunning() ~= 1 then
+    -- REAPER's "Build any missing peaks" held it in a modal box, front tab only. lib/peaks.lua, rt-setup. With a device running REAPER builds
+    -- peaks only for items on screen: a take off screen stayed flat on the web Project page for good, so always ask. rt-livechk ld1 a6)
+    if sync.landed_media then
       sync.landed_media = nil
       require("peaks").want(proj)
     end
