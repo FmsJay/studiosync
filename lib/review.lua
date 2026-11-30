@@ -13,6 +13,7 @@
 local review = {}
 
 review.FOLDER = "_Client review" -- (the underscore: no song is called that, as with _band)
+review.WARM_SECS = 0.02 -- seconds a look for comments may spend reading the room's changes (recall.warm) for studio-notes.txt
 review.WINDOW = 30 -- seconds: an item starting this far before a note's spot and changed later counts as changing that spot
 
 -- ---- versioned notes ----------------------------------------------------------------------------------------------------------------
@@ -226,16 +227,27 @@ function review.check(cfg, b, proj, link)
   local d = review.data(cfg, b.song, link)
   if not d then return nil, "There's no cloud folder on this computer." end
   link.seen = type(link.seen) == "table" and link.seen or {}
-  local n = 0
+  local n, posted = 0, {}
   for _, c in ipairs(d.comments) do
     local k = review.key(c.file, c.who, c)
     if not link.seen[k] then
       local pos = c.at or (c.bar and reaper.TimeMap2_beatsToTime(proj, 0, c.bar - 1)) or nil -- shortcut: the mix is taken to start at the song's start, as Render current mix does
-      sync.post(cfg, b.song, link.room, { type = "note", text = c.text, client = c.who, pos = pos, ver = link.ver, mix = link.mix })
+      local ev = { type = "note", text = c.text, client = c.who, pos = pos, ver = link.ver, mix = link.mix }
+      if sync.post(cfg, b.song, link.room, ev) then posted[#posted + 1] = ev end
       link.seen[k] = true
       n = n + 1
     end
   end
+  -- (the notes as they are now: recall.notes holds only what recall.warm has read, which a History or Restore page drives, and lists a
+  -- note posted a moment ago only at its next listing (5 s). With only Mixes shown studio-notes.txt said "No notes yet" right after a
+  -- client's comment came in: live check k9, rt-l8. So the room is read here too, and what this look posted is added.
+  -- shortcut: one look reads WARM_SECS of a room not read yet; a big room's older notes join at the next looks (every 60 s while Mixes shows))
+  local recall = require("recall")
+  recall.warm(cfg, b.song, link.room, review.WARM_SECS)
+  local notes, have = {}, {}
+  for _, e in ipairs(recall.notes(cfg, b.song, link.room)) do notes[#notes + 1] = e; have[e.id] = true end
+  for _, e in ipairs(posted) do if not have[e.id] then notes[#notes + 1] = e end end
+  table.sort(notes, function(a, z) return (tostring(a.time) .. tostring(a.id)) > (tostring(z.time) .. tostring(z.id)) end)
   if n > 0 then band.write_json(band.song_dir(cfg, b.song) .. "/clients/" .. link.name .. ".json", link) end
   if link.room == b.room then
     local resolved = {}
@@ -245,7 +257,7 @@ function review.check(cfg, b, proj, link)
       local _, measures = reaper.TimeMap2_timeToBeats(proj, e.pos)
       return string.format("bar %d, %s%s", math.floor((measures or 0) + 1), review.mmss(e.pos), e.region and (" (" .. e.region .. ")") or "")
     end
-    local text = review.notes_text(b.song, link.mix, d.notes, require("recall").list(cfg, b.song, link.room), where, resolved)
+    local text = review.notes_text(b.song, link.mix, notes, recall.list(cfg, b.song, link.room), where, resolved)
     if band.read(d.folder .. "/studio-notes.txt") ~= text then band.write_atomic(d.folder .. "/studio-notes.txt", text) end
   end
   return n

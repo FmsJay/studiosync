@@ -146,6 +146,10 @@ function LV.close_empty()
     local hit
     for i = 0, 99 do local q, fn = reaper.EnumProjects(i); if not q then break end; if fn:find("lv_empty.rpp", 1, true) then hit = q end end
     if not hit then break end
+    -- (loaded again first, noprompt, so it is clean when it closes: an empty tab that was changed after its load (Live sync still writing
+    -- into a tab that just left the song) asked "Save project lv_empty.rpp before closing?", and this loop asked again after every
+    -- Cancel. That held the laptop's REAPER from c12 on in rt-l8's second round)
+    LV.load_into(hit, LV.empty_rpp())
     reaper.SelectProjectInstance(hit); reaper.Main_OnCommand(40860, 0); n = n + 1
   end
   return n

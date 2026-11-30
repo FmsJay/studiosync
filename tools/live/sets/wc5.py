@@ -381,13 +381,20 @@ local f = assert(io.open(folder .. "/comments.txt", "ab")); f:write("Name: wc5 c
 return LV.out({{ name = link.name, has_mix = reaper.file_exists(folder .. "/" .. {lua_str(mix)}) }})""")
     ctx.check("name" in m and m.get("has_mix"), f"review.make in the cloud folder: {m}")
     ctx.note(f"a client link made in the desktop's {r['cloud']} folder for the test mix, a comment added as the client")
+    marks = ctx.log_marks([w])
     with page(ctx, w, "history/mixes") as p:
         p.wait("the link listed as ours", "(n) => [...document.querySelectorAll('.hclist .hcrow')].some((li) => li.textContent.startsWith(n) && [...li.querySelectorAll('button')].some((b) => b.textContent === 'Look for comments' && !b.disabled))",
                mix, timeout=60)
         p.pg.locator(".hclist .hcrow", has_text=mix).locator("button", has_text="Look for comments").click()
-        said = p.wait("the page says one came in", "() => { const s = [...document.querySelectorAll('p')].find((x) => /new client comment/.test(x.textContent)); return s ? s.textContent : null; }", timeout=30)
+        # (this mix's answer, not a line left from an earlier try; and Live sync's own look (every 60 s while Mixes shows, webmixes.REVIEW_CHECK)
+        # may bring the comment in before the press, which then finds 0 new: 0.67.6, rt-l8)
+        said = p.wait("the page's answer for this link", "(m) => { const s = [...document.querySelectorAll('p')].find((x) => /new client comment/.test(x.textContent) && x.textContent.includes(m)); return s ? s.textContent : null; }",
+                      mix, timeout=30)
         ctx.note(f"the page says: {said!r}")
-        ctx.check(said.startswith("1 new client comment"), f"one comment came in: {said!r}")
+        own_look = [l for l in ctx.log_since(w, marks, "came into Notes") if mix in l]
+        if own_look:
+            ctx.note("Live sync's own look brought the comment in first: " + own_look[0][:160])
+        ctx.check(said.startswith("1 new client comment") or (said.startswith("0 new") and own_look), f"the comment came in: {said!r}, own look {own_look}")
         p.no_errors()
     notes = [e for e in my_events(ctx, w, "note") if STAMP in (e.get("text") or "") and "bass is quiet" in (e.get("text") or "")]
     made["ids"] = [e["id"] for e in notes]

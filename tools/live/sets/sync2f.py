@@ -459,7 +459,7 @@ def _disk_tempo(ctx, w):
     """The tempo points in the song's own file on w (what a reopen starts from): ['<s>s <bpm>', ...]."""
     return ctx.do(w, """local own; for i = 0, 99 do local q, fn = reaper.EnumProjects(i); if q == P then own = fn end end
 local h = io.open(own or "", "rb"); local s = h and h:read("a") or ""; if h then h:close() end
-local pts = {}; for t, b in (s:match("<TEMPOENVEX(.-)\n%s*>") or ""):gmatch("\n%s*PT ([%d%.]+) ([%d%.]+)") do pts[#pts + 1] = string.format("%gs %g", tonumber(t), tonumber(b)) end
+local pts = {}; for t, b in (s:match("<TEMPOENVEX(.-)\\n%s*>") or ""):gmatch("\\n%s*PT ([%d%.]+) ([%d%.]+)") do pts[#pts + 1] = string.format("%gs %g", tonumber(t), tonumber(b)) end
 return LV.out(pts)""")
 
 

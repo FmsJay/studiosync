@@ -344,7 +344,9 @@ def big_yes(ctx):
     _four(ctx)
     ctx.do("d", f"LV.delete_tracks(P, {names(ctx, 'A', 'B')}); return LV.out(true)")
     a = ctx.wait("the ask", lambda: ask_of(ctx, "d", "delete"), timeout=20, every=1)
-    ctx.check(a["text"].startswith("Delete 2 of the song's 4 tracks for everyone?"), f"the ask's words: {a['text']}")
+    # (the words say "project's" since 57fdbb8, rt-c7: the check still read "song's" and stopped before answering, so its ask ran out and
+    # put A and B back. Not a regression of 0.67.6's BIG_YES_FOR: rt-l8)
+    ctx.check(a["text"].startswith("Delete 2 of the project's 4 tracks for everyone?"), f"the ask's words: {a['text']}")
     sleep(4)
     for w in ctx.on[1:]:
         ctx.check(len(order(ctx, w)) == 4, f"{NAMES[w]} lost tracks while the ask waited: {order(ctx, w)}")
