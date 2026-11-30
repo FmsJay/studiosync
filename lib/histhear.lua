@@ -995,7 +995,7 @@ function histhear.open_point(proj, cfg, b, t)
   local path = string.format("%s/%s (as it was %s, not synced).rpp", dir, band.clean(b.song), os.date("%Y-%m-%d %H%M", t))
   band.write_atomic(path, require("sessionfile").plain(out, require("mixlayer").split_live))
   reaper.Main_OnCommand(40859, 0) -- File: New project tab
-  reaper.Main_openProject(path)
+  require("startup").answered(reaper.Main_openProject, path) -- (the band's song as it was: its load boxes answered, rt-linuxstart)
   -- (what a chunk can't say: lanes, picked takes, track settings, the map then; the preview's prep, run on the new tab)
   local prep = load(histhear.prep(info), "=histhear prep", "t")
   local ok, err = pcall(prep, reaper.EnumProjects(-1))

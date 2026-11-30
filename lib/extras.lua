@@ -375,7 +375,8 @@ function extras.open_template(cfg, name)
   local scratch = band.home() .. "/template-open.rpp"
   if not pcall(band.write_atomic, scratch, extras.template_text(text)) then return false end
   reaper.Main_OnCommand(40859, 0) -- new project tab
-  reaper.Main_openProject("noprompt:template:" .. scratch) -- (that order: as the installed scripts use it)
+  -- (the studio's template, with the band's plug-ins: its load boxes answered, rt-linuxstart)
+  require("startup").answered(reaper.Main_openProject, "noprompt:template:" .. scratch) -- (that order: as the installed scripts use it)
   -- (every path a track's chain names is recorded as the band's (mirror.theirs), as a band's chain landing is: never copied out by a send. The
   -- template is anyone's to write, and sharing a song made from it uploaded a file of yours its chain named. Security, Round 3 review,
   -- 0.59.48. Cost: one chunk read a track, at the click)

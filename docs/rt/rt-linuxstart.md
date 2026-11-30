@@ -50,6 +50,24 @@ How it was confirmed on LinuxBox:
   - With an extension that lacks the function (an older Linux build, Windows, a Mac), it opens plainly, as before.
 - C++ changed. The Windows build and the native dock test pass. The Linux build comes from CI. EXT_VERSION is not bumped.
 
+## Follow-up: every open of a band song (0.67.2 live run)
+
+With 0.67.2 / extension 1.0.44 LinuxBox started cleanly, but `live.py song` opened LV Checks through `LV.open_song` (Open session) and the
+Project Load Warning held REAPER until someone clicked OK. A Linux user opening a band song any other way hit the same box. Now every open
+of a band song StudioSync makes goes through `startup.answered(fn, ...)` (answering on, fn, answering off, an error too):
+
+- `startup.open_quietly`, on every system but Windows (whose helper answers): Open session (the web page's Open, Home, invites and joins
+  that open a song, `LV.open_song`) and Open a room (`lib/rooms.lua`).
+- `startup.open_tab` (Autostart's reopen), as before, now built on `startup.answered`.
+- History's Open this point (`histhear.open_point`): the band's song as it was.
+- New from the studio's template (`extras.open_template`): it carries the band's plug-ins.
+- The live harness: `LV.open_song` brackets its Open session run and `LV.load_into` its loads (`LV.answered` in `tools/live/lua/live.lua`),
+  so live sets don't hang LinuxBox on the Lua the computers run now.
+
+Left plain, on purpose: a project of your own (`open_tab` without `band`), the copy from before StudioSync (`webrestore`, yours), and the
+Windows start (its helper). `tests/test_0_60_rt_linuxstart.lua` counts the plain `Main_openProject` calls in each file that opens projects,
+so a new unanswered open of a band song fails the test.
+
 ## Checks
 
 - `tests/test_0_60_rt_linuxstart.lua`:

@@ -97,7 +97,7 @@ function LV.open_song(song)
   reaper.SetExtState("BandSync", "open project", song .. "|main", false)
   reaper.SetExtState("BandSync", "open quiet", "1", false)
   reaper.DeleteExtState("BandSync", "open said", false)
-  LV.run_script("StudioSync - Open session.lua")
+  LV.answered(LV.run_script, "StudioSync - Open session.lua")
   reaper.DeleteExtState("BandSync", "open quiet", false)
   local said = reaper.GetExtState("BandSync", "open said")
   return LV.proj(song) and "opened" or ("not opened: " .. said)
@@ -120,11 +120,21 @@ function LV.empty_rpp()
   if not reaper.file_exists(f) then local h = assert(io.open(f, "w")); h:write('<REAPER_PROJECT 0.1 "7.0" 0\n>\n'); h:close() end
   return f
 end
+-- fn(...) with REAPER's load boxes answered (StudioSync_AnswerLoadBoxes, Linux's extension; elsewhere just fn), off again after it: a song
+-- with a plug-in LinuxBox lacks (LV Checks' VowelMorph) held its REAPER at Project Load Warning till someone clicked OK (0.67.2, rt-linuxstart)
+function LV.answered(fn, ...)
+  local answer = reaper.StudioSync_AnswerLoadBoxes
+  if answer then answer(1) end
+  local r = table.pack(pcall(fn, ...))
+  if answer then answer(0) end
+  if not r[1] then error(r[2], 0) end
+  return table.unpack(r, 2, r.n)
+end
 -- Load a project file into the song's tab without REAPER's "Save?" box (Main_openProject's noprompt: nothing is written). -> the tab.
 function LV.load_into(p, file)
   local was = reaper.EnumProjects(-1)
   reaper.SelectProjectInstance(p)
-  reaper.Main_openProject("noprompt:" .. file)
+  LV.answered(reaper.Main_openProject, "noprompt:" .. file)
   local now = reaper.EnumProjects(-1)
   if was ~= p and reaper.ValidatePtr(was, "ReaProject*") then reaper.SelectProjectInstance(was) end
   return now

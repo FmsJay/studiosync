@@ -163,8 +163,9 @@ function startup.summary(text)
 end
 
 -- Opening a group project while REAPER runs (Open project, a side room's square): its boxes are answered as at REAPER's start.
+-- (Linux: by the extension, startup.answered: the box held REAPER and every script till someone clicked OK. rt-linuxstart)
 function startup.open_quietly(open)
-  if not usable() or not windows() then return open() end -- (on a Mac a person just clicked this, and is there to answer)
+  if not usable() or not windows() then return startup.answered(open) end -- (on a Mac a person just clicked this, and is there to answer)
   os.remove(DONE); os.remove(SAID)
   band.write_atomic(BAND_TAB, "1")
   start_helper()
@@ -210,15 +211,22 @@ function startup.find_exe(d, exists, subdirs)
 end
 startup.HAND_OVER_WAIT = 20 -- seconds for a project to arrive; after that it's opened the ordinary way, and its box waits for someone
 
--- A tab opened the ordinary way. A band song's load boxes are answered by the extension where it can (Linux: StudioSync_AnswerLoadBoxes),
--- as the Windows helper does: there was nothing to answer them, so a song with a plug-in or file this computer lacks left REAPER at
--- "(loading)" behind a Project Load Warning nobody saw, every start (LinuxBox, 2026-11-29: docs/rt/rt-linuxstart.md).
-function startup.open_tab(t)
-  local answer = t.band and reaper.StudioSync_AnswerLoadBoxes
+-- fn(...) with REAPER's load boxes answered where the extension can (Linux: StudioSync_AnswerLoadBoxes), as the Windows helper does: there
+-- was nothing to answer them, so a band song with a plug-in or file this computer lacks left REAPER at "(loading)" behind a Project Load
+-- Warning nobody saw (LinuxBox, 2026-11-29: docs/rt/rt-linuxstart.md). Every open of a band song StudioSync makes goes through here; a
+-- project of your own never does. Answering is off again after fn, an error too. -> fn's results
+function startup.answered(fn, ...)
+  local answer = reaper.StudioSync_AnswerLoadBoxes
   if answer then answer(1) end
-  local ok, err = pcall(reaper.Main_openProject, t.path)
+  local r = table.pack(pcall(fn, ...))
   if answer then answer(0) end
-  if not ok then error(err, 0) end
+  if not r[1] then error(r[2], 0) end
+  return table.unpack(r, 2, r.n)
+end
+-- A tab opened the ordinary way: a band song's boxes answered, yours as always.
+function startup.open_tab(t)
+  if t.band then return startup.answered(reaper.Main_openProject, t.path) end
+  reaper.Main_openProject(t.path)
 end
 
 -- The tabs one at a time, a pass at a time: REAPER opens a handed-over project between passes, so this can't wait in a loop.
