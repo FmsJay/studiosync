@@ -135,6 +135,9 @@ def below(ctx):
 
 @scenario("f4 a change made below the floor is held", "rt-floor 4", needs=("d", "x"), wants=("l",))
 def held(ctx):
+    # (a sender of its own each run: the "older" line is said once per sender per Live sync, so a retry under the same name said nothing.
+    # Live floor f4 on 0.67.3, rt-c8)
+    who = f"LiveCheck{int(time.time()) % 100000}"
     add(ctx, "d", "Bass")
     ctx.quiet()
     t0 = time.time()
@@ -148,8 +151,8 @@ local i = 0; while true do local f = reaper.EnumerateFiles(dir, i); if not f the
   if s:find('"name"%s*:%s*"' .. ({lua_str(T(ctx, 'Bass'))}):gsub("%p", "%%%0") .. '"') and (not best or f > best) then best = f end end
 if not best then error("no event for the Bass track", 0) end
 local ev = band.read_json(dir .. "/" .. best)
-local id = "LiveCheck-" .. os.date("!%Y%m%d-%H%M%S") .. "Z-00001-0001"
-ev.user, ev.id, ev.base, ev.base_ev, ev.rev = "LiveCheck", id, ev.rev, ev.id, (tonumber(ev.rev) or 0) + 1
+local id = {lua_str(who)} .. "-" .. os.date("!%Y%m%d-%H%M%S") .. "Z-00001-0001"
+ev.user, ev.id, ev.base, ev.base_ev, ev.rev = {lua_str(who)}, id, ev.rev, ev.id, (tonumber(ev.rev) or 0) + 1
 ev.state.name, ev.lv, ev.time = {lua_str(T(ctx, 'Bass HELD'))}, 10, os.date("!%Y-%m-%dT%H:%M:%SZ")
 band.write_json(dir .. "/" .. id .. ".json", ev)
 return LV.out(id)""")
@@ -160,16 +163,16 @@ return LV.out(id)""")
     for w in ctx.on:
         o = order(ctx, w)
         applied = ctx.do(w, f"return LV.out(select(2, reaper.GetProjExtState(P, 'BandSync.applied', {lua_str(made)})))")
-        said = [l for l in ctx.log_since(w, marks) if "LiveCheck's StudioSync is older" in l]
+        said = [l for l in ctx.log_since(w, marks) if f"{who}'s StudioSync is older" in l]
         ctx.note(f"{NAMES[w]}: {o}, applied '{applied}', log {len(said)} line(s)")
         ctx.check("Bass HELD" not in o and applied in ("", None), f"{NAMES[w]} took the held change")
-        ctx.check(said, f"{NAMES[w]}'s log doesn't say LiveCheck's StudioSync is older")
+        ctx.check(said, f"{NAMES[w]}'s log doesn't say {who}'s StudioSync is older")
     # (and the desktop's web Health says so too: a yellow "held" row, sync.held_users. It goes HELD_FRESH (300 s) after the clean-up deletes the
     # held file. rt-floor Recommendation 5, rt-c8)
     def row():
         txt = json.dumps(json.load(urllib.request.urlopen("http://127.0.0.1:47281/api/state", timeout=10)))
-        return "LiveCheck's changes are held" in txt and txt
-    ctx.wait("the desktop's web Health row for LiveCheck's held changes", row, timeout=60)
+        return f"{who}'s changes are held" in txt and txt
+    ctx.wait(f"the desktop's web Health row for {who}'s held changes (whichever tab is in front)", row, timeout=60)
 
 
 @scenario("f5 two folder moves at once, no write-back", "rt-floor 5", needs=("d", "x"), wants=("l",))

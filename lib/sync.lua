@@ -1819,18 +1819,57 @@ function sync.floor(cfg, fresh)
   sync.floor_now = sync.floor_read(cfg, fresh)
   local risen = was ~= nil and was.level ~= sync.floor_now.level
   if risen or not sync.floor_now.below then sync.floor_said = nil end
-  if risen then sync.floor_held, sync.held_seen = nil, {} end
+  if risen then
+    sync.floor_held, sync.held_seen = nil, {}
+    reaper.DeleteExtState(band.SECTION, "floor held " .. tostring(cfg and cfg.root), false) -- (sync.held_note's)
+  end
   return sync.floor_now
 end
 -- Whose changes this computer holds by the floor, for Health ("Cee's changes are held"): per sender, the newest time of a change of theirs held,
 -- and of one with a level that wasn't (sync.receive). Held newer than landed: they're still on the old StudioSync. A held change still
 -- unapplied is met again each receive pass; one not met for HELD_FRESH s has left the room (trimmed, deleted). -> sorted names, not `me`.
--- (rt-floor Recommendation 5, rt-c8)
+-- Each tab's Live sync is a Lua state of its own and Health is built by the one in front, so what each receive meets is shared through a
+-- studio-wide ExtState (sync.held_note): a held file in a tab behind still shows (live floor f4 on 0.67.3 found no row). (rt-floor
+-- Recommendation 5, rt-c8)
 sync.held_seen = {} -- user -> { held = time, ok = time (each by the sender's own clock), seen = os.time() a held one was last met }
-sync.HELD_FRESH = 300
-function sync.held_users(me)
+sync.HELD_FRESH, sync.HELD_SAY_EVERY = 300, 60
+local function held_key(root) return "floor held " .. tostring(root) end
+local function held_all(root) -- (this state's, with every tab's from ExtState: the newest of each)
+  local all = {}
+  local x = band.json_decode(reaper.GetExtState(band.SECTION, held_key(root)) or "")
+  for _, t in ipairs({ type(x) == "table" and x or {}, sync.held_seen }) do
+    for u, s in pairs(t) do
+      if type(u) == "string" and type(s) == "table" then
+        local a = all[u] or {}
+        all[u] = a
+        for _, k in ipairs({ "held", "ok" }) do if type(s[k]) == "string" and s[k] > (a[k] or "") then a[k] = s[k] end end
+        if tonumber(s.seen) and tonumber(s.seen) > (a.seen or 0) then a.seen = tonumber(s.seen) end
+      end
+    end
+  end
+  return all
+end
+-- A change of `user`'s met by receive: held by the floor or not (with a level). Shared once it says something new, or a held one is met
+-- HELD_SAY_EVERY s after the last share.
+function sync.held_note(root, user, held, time)
+  local hs = sync.held_seen[user] or {}
+  sync.held_seen[user] = hs
+  local k, now, said = held and "held" or "ok", os.time(), false
+  if time > (hs[k] or "") then hs[k], said = time, true end
+  if held then
+    hs.seen = now
+    if now - (hs.said or 0) >= sync.HELD_SAY_EVERY then said = true end
+  end
+  if said and (held or hs.held) then -- (no ExtState at all for senders never held)
+    hs.said = now
+    local all = held_all(root)
+    for u, s in pairs(all) do s.said = nil; if now - (s.seen or 0) >= sync.HELD_FRESH and (s.ok or "") >= (s.held or "") then all[u] = nil end end
+    reaper.SetExtState(band.SECTION, held_key(root), band.json_encode(all), false)
+  end
+end
+function sync.held_users(me, root)
   local out = {}
-  for u, s in pairs(sync.held_seen) do
+  for u, s in pairs(held_all(root)) do
     if u ~= me and (s.held or "") > (s.ok or "") and os.time() - (s.seen or 0) < sync.HELD_FRESH then out[#out + 1] = u end
   end
   table.sort(out)
@@ -2051,13 +2090,7 @@ function sync.receive(proj, cfg, song, room, can)
     if budget_out then break end
     local obj = ev.type == "obj"
     local held = sync.held_by_floor(ev) -- (sync.held_users: Health's row)
-    if (held or tonumber(ev.lv)) and type(ev.time) == "string" then
-      local hs = sync.held_seen[tostring(ev.user)] or {}
-      sync.held_seen[tostring(ev.user)] = hs
-      local k = held and "held" or "ok"
-      if ev.time > (hs[k] or "") then hs[k] = ev.time end
-      if held then hs.seen = os.time() end
-    end
+    if (held or tonumber(ev.lv)) and type(ev.time) == "string" then sync.held_note(cfg.root, tostring(ev.user), held, ev.time) end
     if sync.OLD_TYPES[ev.type] then
       setext(proj, sync.APPLIED, ev.id, "1")
       if not sync.old_types_said then sync.old_types_said = true; band.log("skipped changes from " .. tostring(ev.user) .. "'s older StudioSync (before 0.32.0): they should update") end

@@ -266,15 +266,25 @@ do
   assert(told("their changes wait"), "and the log says whose wait")
   print("rt-floor 6: a change made below the floor is held at the floor; history from before it lands")
   -- Health's row (rt-floor Recommendation 5, rt-c8): whose changes are held here, until a change of theirs at the floor lands
-  assert(table.concat(sync.held_users("Bee"), ",") == "Cee,Old", "Health names Cee and Old: " .. table.concat(sync.held_users("Bee"), ","))
+  local function held_now() return table.concat(sync.held_users("Bee", B.cfg.root), ",") end
+  assert(held_now() == "Cee,Old", "Health names Cee and Old: " .. held_now())
+  local mine = sync.held_seen
+  sync.held_seen = {} -- (the tab in front is another Live sync, a Lua state of its own: it reads what this one shared. Live floor f4, 0.67.3)
+  assert(held_now() == "Cee,Old", "the tab in front's Health names them too: " .. held_now())
+  sync.held_seen = mine
   put("Cee", "Gtr", "Gtr by Cee", 11, "2099-01-01T00:00:00Z") -- (Cee updated)
   S.recv(B)
   S.as(B)
   assert(S.track(B, "Gtr by Cee"), "Cee's change at the floor lands: " .. S.names(B))
-  assert(table.concat(sync.held_users("Bee"), ",") == "Old", "Cee's gone from the row once theirs land again: " .. table.concat(sync.held_users("Bee"), ","))
-  assert(#sync.held_users("Old") == 0, "never yourself")
-  sync.held_seen.Old.seen = os.time() - sync.HELD_FRESH - 1
-  assert(#sync.held_users("Bee") == 0, "a held change not met for HELD_FRESH s has left the room")
+  assert(held_now() == "Old", "Cee's gone from the row once theirs land again: " .. held_now())
+  sync.held_seen = {}
+  assert(held_now() == "Old", "in every tab's Health: " .. held_now())
+  sync.held_seen = mine
+  assert(#sync.held_users("Old", B.cfg.root) == 0, "never yourself")
+  local fresh = sync.HELD_FRESH
+  sync.HELD_FRESH = 0
+  assert(held_now() == "", "a held change not met for HELD_FRESH s has left the room")
+  sync.HELD_FRESH = fresh
   print("rt-c8 floor: Health names whose changes are held, until theirs land again")
   sync.LEVEL = LEVEL
 end

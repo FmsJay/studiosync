@@ -128,3 +128,18 @@ left, or marks moved) before it treats a look as an opening.
   StudioSync's own Undo for an act of yours that is still the newest. A forged `fx set` time can only make a chain wait a few seconds.
 - `direct.read_event` trusts the inbox copy as much as the folder's. Both are bandmate data, checked by the same `readable` / `good` tests
   after the read.
+
+## Live fixes (0.67.3 runs)
+
+- **floor f4 failed** ("desktop's log doesn't say LiveCheck's StudioSync is older"). The log line was there on the first try (03:59:48,
+  `[live LV Checks]`); the Health row wasn't, within 60 s, and the retry then failed on the log line, which is said once per sender per Live
+  sync. Cause of the missing row: every tab's Live sync is a Lua state of its own and the web Health is built by the one whose tab is in
+  front, while `sync.held_seen` lived only in the state of the tab that received the held change. Fix: `sync.held_note` shares what each
+  receive meets through a studio-wide ExtState (`floor held <root>`; written when something new is met, or a held change is met again 60 s
+  after the last write), and `sync.held_users(me, root)` reads it merged with its own. Cleared when the floor rises. f4 now uses a fake sender
+  of its own each run (`LiveCheck<n>`), so a retry is told again. Test: `test_0_61_rt_floor` 6 reads the row from a second "tab" (an empty
+  `held_seen`).
+- **sync2i i5 never reached the retry**: the bandmate's chain reached the desktop seconds late and the check's round trips ate the rest of the
+  5 s, on three runs. The press now runs in one eval with `mirror.FX_SET_GAP` widened to 30 s in the hook's own Lua state for that press
+  only (put back in the same eval). Live sync's gap stays 5 s and carries the retry out by itself about 30 s after the landing. The note
+  says how long after the landing the press came.

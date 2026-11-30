@@ -242,6 +242,9 @@ def chain(ctx, w, short):
                      "return LV.out({ fx = n, k = #n > 0 and math.floor(reaper.TrackFX_GetParamNormalized(t, 0, 0) * 1000 + 0.5) or -1 })") or None
 
 
+GAP_WIDE = 30  # (i5's press: mirror.FX_SET_GAP in the hook's Lua state alone, for that one press)
+
+
 @scenario("i5 Undo of a plug-in change just after the band's chain landed: carried out by itself", "rt-sync2i Recommendation 2 (rt-c8)",
           needs=("d",), wants=("l", "x"))
 def fx_gap_undo(ctx):
@@ -264,12 +267,24 @@ def fx_gap_undo(ctx):
     marks = ctx.log_marks(["d"])
     ctx.do(bm, f"local t = LV.track(P, {t}); LV.block(P, 'Adjust FX', function() reaper.TrackFX_SetParamNormalized(t, 0, 0, {k1 / 1000}) end) return LV.out(true)")
     ctx.wait(f"{NAMES[bm]}'s knob on the desktop", lambda: (chain(ctx, "d", "Gap") or {}).get("k") == k1, timeout=60, every=0.5)
-    u = ss(ctx, "d")
+    # (the press: the chain's landing reaches the desktop seconds late and these round trips take more, so 5 s was always gone (three runs on
+    # 0.67.3). The Undo runs in the hook's own Lua state, as Ctrl+Z's does, so the gap is widened there alone, for this one press:
+    # Live sync's stays 5 s and carries the retry out by its own. rt-c8)
+    u = ctx.do("d", "local band = LV.lib(); local u, m = require('undo'), require('mirror'); local cfg, b = band.settings(), band.binding(P)\n"
+                    f"local t = LV.track(P, {t}); local oid = 'F' .. select(2, reaper.GetSetMediaTrackInfo_String(t, 'P_EXT:band_oid', '', false)):sub(2)\n"
+                    "local at = m.fx_set_when(tostring(P) .. oid); local age = at > -math.huge and reaper.time_precise() - at or -1\n"
+                    f"local gap = m.FX_SET_GAP; m.FX_SET_GAP = {GAP_WIDE}\n"
+                    "local ok, r, why, asked = pcall(u.step, P, cfg, b, false)\n"
+                    "if ok and asked then ok, r, why = pcall(u.step, P, cfg, b, false) end\n"
+                    "m.FX_SET_GAP = gap\n"
+                    "if not ok then error(r, 0) end\n"
+                    "return LV.out({ r = r or '', why = why or '', age = age })", timeout=60)
     words = (u.get("r") or "") + (u.get("why") or "")
+    ctx.note(f"desktop Undo {u.get('age', 0):.1f} s after the chain landed there: {words[:200]}")
     if "wait a few seconds" not in words:
-        raise Skip(f"the Undo ran more than 5 s after the chain landed (no wait): {words[:200]}")
+        raise Skip(f"the Undo ran more than {GAP_WIDE} s after the chain landed (no wait): {words[:200]}")
     ctx.check("do it again" not in words, f"the Undo still says 'do it again': {words[:300]}")
-    ctx.wait("the chain back to ReaEQ alone on every computer, by itself", lambda: all(n_fx(w) == 1 for w in ctx.on), timeout=60, every=2)
+    ctx.wait("the chain back to ReaEQ alone on every computer, by itself", lambda: all(n_fx(w) == 1 for w in ctx.on), timeout=GAP_WIDE + 60, every=2)
     line = [l for l in ctx.log_since("d", marks) if "brought back and sent" in l]
     ctx.note(f"desktop's log after the wait: {line[-1][:200] if line else '(nothing)'}")
     ctx.check(line, "the desktop's log has no line from the carried-out Undo")
