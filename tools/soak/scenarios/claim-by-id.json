@@ -1,0 +1,23 @@
+{
+ "name": "claim-by-id",
+ "what": "rt-c3: a claim follows its track's id. James claims Drums by hand; with the room Open for a moment (claims kept, not holding) Bee renames Drums to Kit; back in Claims, Bee turns Kit's fader. James's claim holds on Kit (asked, nobody answers, put back after 30 s), so Kit stands at James's 1.0 on all three, and James's claims file names Kit with Drums' id. Before rt-c3 the claim was by name and held on Kit only once James's Live sync had moved it (sync.follow_claims, which the soak doesn't run); now every computer reads it on Kit as soon as the rename is there. With node.lua's sync.claims_here knocked out (claims by name) it fails: \"Kit is nil's\".",
+ "phase": 0,
+ "today": "passes",
+ "seed": 3,
+ "faults": "clean",
+ "mode": "open",
+ "undo_probe": false,
+ "edits": [
+  {"t": 20, "node": "James", "lua": "sync.claim_tracks(cfg, SONG, ROOM, { 'Drums' }); return 'claimed Drums'"},
+  {"t": 30, "node": "James", "lua": "sync.set_mode(cfg, SONG, ROOM, 'everyone', USER); return 'the room Open'"},
+  {"t": 40, "node": "Bee", "lua": "reaper.GetSetMediaTrackInfo_String(track('Drums'), 'P_NAME', 'Kit', true); return 'renamed Drums to Kit'"},
+  {"t": 55, "node": "James", "lua": "sync.set_mode(cfg, SONG, ROOM, 'open', USER); return 'the room Claims'"},
+  {"t": 70, "node": "Bee", "lua": "reaper.SetMediaTrackInfo_Value(track('Kit'), 'D_VOL', 0.5); return 'Kit volume 0.5'"}
+ ],
+ "checks": [
+  {"on": "all", "what": "the rename stands and the fader is put back: Kit at 1.0",
+   "lua": "local t = track('Kit'); assert(t and not track('Drums'), 'no track Kit'); assert(math.abs(reaper.GetMediaTrackInfo_Value(t, 'D_VOL') - 1) < 1e-9, 'Kit volume ' .. reaper.GetMediaTrackInfo_Value(t, 'D_VOL'))"},
+  {"on": "all", "what": "Kit is James's",
+   "lua": "local _, w = sync.authority(cfg, SONG, ROOM, band.read_json(band.session_path(cfg, SONG))); assert(w.is_claimed('Kit') and w.owner_of('Kit') == 'James', 'Kit is ' .. tostring(w.is_claimed('Kit') and w.owner_of('Kit')) .. \"'s\")"}
+ ]
+}

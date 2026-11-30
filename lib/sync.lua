@@ -249,6 +249,41 @@ function sync.my_claims(cfg, song, room)
   if reaper.file_exists(path) then return nil, "your claims file is busy (syncing?): try again in a moment" end
   return { tracks = {}, regions = {}, times = {} }
 end
+-- This computer's own project for the song and room its Live sync runs (claimask.tick sets it each tick): a track claim finds its track there
+-- by the track's id (the claims file's `oids`), so a rename or a reorder keeps it on every computer at once, and a region claim reads its span
+-- from the regions REAPER holds here, the marker objects (lib/marks.lua). Elsewhere (another room, a script with no Live sync) claims go by
+-- the name in the file and region spans by session.json's old list, as before. rt-c3
+-- -> { names = lower base name -> true, by_oid = OID -> base name, oid_of = lower base name -> OID, spans = { { name, from, to } } or nil }
+sync.claims_here = nil -- { proj, song, room }
+local here_cache = {}
+function sync.project_here(song, room)
+  local h = sync.claims_here
+  if type(h) ~= "table" or not h.proj or h.song ~= song or h.room ~= room then return nil end
+  local proj = h.proj
+  if reaper.ValidatePtr2 and not reaper.ValidatePtr2(0, proj, "ReaProject*") then return nil end
+  -- (a new track's id is written after it's made, which REAPER doesn't count as a change: read again at least once a second)
+  local key, now = tostring(proj) .. "|" .. tostring(reaper.GetProjectStateChangeCount(proj)) .. "|" .. reaper.CountTracks(proj), reaper.time_precise()
+  if here_cache.key == key and now - here_cache.at < 1 then return here_cache end
+  local names, by_oid, oid_of = {}, {}, {}
+  local mirror = require("mirror")
+  for i = 0, reaper.CountTracks(proj) - 1 do
+    local tr = reaper.GetTrack(proj, i)
+    local n = base_name(select(2, reaper.GetTrackName(tr))) or ""
+    local oid = mirror.track_oid(tr)
+    names[n:lower()] = true
+    if oid ~= "" then by_oid[oid] = by_oid[oid] or n; oid_of[n:lower()] = oid_of[n:lower()] or oid end
+  end
+  local spans
+  local marks = require("marks")
+  if marks.usable() then
+    spans = {}
+    for _, x in ipairs(marks.read(proj, nil, true)) do -- (peek: nothing written or renumbered)
+      if x.m.region and (x.m.name or "") ~= "" then spans[#spans + 1] = { name = x.m.name:lower(), from = x.m.pos, to = x.m["end"] } end
+    end
+  end
+  here_cache = { key = key, at = now, names = names, by_oid = by_oid, oid_of = oid_of, spans = spans }
+  return here_cache
+end
 -- Claims on tracks that are gone (deleted, or renamed): James, 2026-11-01, "automatically remove claims on deleted
 -- tracks" (a claim on the Mac's deleted Scratch Mac stayed listed). Each machine drops its own (a claims file has
 -- one writer), once it has caught up with the band and the track has been missing 30 s: a machine still catching up
@@ -259,16 +294,20 @@ function sync.drop_gone_claims(proj, cfg, song, room)
   if sync.pending_events(proj, cfg, song, room) ~= 0 or reaper.CountTracks(proj) == 0 then return 0 end
   local c = sync.my_claims(cfg, song, room)
   if not c then return 0 end
-  local here = {}
+  local here, ids = {}, {}
   for i = 0, reaper.CountTracks(proj) - 1 do
-    here[base_name(select(2, reaper.GetTrackName(reaper.GetTrack(proj, i)))):lower()] = true
+    local tr = reaper.GetTrack(proj, i)
+    here[base_name(select(2, reaper.GetTrackName(tr))):lower()] = true
+    ids[require("mirror").track_oid(tr)] = true
   end
+  local oids = type(c.oids) == "table" and c.oids or {}
   local now, dropped = reaper.time_precise(), {}
   for _, k in ipairs({ "tracks", "prints" }) do
     local keep = {}
     for _, n in ipairs(c[k] or {}) do
       local key = k .. ":" .. n:lower()
-      if here[n:lower()] then missing_since[key] = nil; keep[#keep + 1] = n
+      -- (or its track by id, renamed by someone and not followed yet: sync.follow_claims moves the name. rt-c3)
+      if here[n:lower()] or (k == "tracks" and type(oids[n:lower()]) == "string" and oids[n:lower()] ~= "" and ids[oids[n:lower()]:upper()]) then missing_since[key] = nil; keep[#keep + 1] = n
       -- (an auto-claim goes at once: it's for while you work on a track, and nothing has that name. A rename beaten by a bandmate's deletion
       -- left the renamer's on the new name, a name nothing had, through the track's return under its old one, until released by hand
       -- (rt-r2 P1-6, rt-r4). Back the track comes, the next edit claims it again. rt-fix9)
@@ -367,6 +406,15 @@ function sync.set_claims(cfg, song, room, claims, renamed)
   end
   -- (each claimed track's id, under the name it has now: one let go or renamed away leaves no id behind. A stale one sent a later claim on that
   -- name after another track: sync.follow_claims. REAPER check, 0.59.49.73, rt-claims)
+  -- (a track claimed by its name alone gets its id here, from this project: a claim follows its track, sync.authority. rt-c3)
+  local here = #(claims.tracks or {}) > 0 and sync.project_here(song, room)
+  if here then
+    claims.oids = type(claims.oids) == "table" and claims.oids or {}
+    for _, name in ipairs(claims.tracks) do
+      local k = name:lower()
+      if type(claims.oids[k]) ~= "string" and not (renamed and renamed[k]) then claims.oids[k] = here.oid_of[k] end
+    end
+  end
   if type(claims.oids) == "table" then
     local keep = {}
     for _, name in ipairs(claims.tracks or {}) do
@@ -646,6 +694,9 @@ function sync.authority(cfg, song, room, s)
   -- (an auto-claim counts while its last edit is under AUTO_IDLE old: on every computer alike, whether or not its owner's Live sync has
   -- dropped it yet. lib/claimask.lua, James, rt)
   local idle_cut = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - sync.AUTO_IDLE)
+  -- (a track claim is on its track's id where this project has it: kept under the name the track has here now, and the claim's own name is
+  -- read too (`alias`) while no track here has it, as the look judges a rename by the name before it. rt-c3)
+  local here, alias = sync.project_here(song, room), {}
   for _, c in ipairs(list) do
     if c and c.user and c.time then
       local gone = released[c.user]
@@ -669,17 +720,33 @@ function sync.authority(cfg, song, room, s)
           local k = name:lower()
           local kk = (list[2] == tracks and "tracks:" or "regions:") .. k
           local t = (c.since or {})[kk] or c.time
-          local o = list[2][k] -- newest wins; the same second goes to the later name, so every machine agrees
+          local id = list[2] == tracks and here and type(c.oids) == "table" and type(c.oids[k]) == "string" and c.oids[k]:upper()
+          local now = id and here.by_oid[id]
+          local key = now and now:lower() or k
+          local o = list[2][key] -- newest wins; the same second goes to the later name, so every machine agrees
           local a = auto[kk]
           if not (gone and t <= gone) and not let_go(kk, t) and not (a ~= nil and not (type(a) == "string" and a >= idle_cut))
-              and (not o or o.time < t or (o.time == t and less(o.user, c.user))) then list[2][k] = { user = c.user, time = t, name = name, auto = a ~= nil or nil } end
+              and (not o or o.time < t or (o.time == t and less(o.user, c.user))) then
+            list[2][key] = { user = c.user, time = t, name = now or name, stored = name, auto = a ~= nil or nil }
+            if key ~= k and not here.names[k] then alias[k] = key end
+          end
         end
       end
     end
   end
-  local spans = {} -- the song's regions, from the publish
-  for _, m in ipairs((s and s.markers) or {}) do
-    if m.region then spans[#spans + 1] = { name = m.name:lower(), from = m.pos, to = m["end"] } end
+  -- (a claim on a track this project doesn't have, by its id or its name, is left out of `tracks`, which the web page's Claims list and the
+  -- track paint read, and still holds (track_of) for a track on its way here. rt-c3)
+  local gone_tracks = {}
+  for k, e in pairs(here and tracks or {}) do if not here.names[k] then gone_tracks[k], tracks[k] = e, nil end end
+  local function track_of(t) local k = t:lower(); return tracks[k] or (alias[k] and tracks[alias[k]]) or gone_tracks[k] end
+  -- the song's regions: the marker objects REAPER holds here (lib/marks.lua, rt-c3); with no project here, session.json's list, which only an
+  -- older build kept current (rt-sync3a)
+  local spans = here and here.spans
+  if not spans then
+    spans = {}
+    for _, m in ipairs((s and s.markers) or {}) do
+      if m.region then spans[#spans + 1] = { name = m.name:lower(), from = m.pos, to = m["end"] } end
+    end
   end
   table.sort(times, function(x, y) -- the newest claim on a stretch wins (same second: the later name, as for tracks)
     if x.time ~= y.time then return x.time > y.time end
@@ -700,7 +767,7 @@ function sync.authority(cfg, song, room, s)
   end
   local function owner(track, pos, drv, at)
     local t = base_name(track)
-    local c = t and then_(tracks[t:lower()], at)
+    local c = t and then_(track_of(t), at)
     if c then return c.user end
     local tc = in_time(pos, at)
     if tc then return tc.user end
@@ -713,7 +780,7 @@ function sync.authority(cfg, song, room, s)
   end
   local function claimed(track, pos, at)
     local t = base_name(track)
-    if t and then_(tracks[t:lower()], at) then return true end
+    if t and then_(track_of(t), at) then return true end
     if in_time(pos, at) then return true end
     for _, sp in ipairs(pos and spans or {}) do
       if pos >= sp.from and pos < sp.to and then_(regions[sp.name], at) then return true end
@@ -738,7 +805,7 @@ function sync.authority(cfg, song, room, s)
     -- (is_claimed and owner_of: this room's, for callers to pass on. The module's sync.is_claimed / sync.owner_of are the last call's, and one
     -- for another room in between judged this one by that room's claims. They stay, for callers not passing these yet. Round 1 review, 0.59.45)
     { driver = driver, tracks = tracks, regions = regions, times = times, owner = owner, spans = spans, mode = mode, printers = printers,
-      is_claimed = claimed, owner_of = owner, granted = granted }
+      is_claimed = claimed, owner_of = owner, granted = granted, track_of = track_of }
 end
 
 -- Show the time claims as regions named "[claimed: <user>]" (this machine only; see band.CLAIM_MARK). Redrawn

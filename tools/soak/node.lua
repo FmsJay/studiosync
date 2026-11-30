@@ -183,6 +183,7 @@ function N.set_time(t) now = t; F.clock = 1000 + t + SKEW end
 
 -- ---- a pass of Live sync (its P.who, P.look and P.receive, without the parts that aren't sync) ----
 local function who()
+  sync.claims_here = { proj = F.proj, song = SONG, room = ROOM } -- (as Live sync's claimask.tick sets it: claims by track id, rt-c3)
   local can, w = sync.authority(cfg, SONG, ROOM, band.read_json(SESSION))
   sync.soft = { room = ROOM, fn = function(name, pos, user) return claimask.soft(w, name, pos, user) end }
   return can, w

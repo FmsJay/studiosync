@@ -38,8 +38,9 @@ local function base(name) return require("sync").base_name(name) end
 -- the claim on the named region it's in. who: sync.authority's second answer. -> { kind = "tracks"|"times"|"regions", name | from, to, user }
 function claimask.which(who, name, pos)
   local t = base(name)
-  local c = t and t ~= "" and who.tracks and who.tracks[t:lower()]
-  if c then return { kind = "tracks", name = c.name or t, user = c.user, auto = c.auto } end
+  local c = t and t ~= "" and (who.track_of and who.track_of(t) or who.tracks and who.tracks[t:lower()])
+  -- (by the name in its claimer's file, which claimask.remove and add match: the track may be called otherwise here now. rt-c3)
+  if c then return { kind = "tracks", name = c.stored or c.name or t, user = c.user, auto = c.auto } end
   for _, x in ipairs(pos and who.times or {}) do
     if pos >= x.from and pos < x.to then return { kind = "times", from = x.from, to = x.to, user = x.user, auto = x.auto } end
   end
@@ -507,6 +508,7 @@ end
 local lapse_at = -math.huge
 function claimask.tick(proj, cfg, b)
   claimask.proj = proj
+  require("sync").claims_here = { proj = proj, song = b.song, room = b.room } -- (claims by track id, region spans from REAPER's regions: rt-c3)
   local now = reaper.time_precise()
   local raw = reaper.GetExtState(band.SECTION, "claim answer " .. tostring(proj)) -- (the panel's Release / Keep)
   if raw ~= "" then

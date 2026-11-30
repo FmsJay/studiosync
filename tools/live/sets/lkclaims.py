@@ -4,7 +4,7 @@ a claimed track that once answered `ok` with no ask and stayed "(yours, not sent
 for each scenario and Open again after; the desktop claims by hand (a lasting claim), the bandmate (the laptop, else LinuxBox) edits."""
 import time
 from live import scenario, Skip, Fail, lua_str, NAMES
-from sets._lv import T, names, add, order, sleep, B, USER
+from sets._lv import T, names, add, order, sleep, B, USER, ask_of, answer
 from sets._lk import (SONG, setup, SETTLE, set_mode, in_mode, claim, owner_of, incoming, waiting, bar_answer, put_back, item, drop_claims,
                       log_find)
 from sets._web import page
@@ -164,3 +164,138 @@ def web_move_repeat(ctx):
             sleep(5)
         p.no_errors()
     ctx.check(not bad, f"tries {bad} of {tries} didn't ask and go back")
+
+
+# ---- rt-c3 (docs/rt/rt-c3.md): claims by track id, region spans from REAPER's regions, a removed track not listed ----
+
+def _c3_build(ctx):
+    """rt-c3's lib on every computer of the run (sync.project_here), else Skip."""
+    for w in ctx.on:
+        if not ctx.do(w, "local band = LV.lib(); return LV.out(require('sync').project_here ~= nil)"):
+            raise Skip(f"{NAMES[w]}'s StudioSync has no sync.project_here: needs rt-c3's build")
+
+
+def _claim_oid(ctx, w, short):
+    """The id w's own claims file keeps for `short` (its `oids`), or False."""
+    return ctx.do(w, f"local band = LV.lib(); local c = band.json_decode(LV.claims_text(SONG, band.settings().user)) or {{}}; "
+                     f"return LV.out((c.oids or {{}})[{lua_str(T(ctx, short).lower())}] or false)")
+
+
+def _listed(ctx, w):
+    """The names in w's claims list (webui.presence_model, what the web page's Claims list shows): {name: user}."""
+    r = ctx.do(w, """local band = LV.lib(); local sync = require('sync'); local cfg = band.settings()
+local _, who = sync.authority(cfg, SONG, 'main', band.read_json(band.session_path(cfg, SONG)))
+local out = {}
+for _, c in ipairs(require('webui').presence_model(SONG, 'main', { user = cfg.user }, {}, who).claims) do if c.name then out[c.name] = c.user end end
+return LV.out(out)""")
+    return r if isinstance(r, dict) else {}
+
+
+def _owner_at(ctx, w, short, pos):
+    """Whose `short`'s part at `pos` s is by w's claims (a region claim, when the track has none), or None."""
+    return ctx.do(w, f"""local band = LV.lib(); local sync = require('sync'); local cfg = band.settings()
+local _, who = sync.authority(cfg, SONG, 'main', band.read_json(band.session_path(cfg, SONG)))
+local n = {lua_str(T(ctx, short))}
+return LV.out(who.is_claimed(n, {pos}) and who.owner_of(n, {pos}) or false)""") or None
+
+
+@scenario("c5 a claim survives a rename and a reorder by someone else", "rt-c3: claims by track id", needs=("d",), wants=("l", "x"))
+def claim_by_id(ctx):
+    """The desktop claims B by hand; in Open (claims kept, not holding) the bandmate renames B to B2 and moves it above A; back in Claims, B2
+    is the desktop's on both computers, and the bandmate's fader move on B2 asks the desktop (answered Keep). The desktop's file follows to
+    B2 with the same id."""
+    _c3_build(ctx)
+    b = B(ctx)
+    add(ctx, "d", "A", "B")
+    ctx.quiet()
+    sleep(5)
+    in_mode(ctx, "open")
+    claim(ctx, "d", ["B"])
+    ctx.wait(f"{NAMES[b]} to read B as {USER['d']}'s", lambda: owner_of(ctx, b, "B") == USER["d"], timeout=90, every=2)
+    oid = _claim_oid(ctx, "d", "B")
+    ctx.note(f"the desktop's claim on B carries the id {oid}")
+    ctx.check(bool(oid), "the desktop's claim on B carries its track's id")
+    set_mode(ctx, "everyone")
+    ctx.do(b, f"LV.rename(P, {lua_str(T(ctx, 'B'))}, {lua_str(T(ctx, 'B2'))}) return LV.out(true)")
+    ctx.do(b, f"LV.move_tracks(P, {names(ctx, 'B2')}, {lua_str(T(ctx, 'A'))}) return LV.out(true)")
+    ctx.wait("B2 above A on the desktop", lambda: order(ctx, "d")[:2] == ["B2", "A"], timeout=30, every=1)
+    for w in ("d", b):
+        ow = owner_of(ctx, w, "B2")
+        ctx.check(ow == USER["d"], f"{NAMES[w]}: B2 is {ow}'s (renamed and moved, still the desktop's)")
+    set_mode(ctx, "open")
+    ctx.do(b, f"LV.set_vol(P, {lua_str(T(ctx, 'B2'))}, 0.5) return LV.out(true)")
+    q = ctx.wait("the desktop asked for B2", lambda: [a for a in incoming(ctx, "d") if a.get("from") == USER[b]], timeout=20, every=0.5)
+    ctx.note(f"the desktop is asked: {q[0]}")
+    bar_answer(ctx, "d", q[0]["id"], False)
+    ctx.wait("the desktop's file to name B2", lambda: bool(_claim_oid(ctx, "d", "B2")), timeout=30, every=1)
+    oid2 = _claim_oid(ctx, "d", "B2")
+    ctx.check(oid2 == oid, f"the desktop's file: B2 with the same id ({oid2} vs {oid})")
+
+
+@scenario("c6 a region claim's span is the region REAPER holds", "rt-c3: region spans from the marker objects", needs=("d",), wants=("l", "x"))
+def region_span(ctx):
+    """The desktop adds region R at 10-20 s, then moves it to 30-40 s (each goes out as a marker object), and claims R. On both computers a
+    track's part at 35 s is the desktop's and at 15 s nobody's (session.json's region list, which nothing keeps current, isn't read)."""
+    _c3_build(ctx)
+    b = B(ctx)
+    add(ctx, "d", "A")
+    rname = T(ctx, "R")
+
+    def tidy():
+        try:
+            ctx.do("d", f"""local band = LV.lib(); local sync = require("sync"); local cfg = band.settings()
+local c = sync.my_claims(cfg, SONG, "main")
+if c then local keep = {{}}; for _, r in ipairs(c.regions or {{}}) do if r ~= {lua_str(rname)} then keep[#keep + 1] = r end end; c.regions = keep; sync.set_claims(cfg, SONG, "main", c) end
+LV.block(P, "Remove marker", function()
+  for i = reaper.CountProjectMarkers(P) - 1, 0, -1 do local _, _, _, _, n = reaper.EnumProjectMarkers3(P, i); if n == {lua_str(rname)} then reaper.DeleteProjectMarkerByIndex(P, i) end end
+end)
+return LV.out(true)""")
+        except Exception as e:
+            ctx.note(f"region tidy: {e}")
+    ctx.cleanups.append(tidy)
+    ctx.do("d", f"LV.block(P, 'Insert region', function() reaper.AddProjectMarker2(P, true, 10, 20, {lua_str(rname)}, -1, 0) end) return LV.out(true)")
+    ctx.quiet()
+    ctx.do("d", f"""for i = 0, reaper.CountProjectMarkers(P) - 1 do
+  local _, rgn, _, _, n, num = reaper.EnumProjectMarkers3(P, i)
+  if rgn and n == {lua_str(rname)} then LV.block(P, "Move region", function() reaper.SetProjectMarker3(P, num, true, 30, 40, n, 0) end) break end
+end
+return LV.out(true)""")
+    ctx.quiet()
+    in_mode(ctx, "open")
+    ctx.do("d", f"""local band = LV.lib(); local sync = require("sync"); local cfg = band.settings()
+local c = sync.my_claims(cfg, SONG, "main"); c.regions = c.regions or {{}}; c.regions[#c.regions + 1] = {lua_str(rname)}; sync.set_claims(cfg, SONG, "main", c)
+return LV.out(true)""")
+    ctx.wait(f"{NAMES[b]} to read 35 s as {USER['d']}'s", lambda: _owner_at(ctx, b, "A", 35) == USER["d"], timeout=90, every=2)
+    for w in ("d", b):
+        at35, at15 = _owner_at(ctx, w, "A", 35), _owner_at(ctx, w, "A", 15)
+        ctx.note(f"{NAMES[w]}: 35 s {at35}, 15 s {at15}")
+        ctx.check(at35 == USER["d"] and at15 is None, f"{NAMES[w]}: 35 s is {at35}'s, 15 s {at15}'s (the region where it is now)")
+
+
+@scenario("c7 a claim on a removed track isn't listed", "rt-c3: the web Claims list hides removed tracks", needs=("d",), wants=("l", "x"))
+def removed_not_listed(ctx):
+    """The desktop claims C by hand (a lasting claim, kept 10 minutes after its track goes) and deletes C. Its claim leaves the claims list on
+    both computers (webui.presence_model, and the desktop's Session > Who's here page), and still reads as claimed on the desktop."""
+    _c3_build(ctx)
+    b = B(ctx)
+    add(ctx, "d", "A", "A2", "C")
+    ctx.quiet()
+    in_mode(ctx, "open")
+    claim(ctx, "d", ["C"])
+    cn = T(ctx, "C")
+    ctx.wait(f"C in {NAMES[b]}'s claims list", lambda: _listed(ctx, b).get(cn) == USER["d"], timeout=90, every=2)
+    ctx.check(_listed(ctx, "d").get(cn) == USER["d"], "C listed on the desktop while it's there")
+    ctx.do("d", f"LV.delete_tracks(P, {names(ctx, 'C')}) return LV.out(true)")
+    sleep(2)
+    if ask_of(ctx, "d", "delete"):  # (a song of few tracks: the big deletion's ask, answered Yes)
+        answer(ctx, "d", "delete", True)
+    ctx.wait(f"C gone on {NAMES[b]}", lambda: "C" not in order(ctx, b), timeout=30, every=1)
+    for w in ("d", b):
+        ctx.wait(f"C out of {NAMES[w]}'s claims list", lambda w=w: cn not in _listed(ctx, w), timeout=15, every=1)
+    ow = owner_of(ctx, "d", "C")
+    ctx.check(ow == USER["d"], f"still claimed on the desktop (for a track on its way back): {ow}")
+    with page(ctx, "d", "session/here") as p:
+        txt = p.wait("the Claims list drawn", "() => { const c = document.getElementById('claims'); return c && c.children.length ? c.textContent : null; }", timeout=15)
+        ctx.note(f"the desktop's Claims list: {txt[:300]!r}")
+        ctx.check(cn not in txt, "the desktop's page doesn't list C")
+        p.no_errors()
