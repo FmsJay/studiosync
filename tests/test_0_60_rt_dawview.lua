@@ -398,19 +398,23 @@ assert(resent > 0 and resent < total / 5, "an edit resends a fraction: " .. rese
 package.loaded.mirror.hinted = nil
 setup_fake({ len = 10, tracks = {
   { name = "Comp", oid = "tc", lanes = { [0] = true }, expanded = true, nlanes = 3, items = { { pos = 1, len = 2, lane = 0, name = "a" }, { pos = 1, len = 2, lane = 2, name = "c" } } },
-  { name = "Vox", oid = "tv", items = { { pos = 0, len = 3, name = "v", takes = { "take1", "take2", "take3" }, active = 2 } } },
+  { name = "Vox", oid = "tv", items = { { pos = 0, len = 3, name = "v", takes = { "take1", "take2", "take3" }, active = 2 },
+    { pos = 4, len = 2, name = "e", takes = { "e1", false, "e3" }, active = 3 } } }, -- (false: an empty take lane, no pointer)
 } })
 local tl_on = false
 reaper.GetToggleCommandStateEx = function(_, id) return id == dawview.TAKE_LANES and tl_on and 1 or 0 end
 reaper.CountTakes = function(item) return item.takes and #item.takes or 1 end
 reaper.GetTake = function(item, k)
   if not item.takes then return item.take end
+  if item.takes[k + 1] == false then return nil end -- (REAPER's TAKE NULL)
   item.tks = item.tks or {}
   item.tks[k] = item.tks[k] or { item = item, name = item.takes[k + 1] }
   return item.tks[k]
 end
 reaper.GetActiveTake = function(item) return item.takes and reaper.GetTake(item, item.active - 1) or item.take end
 reaper.GetTakeName = function(tk) return tk.name or tk.item.name or "" end
+local item_info = reaper.GetMediaItemInfo_Value
+reaper.GetMediaItemInfo_Value = function(item, k) if k == "I_CURTAKE" then return item.active and item.active - 1 or 0 end return item_info(item, k) end
 local c5a = dawview.read("P1", "S/main", clock, clock + 1)
 assert(#c5a.tracks[1].items == 2 and c5a.tracks[1].lanes == 3, "expanded lanes: every item, and the track's lane count")
 assert(not c5a.tracks[1].items[1].lane_off and c5a.tracks[1].items[2].lane_off == true, "the lane that doesn't play is marked")
@@ -426,6 +430,9 @@ local c5h2, c5c2 = dawview.build(c5b)
 local vo = c5c2[1].t.tr[2][1]
 assert(c5h2.tl == 1 and #vo.tk == 3 and vo.ta == 1 and vo.tk[1].n == "take1" and vo.tk[2].k == vo.k, "in the topic: tl, each take's name and peaks")
 assert(c5c2[1].sig ~= c5c[1].sig, "showing the takes resends the chunk")
+local emp = c5c2[1].t.tr[2][2]
+assert(#emp.tk == 3 and emp.tk[2].n == nil and emp.tk[2].k == nil and emp.tk[3].n == "e3" and emp.ta == 2,
+  "an empty take lane keeps its row, and the active take after it its place (it was skipped: the rows moved up and ta named the wrong one)")
 fake.tracks[1].expanded = false
 local c5d = dawview.read("P1", "S/main", clock, clock + 1)
 assert(#c5d.tracks[1].items == 1 and c5d.tracks[1].lanes == nil and c5d.tracks[1].items[1].name == "a", "collapsed again: only the lane that plays")

@@ -433,13 +433,16 @@ def lanes_expanded(ctx):
 def takes_fades(ctx):
     """Options > Show all takes in lanes: B's item with two takes comes to the page with both (tk) and which is active (ta); off again, the
     active take alone. A fade-in of shape 4 (type 4 in REAPER's menu, 3 in the API) set in REAPER shows on the page; the page's own shape box
-    sets type 7 back in REAPER."""
+    sets type 7 back in REAPER.
+    B keeps its takes (its band_keep_takes): otherwise StudioSync's "takes become lanes" pass (lib/prints.lua, on by default) splits an item
+    with two takes into fixed lanes within a pass, and the page never sees two takes (the 11-29 run: e8 timed out on "B's two takes")."""
     w = solo(ctx)
     _song(ctx, w)
     tl0 = ctx.do(w, "return LV.out(reaper.GetToggleCommandStateEx(0, 40435))")
     ctx.cleanups.append(lambda: ctx.do(w, f"if reaper.GetToggleCommandStateEx(0, 40435) ~= {tl0} then reaper.Main_OnCommand(40435, 0) end return LV.out(true)"))
     ctx.do(w, f"""
 local name = {lua_str(T(ctx, 'B'))}
+reaper.GetSetMediaTrackInfo_String(LV.track(P, name), "P_EXT:band_keep_takes", "1", true)
 LV.midi_item(P, name, 4.5, 2.5)
 local it = reaper.GetTrackMediaItem(LV.track(P, name), 0)
 local tk = reaper.AddTakeToMediaItem(it)
@@ -452,6 +455,11 @@ if reaper.GetToggleCommandStateEx(0, 40435) ~= 1 then reaper.Main_OnCommand(4043
 reaper.UpdateArrange()
 return LV.out(true)""")
     ctx.quiet()
+    takes = lambda: ctx.do(w, f"local t = LV.track(P, {lua_str(T(ctx, 'B'))}); return LV.out({{ items = reaper.CountTrackMediaItems(t), takes = reaper.CountTakes(reaper.GetTrackMediaItem(t, 0)), lanes = reaper.GetMediaTrackInfo_Value(t, 'I_FREEMODE') }})")
+    held = takes()
+    ctx.note(f"B in REAPER after the set-up: {held}")
+    if held["takes"] != 2:
+        raise Fail(f"the check's set-up: B's item doesn't have two takes in REAPER ({held}), so the page can't show them")
     with page(ctx, w, "project/arrange") as p:
         la, lb = lane_of(p, ctx, "A"), lane_of(p, ctx, "B")
         tk = p.wait("B's two takes on the page", "(l) => { const it = (ssDaw.lanes[l] || [])[0]; return ssDaw.head.tl === 1 && it && it.tk && it.tk.length === 2 ? [it.ta || 0, it.tk.map((t) => t.n || '')] : null; }", lb, timeout=25)

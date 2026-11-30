@@ -13,7 +13,13 @@ that doesn't play is drawn dim (`lo` on its items), as REAPER greys it. Collapse
 **Take lanes.** While REAPER's "Options: Show all takes in lanes (when room)" is on (action 40435, `tl` in the header), an item with more
 than one take carries each take's name, colour and peaks or notes (`tk`) and which one is active (`ta`). The page draws one row per take,
 the active one brighter, and the take names. "When room" works as rows of at least 10 px; under that the active take is drawn alone. When
-the option changes, the next look reads every track again.
+the option changes, the next look reads every track again. An empty take lane (REAPER's TAKE NULL, no take pointer) is an empty row, and
+`ta` is REAPER's own `I_CURTAKE`. Before that fix, the rows after an empty take moved up one and `ta` named the wrong take. In a studio with
+"takes become lanes" on (`lib/prints.lua`, the default), your items with several filled takes become fixed lanes within a pass. So take
+lanes show on tracks that keep their takes (`band_keep_takes`), on bandmates' items, and in studios with that setting off.
+
+Live run 11-29 (0.67.0): e8 failed because its set-up let "takes become lanes" split B's two-take item before the page could see it. The
+check now sets `band_keep_takes` on B, and fails with a clear set-up message if REAPER doesn't hold two takes.
 
 **Fade curves.** REAPER's seven fade shapes (0-6, `C_FADEINSHAPE` / `C_FADEOUTSHAPE`) are drawn as curves: linear, fast start, fast end,
 fast start steep, fast end steep, slow start and end, and the steep S-curve. A fade-out is the fade-in shape mirrored. These are close to

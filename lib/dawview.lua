@@ -419,16 +419,16 @@ local function read_items(tr, now, budget_end, tl)
     if expanded and o.lane then o.lane_off = reaper.GetMediaTrackInfo_Value(tr, "C_LANEPLAYS:" .. o.lane) == 0 end
     local nt = tl and reaper.CountTakes(it) or 0
     if nt > 1 then
-      o.takes = {}
+      -- (ta by REAPER's own count, I_CURTAKE: the active take can be an empty one, which has no pointer to compare)
+      o.takes, o.ta = {}, math.floor(reaper.GetMediaItemInfo_Value(it, "I_CURTAKE"))
       for k = 0, nt - 1 do
-        local tk = reaper.GetTake(it, k)
-        if tk then
-          local t, more, later = take_out(tk, pos, len, now, budget_end)
-          o.takes[#o.takes + 1] = t
-          if tk == take then o.ta = #o.takes - 1 end
-          pending = pending or more
-          again = again or later
-        end
+        -- (an empty take lane, REAPER's TAKE NULL, has no pointer: an empty row, so every take keeps its row and ta its place. Skipped, the
+        -- rows after it moved up one and ta named the wrong take)
+        local tk, t, more, later = reaper.GetTake(it, k), { name = "" }, false, false
+        if tk then t, more, later = take_out(tk, pos, len, now, budget_end) end
+        o.takes[k + 1] = t
+        pending = pending or more
+        again = again or later
       end
     end
     if take then
