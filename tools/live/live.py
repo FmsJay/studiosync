@@ -438,6 +438,12 @@ def cmd_restart(args):
                     out[w] = f"failed twice: {why}"
                     return
             elif w == "l":
+                # (every tab emptied first, as the Mac's restart does: with several modified test tabs the laptop's REAPER asked more than
+                # restart_and_test.ps1 answers, it cancelled, and the old REAPER stayed (11-30, twice))
+                try:
+                    lua("l", CLEAN_TABS, 20)
+                except (NoAnswer, RuntimeError):
+                    pass
                 r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "start_laptop.ps1"), "-Restart"],
                                    capture_output=True, text=True, timeout=400)
             elif w == "m":
@@ -457,6 +463,11 @@ def cmd_restart(args):
         print(f"{NAMES[w]}: {s}")
     _pushed.clear()
 
+
+CLEAN_TABS = """
+local n = 0
+for i = 0, 255 do local p = reaper.EnumProjects(i); if not p then break end; LV.load_into(p, LV.empty_rpp()); n = n + 1 end
+return LV.out(n)"""
 
 MAC_QUIT = """
 local n = 0
