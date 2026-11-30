@@ -98,3 +98,38 @@ another window of the same size (rt-share "Not done / limits").
   - Input the hook doesn't see at all counts as someone else's unless the set had just injected. Windows keeps an elevated or Synergy-held
     window's input from a medium-integrity hook: on 11-30 the hook saw nothing while James drove the laptop through Synergy.
   - Each wait note now says what the hook saw: ours, physical, and injected by other programs.
+
+## Third run (orchestrator, 0.67.6) and fixes
+
+- **s4, s6 and s7 passed.**
+  - s4: all eight take-back paths.
+  - s6: a non-REAPER window gets no arrow and no control. The whole screen gets the arrow at 0.25, 0.251 for the pointer at a quarter
+    of REAPER's screen, and no control.
+  - s7 (run with a 20 s idle wait at James's word): the laptop's drag in the plug-in's own window moved a JSFX slider from 1 to 2.
+- **Nothing was left behind.** Afterwards the desktop had the same four tabs as before, no `LV` test track, no open FX chain, and no
+  "Add FX" or "l6 cover" window.
+- `L6_IDLE_S` now sets the idle wait (default 300 s), e.g. `L6_IDLE_S=20` when James says start now.
+
+**s3 and s5: both first tries failed on the first click into REAPER.** s3's selecting click did nothing, and so did s5's FX-button
+click; both worked on the retry. In each case another program was in front, and the first injected click only brought REAPER forward.
+The set's fault: `activate()` now clicks a blank TCP spot from the laptop until REAPER is in front, then clears the selection, before any
+check of its own. s4 uses it too. (Product idea, not built: the extension could bring the shared window forward on Allow, so a
+controller's first click counts. That's a C++ change in remotectl.cpp's grant path.)
+
+**s3 retry: the fader drag didn't change the volume.** This layout's volume control is a 21 px knob, and the drag started at its top edge
+and went diagonally. Under those conditions, the s7 slider drag working doesn't settle it. The set now drags up 60 px from the knob's
+middle, then right 60 px. If neither takes, it turns the wheel over the knob and says which case it is:
+- **Input reaches the knob but the drag doesn't take:** most likely REAPER's knob drag warps the cursor and reads relative motion, which
+  the extension's absolute `SendInput` moves don't give. The fix would be in C++, `remotectl.cpp` `input()`: while a button is held, send
+  moves as relative `MOUSEEVENTF_MOVE` deltas (target minus the last target), with Windows' pointer acceleration allowed for. Not built:
+  it needs the rerun's answer first.
+- **Nothing reaches the knob:** the set's point is wrong.
+
+**s5: Escape didn't close REAPER's "Add FX to Track" window.** The set had pressed Alt+Tab, Alt+Esc and Alt+F4 first. The extension
+refuses the Tab, Esc and F4 but passes each Alt down and up. Three lone Alt presses leave a window's menu bar active, and Escape then only
+leaves the menu. The set now:
+- presses Escape first;
+- notes the window's owner chain, so a failure says whether the extension would pass keys to it at all (it passes keys only to the shared
+  window and windows it owns);
+- closes the chain;
+- then tries the Alt combinations on REAPER's main window, and ends with an Escape to leave the menu bar.

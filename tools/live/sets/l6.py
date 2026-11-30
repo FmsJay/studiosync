@@ -43,7 +43,7 @@ WATCHER = "l"
 PLUGIN = "bandsync live mix"  # (the desktop's, published; the laptop hasn't it: the one plug-in it can try from the desktop, a JSFX of sliders)
 
 # ---- James's OK: only while nobody else uses the desktop ------------------------------------------------------------------------------
-IDLE_NEED, ACTIVE_MAX = 300, 1800
+IDLE_NEED, ACTIVE_MAX = int(os.environ.get("L6_IDLE_S", "300")), 1800  # (L6_IDLE_S: a shorter wait when James says start now)
 _ours = [0.0]   # when this set last injected or moved the desktop's pointer (time.time())
 _user = [0.0]   # when someone else last did
 _stopped = [None]
@@ -312,6 +312,42 @@ def lmouse(L, pic, how="click", to=None, steps=8):
     ours()
 
 
+def activate(ctx, L, fr, at):
+    """REAPER in front, by the laptop's clicks on a harmless spot (a track's blank TCP), then nothing selected. The first click into REAPER
+    while another program is in front only brings it forward and does nothing else (the 11-30 runs: s3's first click and s5's first FX click
+    did nothing, their retries worked), so every check's own click comes after this."""
+    main = main_hwnd(ctx)
+    for _ in range(3):
+        lmouse(L, pic_of(fr, *at))
+        sleep(0.5)
+        if W.u32.GetAncestor(W.W.HWND(W.foreground()), 2) == main or W.foreground() == main:
+            break
+    unselect(ctx)
+    ctx.check(W.foreground() == main, f"REAPER didn't come to the front from the laptop's clicks (in front: {W.title(W.foreground())!r})")
+
+
+def knob(g):
+    """The middle of the track's volume control: x the middle of its run, y the middle of the rows it shows on."""
+    rows = [(x, y) for x, y, _ in [p for p in g["pts"] if p[2] == "tcp.volume"]]
+    if not rows:
+        return None
+    ys = sorted({y for _, y in rows})
+    y = ys[len(ys) // 2]
+    x, _ = spot({"pts": [p for p in g["pts"] if p[1] == y], "tv": g["tv"]}, "tcp.volume")
+    return (x, y)
+
+
+def owners(h):
+    """A window's owner chain from its root: [(title, handle)], to see whether REAPER's main window owns it (the extension's rule for keys)."""
+    out, r = [], W.u32.GetAncestor(W.W.HWND(h), 2)
+    for _ in range(8):
+        if not r:
+            break
+        out.append((W.title(int(r))[:50], int(r)))
+        r = W.u32.GetWindow(r, 4)  # (GW_OWNER)
+    return out
+
+
 def ask_allow(ctx, D, L, via="page"):
     """The laptop asks for control; the desktop allows from its page's ring (via='page') or the strip's note (via='strip')."""
     L.wait("Ask for control offered", "() => [...document.querySelectorAll('.board-bar button')].some((b) => b.textContent === 'Ask for control' && !b.hidden && !b.disabled)", timeout=20)
@@ -423,14 +459,30 @@ reaper.GetSet_ArrangeView2(P, true, 0, 0, {view0['t0']}, {view0['t1']}); reaper.
         st = ask_allow(ctx, D, L, "page")
         ctx.check("is in control" in D.ev("() => document.querySelector('#sharebar').textContent"), "the desktop's bar doesn't say who is in control")
         ctx.note(f"Allowed from the page: {st}")
+        activate(ctx, L, fr, blank)
         # click
         lmouse(L, pic_of(fr, *blank))
         ctx.wait("the click to select the track", lambda: track_read(ctx, "Ctl")["sel"], timeout=5, every=0.5)
         ctx.note("the laptop's click selected the track")
-        # fader
-        lmouse(L, pic_of(fr, *vol_at), "drag", pic_of(fr, vol_at[0] + 40, vol_at[1] - 40))
-        v = ctx.wait("the fader drag to change the volume", lambda: (lambda r: r["vol"] if abs(r["vol"] - 1) > 0.01 else None)(track_read(ctx, "Ctl")), timeout=5, every=0.5)
-        ctx.note(f"the laptop's fader drag: volume 1.0 -> {round(v, 3)}")
+        # fader: this layout's volume is a small knob (about 21 px); dragged up from its middle, then right
+        k = knob(g) or vol_at
+        changed = lambda: (lambda r: r["vol"] if abs(r["vol"] - 1) > 0.01 else None)(track_read(ctx, "Ctl"))
+        v, how = None, None
+        for how, to in (("up", (k[0], k[1] - 60)), ("right", (k[0] + 60, k[1]))):
+            lmouse(L, pic_of(fr, *k), "drag", pic_of(fr, *to), steps=12)
+            try:
+                v = ctx.wait(f"the fader drag ({how}) to change the volume", changed, timeout=3, every=0.5)
+                break
+            except Fail:
+                ctx.note(f"a drag {how} from the volume knob at {k} left the volume at {track_read(ctx, 'Ctl')['vol']}")
+        if v is None:  # (tell a drag that doesn't take from input that doesn't reach the knob at all)
+            lmouse(L, pic_of(fr, *k), "wheel", -120)
+            sleep(1)
+            w = track_read(ctx, "Ctl")["vol"]
+            raise Fail(f"the laptop's drags on the volume knob at {k} didn't change the volume; the wheel over it then left it at {round(w, 3)} "
+                       + ("(so input reaches the knob: REAPER's knob drag doesn't take the extension's absolute moves; see rt-l6.md)" if abs(w - 1) > 0.01
+                          else "(input doesn't reach the knob at all)"))
+        ctx.note(f"the laptop's fader drag ({how}): volume 1.0 -> {round(v, 3)}")
         # wheel over the arrange view
         tv = g["tv"]
         lmouse(L, pic_of(fr, (tv[0] + tv[2]) // 2, tv[1] + 40), "wheel", 300)
@@ -485,7 +537,8 @@ def s4(ctx):
                 blank = spot(g, "tcp") or spot(g, "tcp.label", "tcp.name")
                 ctx.check(blank, f"no TCP found for the track: {g['pts'][:10]}")
             st = ask_allow(ctx, D, L, "page")
-            lmouse(L, pic_of(fr, *blank))  # (REAPER in front: keys go only to it)
+            activate(ctx, L, fr, blank)  # (REAPER in front: keys go only to it)
+            lmouse(L, pic_of(fr, *blank))
             ctx.wait("the click to select the track", lambda: track_read(ctx, "Back")["sel"], timeout=5, every=0.5)
             hold = path != "Ctrl+Alt+Esc"  # (Shift held with Ctrl+Alt+Esc would read as Ctrl+Shift+Esc: Task Manager)
             if hold:
@@ -579,26 +632,38 @@ def s5(ctx):
         ctx.note(f"the laptop's click there: the cover got {hits} click(s), the track {'selected' if sel else 'not selected'}")
         ctx.check(hits == "0" and not sel, f"a click on a window over REAPER went through: cover {hits}, selected {sel}")
         sleep(0.5)
+        activate(ctx, L, fr, blank)
         # REAPER's own dialog: the FX button opens its chain; Escape (a key into REAPER's dialog) closes it
         lmouse(L, pic_of(fr, *fxb))
         chain = "local t = LV.track(P, %s); return LV.out(reaper.TrackFX_GetChainVisible(t))" % lua_str(T(ctx, "Ref"))
-        ctx.cleanups.append(lambda: ctx.do("d", "local t = LV.track(P, %s); if t then reaper.TrackFX_Show(t, 0, 0) end; return LV.out(true)" % lua_str(T(ctx, "Ref"))))
+        close = "local t = LV.track(P, %s); if t then reaper.TrackFX_Show(t, 0, 0) end; return LV.out(true)" % lua_str(T(ctx, "Ref"))
+        ctx.cleanups.append(lambda: ctx.do("d", close))
         cv = ctx.wait("the FX chain to open from the laptop's click", lambda: (lambda v: v if v != -1 else None)(ctx.do("d", chain)), timeout=6, every=0.5)
         fg = W.foreground()
-        ctx.note(f"the laptop opened the track's FX chain (chain visible: {cv}); in front: {W.title(fg)!r}")
-        # Alt+Tab, Alt+Esc, Alt+F4 from the laptop: nothing (REAPER, its dialog, stay)
+        own = owners(fg)
+        owned = any(hh == h for _, hh in own)
+        ctx.note(f"the laptop opened the track's FX chain (chain visible: {cv}); in front: {W.title(fg)!r}, owner chain {own} "
+                 f"({'owned by REAPER main' if owned else 'NOT owned by REAPER main'})")
+        lkey(L, "Escape")
+        try:
+            ctx.wait("Escape from the laptop to close REAPER's FX window", lambda: not W.u32.IsWindowVisible(W.W.HWND(fg)) or W.foreground() != fg, timeout=4, every=0.5)
+            ctx.note(f"Escape from the laptop reached REAPER's dialog (now in front {W.title(W.foreground())!r}, chain {ctx.do('d', chain)})")
+        except Fail:
+            raise Fail(f"Escape from the laptop didn't reach REAPER's FX window {W.title(fg)!r}: " + (
+                "it is owned by REAPER's main window, so the extension passes keys to it: look at REAPER's handling" if owned else
+                "it isn't owned by REAPER's main window, and the extension passes keys only to the shared window and what it owns (remotectl.cpp belongs)"))
+        ctx.do("d", close)
+        sleep(0.5)
+        # Alt+Tab, Alt+Esc, Alt+F4 from the laptop, REAPER's main window in front: nothing changes
+        activate(ctx, L, fr, blank)
         for combo in (("Alt", "Tab"), ("Alt", "Escape"), ("Alt", "F4")):
             lkey(L, combo[0], True); lkey(L, combo[1]); lkey(L, combo[0], False)
         sleep(1)
         alive = ctx.raw("d", "return LV.out(true)")
-        ctx.note(f"after Alt+Tab, Alt+Esc, Alt+F4: in front {W.title(W.foreground())!r}, REAPER answers {alive}, chain {ctx.do('d', chain)}")
-        ctx.check(W.foreground() == fg and ctx.do("d", chain) != -1, f"Alt+Tab/Esc/F4 changed something: front {W.title(W.foreground())!r}")
-        lkey(L, "Escape")
-        try:
-            ctx.wait("Escape from the laptop to close REAPER's FX window", lambda: ctx.do("d", chain) == -1 or W.foreground() != fg, timeout=4, every=0.5)
-            ctx.note(f"Escape from the laptop reached REAPER's dialog (chain {ctx.do('d', chain)}, front {W.title(W.foreground())!r})")
-        except Fail:
-            raise Fail(f"Escape from the laptop didn't reach REAPER's FX window {W.title(fg)!r}")
+        front = W.foreground()
+        lkey(L, "Escape")  # (each lone Alt press and release toggles REAPER's menu bar: this leaves it)
+        ctx.note(f"after Alt+Tab, Alt+Esc, Alt+F4: in front {W.title(front)!r}, REAPER answers {alive}")
+        ctx.check(front == h and alive is True, f"Alt+Tab/Esc/F4 changed something: front {W.title(front)!r}")
         press(L, ".board-bar", "Stop controlling")
         stop_share(ctx, D, L)
         D.no_errors(); L.no_errors()
