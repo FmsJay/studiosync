@@ -1792,22 +1792,26 @@ function sync.floor_read(cfg, fresh)
   if r and not fresh and now - r.at < sync.FLOOR_EVERY then return r.f end
   -- (since: when the first floor of all was recorded, whatever its level: a change with no `lv` is from before floors, and only that tells
   -- one made after it from history. "~" sorts after every time: none known, none held)
-  local dir, level, since = sync.floor_dir(cfg), 0, "~"
+  -- (raised: level -> when it was first recorded, so a held change made before the floor passed its level is told from one made after:
+  -- sync.held_stale, rt-floormsg)
+  local dir, level, since, raised = sync.floor_dir(cfg), 0, "~", {}
   for _, f in ipairs(band.files(dir, ".json")) do
     local n = tonumber(f:match("^(%d+)%-"))
     local v = n and band.read_json(dir .. "/" .. f)
     local s = type(v) == "table" and type(v.since) == "string" and v.since or "~" -- (a file still arriving: its level counts, its time not yet)
     if n and n > level then level = n end
     if n and s < since then since = s end
+    if n and s < (raised[n] or "~") then raised[n] = s end
   end
   if sync.LEVEL > level then
     local t = os.date("!%Y-%m-%dT%H:%M:%SZ")
     level = sync.LEVEL
     if t < since then since = t end
+    raised[level] = t
     reaper.RecursiveCreateDirectory(dir, 0)
     pcall(band.write_json, dir .. "/" .. level .. "-" .. sync.id_user(cfg.user) .. ".json", { level = level, since = t }) -- (unwritten: the next read tries again)
   end
-  local f = { level = level, since = since, below = sync.LEVEL < level, root = root }
+  local f = { level = level, since = since, below = sync.LEVEL < level, root = root, raised = raised }
   floor_read[root] = { at = now, f = f }
   return f
 end
@@ -1875,6 +1879,24 @@ function sync.held_users(me, root)
   table.sort(out)
   return out
 end
+-- A bandmate whose status (their file, or the newer one the direct link brought) says they run the studio's level has updated, whatever
+-- older change of theirs is still held: noted as a change of theirs that landed, at the status's time (a change of theirs at the level that
+-- already landed isn't read again in a new Lua state, so their held ones looked newest). Read at most every FLOOR_EVERY s per sender, and
+-- only while they look older. rt-floormsg
+sync.status_at = {} -- user -> time_precise of the last read
+function sync.status_updated(cfg, song, room, user)
+  local now = reaper.time_precise()
+  if now - (sync.status_at[user] or -math.huge) < sync.FLOOR_EVERY then return end
+  sync.status_at[user] = now
+  local st = band.read_json(sync.room_dir(cfg, song, room) .. "/status/" .. (user:gsub("[^%w%-_ ]", "")) .. ".json")
+  local okl, live = pcall(require("presence").live, cfg, song, room)
+  local l = okl and type(live) == "table" and live[user]
+  if type(l) == "table" and type(l.time) == "string" and not (type(st) == "table" and type(st.time) == "string" and st.time >= l.time) then st = l end
+  if type(st) == "table" and st.user == user and tonumber(st.lv) and sync.floor_now and tonumber(st.lv) >= sync.floor_now.level
+    and type(st.time) == "string" then
+    sync.held_note(cfg.root, user, false, st.time)
+  end
+end
 -- Is this computer below the studio's floor (as last read)? Then nothing goes out (sync.post refuses; the look, heal and Undo don't run).
 function sync.below_floor() return sync.floor_now ~= nil and sync.floor_now.below end
 -- Was `ev` made below the floor? A lower level, or none at all on a change made since the floor was first recorded (history from before
@@ -1888,6 +1910,17 @@ function sync.held_by_floor(ev)
   local lv = tonumber(ev.lv)
   if lv then return lv < f.level and ev.type ~= "timeline" end
   return type(ev.time) == "string" and ev.time >= f.since
+end
+-- A held change made before the floor rose past its level: its maker was at the floor then, so it says nothing about their StudioSync now
+-- (it stays held all the same). Every room keeps such changes after each raise, and each Live sync start called James, LinuxBox and
+-- James-Laptop "older than the studio's" on 0.67.3, and each computer itself too (rt-floormsg). One with no level, made since the floor,
+-- came from a StudioSync with no floor code: not stale.
+function sync.held_stale(ev)
+  local f, lv = sync.floor_now, tonumber(ev.lv)
+  if not (f and lv and f.raised and type(ev.time) == "string") then return false end
+  local first = "~" -- (when the floor first went above lv)
+  for n, s in pairs(f.raised) do if n > lv and s < first then first = s end end
+  return first ~= "~" and ev.time < first
 end
 -- What a computer below the floor says, in Live sync's log and on Health (panel and web).
 function sync.floor_words(f)
@@ -2085,12 +2118,13 @@ function sync.receive(proj, cfg, song, room, can)
   -- Object changes are gathered per object (`groups`, in the order their first change came) and judged once each below. The rest land in
   -- time order around them: a tempo map (and inserted time) after the tracks and before their parts and items (a region names the tracks it
   -- renders; an item lands on its beat under the map in place, mirror.on_map), anything else after them all (a note names an item).
-  local groups, gorder, maps, later = {}, {}, {}, {}
+  local groups, gorder, maps, later, floor_pass = {}, {}, {}, {}, {} -- (floor_pass: sender -> a held change of theirs made below the floor, or only older ones)
   for _, ev in ipairs(pending) do
     if budget_out then break end
     local obj = ev.type == "obj"
     local held = sync.held_by_floor(ev) -- (sync.held_users: Health's row)
-    if (held or tonumber(ev.lv)) and type(ev.time) == "string" then sync.held_note(cfg.root, tostring(ev.user), held, ev.time) end
+    local stale = held and sync.held_stale(ev) -- (made before the floor passed its level: held, but says nothing of its maker now. rt-floormsg)
+    if (held or tonumber(ev.lv)) and not stale and type(ev.time) == "string" then sync.held_note(cfg.root, tostring(ev.user), held, ev.time) end
     if sync.OLD_TYPES[ev.type] then
       setext(proj, sync.APPLIED, ev.id, "1")
       if not sync.old_types_said then sync.old_types_said = true; band.log("skipped changes from " .. tostring(ev.user) .. "'s older StudioSync (before 0.32.0): they should update") end
@@ -2098,12 +2132,9 @@ function sync.receive(proj, cfg, song, room, can)
       -- (a kind of change or a format this version doesn't know: left unapplied for the version that does, not marked done, so it lands once
       -- this computer updates. Set aside like a change waiting on a claim, so it isn't counted as "still to come". Round 2 review, 0.59.46)
       sync.deferred[ev.id] = true
-      if sync.held_by_floor(ev) and not sync.below_floor() then -- (made below the studio's floor: held for good here, docs/rt/rt-floor.md)
-        sync.floor_held = sync.floor_held or {}
-        if not sync.floor_held[tostring(ev.user)] then
-          sync.floor_held[tostring(ev.user)] = true
-          band.log(tostring(ev.user) .. "'s StudioSync is older than the studio's: their changes wait, unapplied, until they update StudioSync and make them again")
-        end
+      if held and not sync.below_floor() then -- (made below the studio's floor: held for good here, docs/rt/rt-floor.md. Said after the loop)
+        local u = tostring(ev.user)
+        floor_pass[u] = floor_pass[u] or (not stale and u ~= cfg.user)
       elseif not sync.too_new_said then sync.too_new_said = true; band.log(tostring(ev.user) .. " sent a change this StudioSync doesn't know yet: update StudioSync and it lands") end
     elseif obj and not readable(ev) then
       sync.skip(proj, ev, "StudioSync can't read it") -- malformed (a newer or damaged file): skipped, once, without stopping the rest
@@ -2125,6 +2156,30 @@ function sync.receive(proj, cfg, song, room, can)
       table.insert(groups[ev.oid], ev)
     elseif ev.type == "timeline" or ev.type == "shift" then maps[#maps + 1] = ev
     else later[#later + 1] = ev end
+  end
+  -- Whose held changes, said once the whole pass is read (a bandmate who updated mid-session has their newer changes in it too): "older than
+  -- the studio's" only for a sender whose newest change (or status: sync.status_updated) is still below the floor, never this computer;
+  -- the rest are named as changes. Each once per sender per Lua state, again when the floor rises (sync.floor). rt-floormsg
+  local before = {}
+  sync.floor_held = sync.floor_held or {}
+  for u, fresh in pairs(floor_pass) do
+    if fresh then sync.status_updated(cfg, song, room, u) end
+    local s = fresh and held_all(cfg.root)[u]
+    if s and (s.held or "") > (s.ok or "") then
+      if not sync.floor_held[u] then
+        sync.floor_held[u] = true
+        band.log(u .. "'s StudioSync is older than the studio's: their changes wait, unapplied, until they update StudioSync and make them again")
+      end
+    elseif not sync.floor_held[u .. " before"] then
+      sync.floor_held[u .. " before"] = true
+      before[#before + 1] = u == cfg.user and "you" or u
+    end
+  end
+  if #before > 0 then
+    table.sort(before)
+    band.log(string.format("Older changes by %s, made before the studio's StudioSync level rose to %s, stay held, unapplied (they can't be mixed "
+      .. "with newer ones); what's changed since lands as usual", #before > 1 and (table.concat(before, ", ", 1, #before - 1) .. " and " .. before[#before])
+      or before[1], tostring(sync.floor_now and sync.floor_now.level)))
   end
   -- Each object that changed, judged once (mirror.judge, lib/judge.lua: its versions here, not the order they came in), and put in place when
   -- the answer differs from what's held: tracks first, each after the track it sits under when that one is in the pass too (a late joiner put
@@ -2507,6 +2562,7 @@ function sync.write_status(proj, cfg, song, room, info, link_only)
   if sublap then sublap("status/folder, name clash") end
   info.machine = sync.machine()
   info.user, info.time, info.version, info.room = cfg.user, os.date("!%Y-%m-%dT%H:%M:%SZ"), band.VERSION, room
+  info.lv = sync.LEVEL -- (an updated bandmate's older held changes don't call them older: sync.status_updated, rt-floormsg)
   -- (free MB where takes land, so the others can say "Mac is low on disk": lib/rthealth.lua. James, rt)
   info.free_mb = require("rthealth").free_mb(proj)
   info.reaper = (reaper.GetAppVersion():match("^[%d%.]+")) -- (Setup > Health compares the band's: "7.79/win64" -> "7.79")

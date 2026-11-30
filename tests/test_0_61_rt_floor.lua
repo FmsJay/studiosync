@@ -15,6 +15,8 @@
 --     bandmate's hold again then); Health reads the floor afresh (rt-fixlive1).
 --  9. A timeline change made a level lower isn't held (it has no hash), and a map this version can't read isn't picked as the newest: a
 --     computer that starts takes the room's newest tempo map at once (rt-sync2h task 2).
+-- 10. Changes held since before the floor rose are named as changes, not their maker "older"; a bandmate who updates mid-session isn't
+--     called older, on this start or the next (their status carries the level) (rt-floormsg).
 package.path = "lib/?.lua;tests/fixtures/?.lua;" .. package.path
 local rank = require("rank")
 
@@ -367,6 +369,103 @@ do
   S.as(C)
   assert(select(2, reaper.GetProjExtState(C.F.proj, sync.APPLIED, newer)) == "" and sync.deferred[newer], "the unreadable one waits for the update, not marked done")
   print("rt-floor 9: a computer that starts takes the room's newest tempo map at once, one made a level lower too")
+end
+
+-- ---- 10. older changes from before a raise name the changes, not the person; a bandmate who updates mid-session (rt-floormsg) ----------------
+-- Fails before rt-floormsg: every Live sync start on 0.67.3 said "James's / LinuxBox's / James-Laptop's StudioSync is older than the studio's"
+-- on all four computers (each about itself too) for changes made before the floor rose to 16, and Health named them while no newer change of
+-- theirs was read in that Lua state.
+do
+  local S = studio("Floor10")
+  local A, B = S.computer("James"), S.computer("Bee")
+  local dir = sync.floor_dir(A.cfg)
+  for p in pairs(files) do if p:find(dir, 1, true) then files[p] = nil end end
+  local function new_state() -- (a Live sync start: a Lua state of its own, and REAPER's ExtState gone with a restart)
+    S.as(B)
+    sync.held_seen, sync.floor_held, sync.status_at = {}, nil, {}
+    reaper.DeleteExtState(band.SECTION, "floor held R", false)
+  end
+  new_state()
+  level(LEVEL - 1, A)
+  S.edit(A, function(F) for _, n in ipairs({ "Drums", "Bass", "Gtr", "Keys" }) do F.add_track(n) end end)
+  S.recv(B)
+  T = T + 60
+  level(LEVEL, B) -- (the floor rises: James's and Bee's StudioSync updated)
+  local function at(dt) return os.date("!%Y-%m-%dT%H:%M:%SZ", T + dt) end
+  local n = 0
+  local function put(user, name, newname, lv, time)
+    local best
+    for _, v in ipairs(track_events(S, function(v) return v.name == name or (v.state and v.state.name == name) end)) do if not best or v.rev > best.rev then best = v end end
+    local st = band.json_decode(band.json_encode(best.state))
+    st.name = newname
+    n = n + 1
+    local id = string.format("%s-20270101-0000%02dZ-00001-0001", user, n)
+    files[S.dir .. "/events/" .. id .. ".json"] = { type = "obj", obj = "track", oid = best.oid, id = id, user = user, name = newname, rev = best.rev + 1,
+      base = best.rev, base_ev = best.id, state = st, time = time, hlc = (best.hlc or 0) + 1000 * n, rk = 1, pk = 1, hv = mirror.HV, lv = lv, format = band.FORMAT }
+    return id
+  end
+  -- changes made at the level before, before the raise: James's, LinuxBox's and Bee's own (the rooms on 11-30 were full of them)
+  local olds = { put("James", "Drums", "Drums J", LEVEL - 1, at(-30)), put("LinuxBox", "Gtr", "Gtr L", LEVEL - 1, at(-20)), put("Bee", "Keys", "Keys B", LEVEL - 1, at(-10)) }
+  local function held_now() return table.concat(sync.held_users("Bee", B.cfg.root), ",") end
+  logged = {}
+  S.recv(B)
+  S.as(B)
+  assert(not told("older than the studio"), "nobody is called older for changes made before the raise: " .. (told("older than the studio") or ""))
+  assert(told("Older changes by James, LinuxBox and you, made before"), "the changes are named instead: " .. table.concat(logged, " | "))
+  for _, id in ipairs(olds) do assert(select(2, reaper.GetProjExtState(B.F.proj, sync.APPLIED, id)) == "", "still held, not marked done: " .. id) end
+  assert(S.track(B, "Drums") and S.track(B, "Gtr") and S.track(B, "Keys"), "and not applied: " .. S.names(B))
+  assert(held_now() == "", "Health names nobody: " .. held_now())
+  logged = {}
+  S.recv(B)
+  assert(#logged == 0 or not told("Older changes"), "said once per Live sync, not every pass")
+  -- Cee hadn't got the new floor yet: a change at the level before, after the raise. Then Cee updates, mid-session
+  put("Cee", "Bass", "Bass C", LEVEL - 1, at(30))
+  logged = {}
+  S.recv(B)
+  S.as(B)
+  assert(told("Cee's StudioSync is older than the studio's"), "a change made below the floor after the raise: Cee is older")
+  assert(held_now() == "Cee", "Health names Cee: " .. held_now())
+  assert(S.track(B, "Bass"), "Cee's change is held: " .. S.names(B))
+  local cee_new = put("Cee", "Drums", "Drums C", LEVEL, at(60))
+  S.recv(B)
+  S.as(B)
+  assert(S.track(B, "Drums C"), "Cee's change at the level lands: " .. S.names(B))
+  assert(held_now() == "", "and Cee's gone from Health: " .. held_now())
+  assert(S.track(B, "Bass"), "the change Cee made below it stays held: " .. S.names(B))
+  -- the next Live sync start: Cee's change at the level is already applied here (not read again), only the held one is met
+  assert(select(2, reaper.GetProjExtState(B.F.proj, sync.APPLIED, cee_new)) == "1", "(Cee's change at the level is done here)")
+  files[S.dir .. "/status/Cee.json"] = { user = "Cee", lv = LEVEL, version = band.VERSION, time = at(90) }
+  new_state()
+  logged = {}
+  S.recv(B)
+  S.as(B)
+  assert(not told("older than the studio"), "Cee's status says the studio's level: not called older on the next start: " .. (told("older than the studio") or ""))
+  assert(told("Older changes by Cee, James, LinuxBox and you"), "Cee's held change is named as a change: " .. table.concat(logged, " | "))
+  assert(held_now() == "", "Health names nobody: " .. held_now())
+  -- a status below the level (Cee running the old one again) and a change made below the floor since: older again
+  files[S.dir .. "/status/Cee.json"] = { user = "Cee", lv = LEVEL - 1, version = "old", time = at(150) }
+  put("Cee", "Gtr", "Gtr C", LEVEL - 1, at(120))
+  new_state()
+  logged = {}
+  S.recv(B)
+  assert(told("Cee's StudioSync is older than the studio's"), "the floor still says who's really below it")
+  assert(held_now() == "Cee", "and Health: " .. held_now())
+  -- Dee updates between two passes here: a change below the floor and a newer one at the level arrive in the same pass
+  put("Dee", "Keys", "Keys D", LEVEL - 1, at(200))
+  put("Dee", "Drums C", "Drums D", LEVEL, at(210))
+  logged = {}
+  S.recv(B)
+  assert(not told("Dee's StudioSync is older"), "said once the pass is read: Dee's newest change is at the level")
+  assert(not held_now():find("Dee"), "nor on Health: " .. held_now())
+  assert(told("Older changes by Dee"), "Dee's held change is named as a change: " .. table.concat(logged, " | "))
+  -- what goes into a status file carries the level
+  S.as(B)
+  sync.write_status(B.F.proj, B.cfg, "Floor10", "main", {}, false)
+  assert(files[S.dir .. "/status/Bee.json"].lv == sync.LEVEL, "a status carries this computer's level")
+  for p in pairs(files) do if p:find(dir, 1, true) then files[p] = nil end end
+  sync.LEVEL = LEVEL
+  sync.floor(A.cfg, true)
+  print("rt-floormsg 10: changes from before a raise are named as changes; a bandmate who updates mid-session isn't called older")
 end
 
 print("ok rt-floor")
