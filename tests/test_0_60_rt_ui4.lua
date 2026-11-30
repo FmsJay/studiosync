@@ -114,7 +114,7 @@ end
 assert(H.web_act("conflicts", true) == "Show it" and ran[#ran] == "Show it", "this computer: any row's button")
 assert(H.web_act("keys", true) == "Set Ctrl+Z" and ran[#ran] == "keys C:/scripts", "keys: Set binds them, as the panel's button")
 local said = H.web_act("@setup", true)
-assert(said == "Set up: Syncthing started" and #setup_calls == 1 and setup_calls[1].proj == "P1" and setup_calls[1].cfg == cfg and setup_calls[1].play == false,
+assert(said == "Set up: Syncthing started" and #setup_calls == 1 and setup_calls[1].proj == "P1" and setup_calls[1].cfg == cfg,
   "Set up everything I can: setup.all with the tab in front")
 assert(H.web_act("@update reaper", true) == "opened the REAPER Update Utility" and ran[#ran] == "update reaper", "Update REAPER")
 assert(H.web_act("@update", true) == "Update StudioSync" and cmds[1] == "C:/scripts/StudioSync - Update.lua" and ran[#ran] == "command 4242", "Update StudioSync: the script as an action")

@@ -68,18 +68,14 @@ function paneldo.show(cfg, page, sub)
   if require("webenv").open(cfg, page, sub) then return "web" end
 end
 
--- Real time mode and Time-sync live in lib/rtmode.lua and lib/timesync.lua, which ask their caller for the project, settings and binding.
+-- Real time mode lives in lib/rtmode.lua, which asks its caller for the project, settings and binding.
 local cur = {}
 local env = { proj = function() return cur.proj end, cfg = function() return cur.cfg end, b = function() return cur.b end }
+local inited = false
 local function ready(proj, cfg, b)
   cur.proj, cur.cfg, cur.b = proj, cfg, b
-  if not env.same_room_on then
-    local rt = require("rtmode")
-    env.same_room_on, env.set_same_room, env.sb_link = rt.same_room_on, rt.set_same_room, function() return rt.sb_link end
-    rt.init(env)
-    require("timesync").init(env)
-  end
-  return require("rtmode"), require("timesync")
+  if not inited then require("rtmode").init(env); inited = true end
+  return require("rtmode")
 end
 paneldo.ready = ready -- (the web view's Play page switches Real time mode the same way: lib/webpages.lua, rt-play2)
 
@@ -109,10 +105,8 @@ function paneldo.run(proj, cfg, b, want, dir)
     end
   elseif want == "keeplocal" then paneldo.keep_local(proj)
   elseif want == "takecontrol" then dofile(dir .. "/StudioSync - Take control.lua")
-  elseif want:match("^timesync") then -- ("timesync" flips it; "timesync on" / "timesync off": a script's, or an action. 0.59.1)
-    local _, timesync = ready(proj, cfg, b)
-    local on = want == "timesync on" or (want == "timesync" and not timesync.time_sync_on())
-    if on ~= timesync.time_sync_on() then timesync.time_sync(on) end
+  elseif want:match("^timesync") then -- (a script's or an old key's: Time-sync (ReaNINJAM) went with WP11)
+    band.log("Time-sync was removed: for playing along in time, use Real time mode's In time (the Play page)")
   elseif want:match("^chat ") then require("page_chat").post(cfg, b, (want:sub(6, 505):gsub("%c", " "))) end -- (a script's: one line, 500 characters. Security review, 0.58.67)
 end
 

@@ -127,7 +127,7 @@ press({ rt_kind = "intime" }); assert(called("rt.set_kind")[2] == "intime", "In 
 press({ rt_kind = "their" }); assert(called("rt.set_kind")[2] == "their", "Their time (built in)")
 local s = press({ rt_kind = "my" }); assert(#calls == 0 and s:find("not a way", 1, true), "SonoBus's My time isn't offered on the web (D2)")
 builtin = false
-s = press({ rt_kind = "their" }); assert(#calls == 0 and s:find("own live audio", 1, true), "Their time without the studio's own live audio: SonoBus's, the panel's")
+s = press({ rt_kind = "their" }); assert(#calls == 0 and s:find("own live audio", 1, true), "Their time without the studio's own live audio: refused")
 press({ rt = true }); assert(called("rt.set_kind")[2] == "intime" and not called("rt.switch"), "the switch without built-in audio: In time, never SonoBus")
 builtin = true
 ts_up = false
@@ -143,14 +143,14 @@ for _, a in ipairs({ { produce = "Bo" }, { produce = false }, { prod_lag = 3 }, 
 end
 
 -- ---- the models (pure) ------------------------------------------------------------------------------------------------------------------
-local KINDS = { { "my", "My time", "t1", sonobus = true }, { "their", "Their time", "t2", builtin = true }, { "intime", "In time", "%s behind" } }
+local KINDS = { { "their", "Their time", "t2", builtin = true }, { "intime", "In time", "%s behind" } } -- (SonoBus's ways went with WP11)
 local rm = webpages.rt_model({ kind = nil, offered = KINDS, b = true, bars = 2 })
-assert(#rm.kinds == 2 and rm.kinds[1].id == "their" and rm.kinds[2].tip == "2 bars behind" and not rm.on, "SonoBus's ways not offered; the bars in In time's words")
-rm = webpages.rt_model({ kind = "my", offered = KINDS, b = true, no_ts = true, bars = 1 })
-assert(#rm.kinds == 3 and rm.kinds[1].id == "my" and rm.on and rm.kinds[3].off and rm.kinds[3].tip:find("Tailscale", 1, true), "a SonoBus way on still shows (to turn it off); In time greyed without Tailscale")
-rm = webpages.rt_model({ kind = "their", offered = KINDS, b = true, their = { line = "Your backing 120 ms later", nudge = -5 }, trouble = "slow", listeners = "Bo", choosing = true })
+assert(#rm.kinds == 2 and rm.kinds[1].id == "their" and rm.kinds[2].tip == "2 bars behind" and not rm.on, "the built-in ways; the bars in In time's words")
+rm = webpages.rt_model({ kind = "their", offered = KINDS, b = true, no_ts = true, bars = 1 })
+assert(#rm.kinds == 2 and rm.on and rm.kinds[2].off and rm.kinds[2].tip:find("Tailscale", 1, true), "In time greyed without Tailscale")
+rm = webpages.rt_model({ kind = "their", offered = KINDS, b = true, their = { line = "Your backing 120 ms later", nudge = -5 }, choosing = true })
 assert(rm.their.line == "Your backing 120 ms later" and rm.their.nudge == -5 and rm.their.max == 200 and rm.choosing == nil, "Their time's line and nudge; choosing ends once a way is on")
-assert(rm.notes[1] == "slow" and rm.notes[2] == "Bo is listening to you", "the lines under the switch")
+assert(rm.notes == nil, "SonoBus's lines under the switch went with WP11")
 assert(webpages.rt_model({ offered = KINDS, choosing = true }).choosing, "pick a way")
 local pl = webpages.play_model({ side = "", cursor = 1, rtm = rm, la = m, mic = { value = 1 } })
 assert(pl.rtm == rm and pl.la == m and pl.mic.value == 1 and pl.prod == nil and pl.produce == nil and webpages.producer_model == nil, "the play topic carries How we play, no producer's seat")

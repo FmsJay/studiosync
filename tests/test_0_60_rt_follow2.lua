@@ -130,11 +130,11 @@ assert(follow.set_choice(P, cfg, peers, "Mallory") == nil and ext["follow driver
 assert(follow.set_choice(P, cfg, peers, "James") == nil, "never yourself")
 follow.set_choice(P, cfg, peers, "")
 assert(ext["follow driver"] == "" and ext["follow P1"] == nil and follow.choice_of(P) == "", "nobody")
-rt_on, pext.side = true, "0"
+pext.side, pext["side before timesync"] = "1", "none" -- (Real time mode's In time: lib/streams.lua; SonoBus's Real time went with WP11)
 assert(follow.set_choice(P, cfg, peers, "*") == nil, "Real time holds Everyone itself")
 follow.set_choice(P, cfg, peers, "Al")
-assert(pext.side == "0" and ext["follow P1"] == "Al", "a person while Real time is on: Real time's side left as it is")
-rt_on, pext.side = false, ""
+assert(pext.side == "1" and ext["follow P1"] == "Al", "a person while Real time is on: Real time's side left as it is")
+pext.side, pext["side before timesync"] = "", ""
 follow.set_choice(P, cfg, peers, "")
 
 -- ---- 4. sending: only while followed (or watched), with the vertical view, the MIDI editor and who follows -------------------------------

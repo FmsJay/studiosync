@@ -176,24 +176,21 @@ function H.build_rows()
       return { "keys", #undo.keys_left(dir) == 0, "yellow", undo.key_name() .. " never rolls back a collaborator's work",
         undo.key_name() .. " can roll back a collaborator's work: it isn't set to StudioSync's Undo yet." }
     end)(),
-    { "tailscale", services.tailscale_up(), "yellow", "Tailscale is on", services.tailscale_installed() and "Tailscale is off or not signed in: open it and turn it on. Time-sync, Jam, private live audio, the listening page and a studio that syncs only through Tailscale need it; nothing else does." or "Tailscale isn't installed: run StudioSync's installer again, or get it from tailscale.com/download." },
+    { "tailscale", services.tailscale_up(), "yellow", "Tailscale is on", services.tailscale_installed() and "Tailscale is off or not signed in: open it and turn it on. Jam, private live audio, the listening page and a studio that syncs only through Tailscale need it; nothing else does." or "Tailscale isn't installed: run StudioSync's installer again, or get it from tailscale.com/download." },
   }
-  if not require("live").builtin_audio(cfg.root) then -- (SonoBus: only for studios whose own live audio is off. rt-audit §1)
-    rows[#rows + 1] = { "sonobus", s.sonobus, "yellow", "SonoBus is ready (Real time mode)", "SonoBus isn't set up yet: Real time mode (Home) adds it." }
-  end
   if services.tailscale_up() then
     local stays = services.tailscale_stays()
     rows[#rows + 1] = { "tailscale stays", stays == true, "yellow", "Tailscale stays signed in here", "Tailscale signs this computer out on " .. tostring(stays) .. ": at login.tailscale.com/admin/machines, this computer > ... > Disable key expiry. " ..
       "So new computers stay signed in by themselves, whoever runs the studio's Tailscale network presses Set up the tags (" .. require("live").PLACES.token_admin .. ", with its access token) once.",
       link = { "Open Tailscale's machines", "https://login.tailscale.com/admin/machines" } }
-    -- (a studio on another of your Tailscale accounts: a computer is on one at a time, so this one's Time-sync, listening page and private
+    -- (a studio on another of your Tailscale accounts: a computer is on one at a time, so this one's listening page and private
     -- live audio can't reach the others until it switches)
     local want = require("groups").tailnet(cfg.root)
     local now_name, now_suffix = services.tailnet_now()
     if want and now_suffix then
       local prof = want.suffix ~= now_suffix and services.tailscale_profile_for(want.name)
       rows[#rows + 1] = { "tailnet", want.suffix == now_suffix, "yellow", "On this studio's Tailscale network (" .. want.name .. ")",
-        "This studio uses the Tailscale network " .. want.name .. ", but this computer is on " .. tostring(now_name) .. " right now, so Time-sync, the " ..
+        "This studio uses the Tailscale network " .. want.name .. ", but this computer is on " .. tostring(now_name) .. " right now, so Jam, the " ..
         "listening page and private live audio can't reach the others. Everything else still syncs. " ..
         (prof and ("Switching moves the whole computer: studios on " .. tostring(now_name) .. " lose those three until you switch back.")
           or "This computer isn't signed in to " .. want.name .. ": ask the studio's owner for a guest invitation, or sign in from Tailscale's menu."),
@@ -373,9 +370,8 @@ function H.web_act(id, here)
   local b, cfg, proj = E.b(), E.cfg(), E.proj()
   if id == "@setup" then
     H.maint_rows()
-    local notes = setup.all(cfg, b, proj, maint_st, function() band.start_live(dir) end, false) -- (no Time-sync server set-up: the Play/Jam page went with WP11)
+    local notes = setup.all(cfg, b, proj, maint_st, function() band.start_live(dir) end)
     H.maint_at = -math.huge
-    require("timesync").reset_server() -- (Time-sync's next Connect looks for a server again: one may have started)
     return "Set up: " .. (#notes > 0 and table.concat(notes, "; ") or "nothing more to do here")
   end
   if id == "@update" then -- (the panel's action("Update"): the script as a REAPER action, so it has its own action context)

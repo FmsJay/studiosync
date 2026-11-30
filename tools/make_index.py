@@ -56,13 +56,6 @@ for f in sorted((ROOT / "lib" / "mac").glob("*")):  # compiled helpers (tools/ma
     rel = f"lib/mac/{f.name}"
     ET.SubElement(ver, "source", file=rel, platform="darwin").text = url(rel)
 
-for f in sorted(p for p in (ROOT / "lib" / "ninjam").rglob("*") if p.is_file()):  # the NINJAM server (tools/ninjam-server): each computer gets its own
-    rel = f.relative_to(ROOT).as_posix()
-    if rel.startswith("lib/ninjam/linux-"):  # (Linux's, per processor: lib/ninjam/linux-x86_64/, linux-aarch64/. services.ninjam_bin)
-        plat = {"platform": "linux64" if "/linux-x86_64/" in rel else "linux-aarch64"}
-    else:
-        plat = {"ninjamsrv.exe": {"platform": "win64"}, "ninjamsrv": {"platform": "darwin"}, "njrelay": {"platform": "darwin"}}.get(f.name, {})
-    ET.SubElement(ver, "source", file=rel, **plat).text = url(rel)
 for f in sorted(p for p in (ROOT / "lib" / "toolbar_icons").rglob("*.png")):  # the toolbar button's image, copied into REAPER's toolbar_icons by the panel
     rel = f.relative_to(ROOT).as_posix()
     ET.SubElement(ver, "source", file=rel).text = url(rel)

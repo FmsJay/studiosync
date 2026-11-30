@@ -3,11 +3,11 @@
 # Run it with "Install StudioSync (Mac).command" (if macOS blocks it: System Settings > Privacy & Security > Open Anyway), or in Terminal:
 #   curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/main/installer/install_mac.sh?$(date +%s)" | bash
 # (the ?<time>: GitHub's cache handed out the previous installer for minutes after a release, 2026-10-31)
-# REAPER, ReaPack, js_ReaScriptAPI, SWS, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), SonoBus + Tailscale
-# (hearing each other) and Google Drive for desktop (the band's copy). Every app comes from its official source.
+# REAPER, ReaPack, js_ReaScriptAPI, SWS, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), Tailscale
+# (the studio's private network) and Google Drive for desktop (the band's copy). Every app comes from its official source.
 # Uses only tools a stock Mac has (curl, hdiutil, ditto, installer): nothing here triggers the Xcode tools prompt.
 # Answers can be given up front as environment variables: BS_USER, BS_HOSTING (yes: the first one set up), BS_HOST_ID (a set-up bandmate's Syncthing ID), BS_ROOT,
-# BS_LIVE / BS_SOLO (no: leave out SonoBus + Tailscale / Google Drive; both go in unless said), BS_SCRIPTS (reapack/folder/verify), BS_TAG,
+# BS_LIVE / BS_SOLO (no: leave out Tailscale / Google Drive; both go in unless said), BS_SCRIPTS (reapack/folder/verify), BS_TAG,
 # BS_BAND_ID / BS_BAND_NAME (the band an invitation is for: its Syncthing folder id and name; the first band is "bandsync"),
 # BS_TS_KEY (a guest invitation's Tailscale key: on the inviter's Tailscale network until the invitation ends, no account; lib/services.lua).
 # A bandmate's panel (Invite a collaborator) hands out the curl line above with BS_HOST_ID already in it.
@@ -173,8 +173,8 @@ if [ -z "$FOLDER_ID" ] && [ -z "$LATER" ]; then
   fi
 fi
 DRIVE_NAME="StudioSync"; [ "$FOLDER_ID" != bandsync ] && DRIVE_NAME="StudioSync - $BAND_NAME" # (the first studio's Drive folder was renamed StudioSync)
-# SonoBus + Tailscale (hearing each other) and Google Drive (the group's copy) are part of StudioSync, not asked. Tailscale left in 0.50 and came back
-# (James, 2026-11-04: "should not be optional"): the NINJAM route needs it, and it gets round a router that stops SonoBus.
+# Tailscale (the studio's private network) and Google Drive (the group's copy) are part of StudioSync, not asked. Tailscale left in 0.50 and came back
+# (James, 2026-11-04: "should not be optional"): live audio, Jam and guests go over it. (SonoBus went with WP11: the studio's own live audio replaced it.)
 # (James, 2026-10-31: "it feels like a core feature"); BS_LIVE=no / BS_SOLO=no still leave them out.
 LIVE="${BS_LIVE:-y}"
 SOLO="${BS_SOLO:-y}"
@@ -359,14 +359,6 @@ if [ -n "$ST" ]; then ok "Syncthing is already installed"
 elif command -v brew >/dev/null && say "Installing Syncthing (Homebrew) ..." && brew install --cask syncthing-app </dev/null >/dev/null 2>&1 && have Syncthing; then ok "Syncthing installed"
 else say "Installing Syncthing ..."; from_dmg "$(gh_asset syncthing/syncthing-macos '\.dmg$')" Syncthing Syncthing; fi
 if yes "$LIVE"; then
-  if have SonoBus && { [ -d /Library/Audio/Plug-Ins/VST3/SonoBus.vst3 ] || [ -d "$HOME/Library/Audio/Plug-Ins/VST3/SonoBus.vst3" ]; }; then ok "SonoBus is already installed"
-  elif command -v brew >/dev/null && say "Installing SonoBus (Homebrew; may ask for your password) ..." && brew install --cask sonobus </dev/null >/dev/null 2>&1 && have SonoBus; then ok "SonoBus installed"
-  else
-    say "Installing SonoBus (may ask for your password) ..."
-    # (sonobus.net's own download first: not one of GitHub's 60 lookups an hour)
-    sb="$(curl -fsSL https://www.sonobus.net/ 2>/dev/null | grep -o 'releases/sonobus-[0-9.]*-mac\.dmg' | head -1)"
-    from_dmg "$([ -n "$sb" ] && echo "https://www.sonobus.net/$sb" || gh_asset sonosaurus/sonobus 'mac\.dmg$')" SonoBus SonoBus
-  fi
   if have Tailscale; then ok "Tailscale is already installed"
   else
     say "Installing Tailscale (asks for your password) ..."
@@ -564,7 +556,7 @@ ok "REAPER: $REAPER_APP (settings in $RES)"
 PLUG="$RES/UserPlugins"
 need=""
 [ -f "$PLUG/reaper_reapack-$ARCH.dylib" ] || need="$need reaper_reapack-$ARCH.dylib=https://github.com/cfillion/reapack/releases/download/$REAPACK/reaper_reapack-$ARCH.dylib"
-# js_ReaScriptAPI (drawing on the tracks, window placement, ReaNINJAM's mode) and SWS (links, a few actions), from the
+# js_ReaScriptAPI (drawing on the tracks, window placement) and SWS (links, a few actions), from the
 # files ReaPack's ReaTeam Extensions index points at (both MIT); skipped when any copy of them is there already
 JSF="reaper_js_ReaScriptAPI64.dylib"; [ "$ARCH" = arm64 ] && JSF="reaper_js_ReaScriptAPI64ARM.dylib"
 ls "$PLUG"/reaper_js_ReaScriptAPI* >/dev/null 2>&1 || need="$need $JSF=https://github.com/juliansader/ReaExtensions/raw/master/js_ReaScriptAPI/v1.310/$JSF"

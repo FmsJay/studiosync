@@ -1,5 +1,5 @@
 -- rt-sonox (James 2026-11-20): SonoBus's extras rebuilt on the studio's own live audio (Solo, Their time, a guest without Tailscale, Produce's
--- live route), and the live mix's host while shared CPU runs (the best-connected computer; otherwise the song's hub). With a stand-in REAPER:
+-- live route, gone with the producer's seat in WP11), and the live mix's host while shared CPU runs (the best-connected computer; otherwise the song's hub). With a stand-in REAPER:
 -- the cue mix's mutes and Play levels as the extension gets them, Their time's delay and Play together, the ways Home offers, the guest's
 -- readiness, the network probe's words, the host pick (ranking, holding, settling, the handover wait), Health's words, Produce's route, and the
 -- wiring in the panel and Live sync's status.
@@ -65,13 +65,13 @@ assert(muted(calls)[A] == true, "Solo on Bo mutes the rest")
 livex.set_solo(nil)
 band.set_ext_json(S, "live audio mix", {}, true)
 
--- ---- Produce's live route: their Play quiet here while their take streams ----
+-- ---- a leftover "live audio duck play" (the producer's seat, gone with WP11) mutes nobody ----
 reaper.SetExtState(S, "live audio duck play", "Cy", false)
 calls = {}
 la.apply(st3())
 local cy_play
 for _, c in ipairs(calls) do if c[1] == "play" and c[2] == C then cy_play = c[3] end end
-assert(cy_play == 0, "producing Cy, who records: their Play at 0 here")
+assert(cy_play ~= 0, "Cy's Play isn't ducked by an old producer's key")
 reaper.DeleteExtState(S, "live audio duck play")
 
 -- ---- Their time: whom to line up with, and how late ----
@@ -132,12 +132,10 @@ assert(not ok_t and why_t:find("master", 1, true) and pext["their time live"] ==
 package.loaded.hear = nil
 
 -- ---- the ways Home offers ----
-local KINDS = { { "my", sonobus = true }, { "their", sonobus = true }, { "their", builtin = true }, { "intime" } }
+local KINDS = { { "their", builtin = true }, { "intime" } } -- (SonoBus's My time and Their time went with WP11)
 local function ids(list) local t = {}; for i, k in ipairs(list) do t[i] = k[1] .. (k.builtin and "*" or "") end; return table.concat(t, ",") end
-assert(ids(livex.offered(KINDS, true, nil)) == "their*,intime", "built in: its Their time and In time: " .. ids(livex.offered(KINDS, true, nil)))
-assert(ids(livex.offered(KINDS, false, nil)) == "my,their,intime", "SonoBus's three without the studio's live audio")
-assert(ids(livex.offered(KINDS, true, "my")) == "my,their*,intime", "SonoBus's My time still on: shown so it can go")
-assert(ids(livex.offered(KINDS, true, "their")) == "their*,intime", "never two Their times")
+assert(ids(livex.offered(KINDS, true)) == "their*,intime", "built in: its Their time and In time: " .. ids(livex.offered(KINDS, true)))
+assert(ids(livex.offered(KINDS, false)) == "intime", "without the studio's live audio: In time only")
 
 -- ---- a guest without Tailscale ----
 assert(livex.guest_ready(true, true, false) == true, "Connect without Tailscale on, the extension has it: ready")
@@ -239,48 +237,14 @@ assert(h == "lap" and mem.cur == nil, "off again: the song's hub")
 local ht = la.hub_text({ serve = true, serving = 3, load = 0.05 }, {}, { pick = "shared CPU is on in this room, so you mix the live audio: wired" })
 assert(ht:find("you mix it for 3", 1, true) and ht:find("so you mix the live audio: wired", 1, true), ht)
 
--- ---- Produce's live route ----
-local builtin = true
-package.loaded.live = setmetatable({ builtin_audio = function() return builtin end, fx = function() return nil end, rt_track = function() return nil end,
-  talking = function() return false end, talk = function() end, realtime_on = function() return false end, sonobus_wanted = function() return false end },
-  { __index = function() return function() end end })
-local sonobus_asked = 0
-package.loaded.setup = { sonobus = function() sonobus_asked = sonobus_asked + 1; return nil, "no" end }
-package.loaded.stamp = { read = function() return true end, send = function() return true end, status = function() return {} end }
-package.loaded.hear = { pairs = function() return {} end, set_stamped = function() end }
-package.loaded.latency = { tick = function() end }
-pext.song, pext.root = "Song", "R"
-local producer = require("producer")
-assert(producer.via("P") == "live", "the studio's own live audio here: the live route")
-assert(producer.lag("P") == producer.LAG.live, "its own lag")
-assert(producer.start("P", { user = "me" }, { song = "Song" }, "Cy") == true and sonobus_asked == 0, "no SonoBus, no stamps")
-assert(reaper.GetExtState(S, "follow P") == "Cy", "following them")
--- the producer's tick: their Play quiet here only while they record
-producer.tick("P", { user = "me" }, { song = "Song", room = "main" }, { { user = "Cy", recording = true } })
-assert(reaper.GetExtState(S, "live audio duck play") == "Cy", "they record: their take streams, their live Play quiet")
-producer.tick("P", { user = "me" }, { song = "Song", room = "main" }, { { user = "Cy" } })
-assert(reaper.GetExtState(S, "live audio duck play") == "", "between takes: heard live")
-local lines = producer.lines("P", "Cy", { recording = true }, {}, true)
-assert(lines[2][1]:find("as it streams", 1, true), "said on Home")
--- the performer's side: produced through the live route, nothing starts
-reaper.DeleteExtState(S, "produce P")
-sonobus_asked = 0
-producer.tick("P", { user = "me" }, { song = "Song", room = "main" }, { { user = "Bo", produce = "me", produce_via = "live" } })
-assert(sonobus_asked == 0 and reaper.GetExtState(S, "produced by P") == "Bo", "produced live: no SonoBus or stamps here, and said")
-producer.tick("P", { user = "me" }, { song = "Song", room = "main" }, { { user = "Bo", produce = "me", produce_via = "stamp" } })
-assert(sonobus_asked == 1, "an older producer through SonoBus: as before")
-builtin = false
-assert(producer.via("P") == "stamp", "without the studio's live audio: SonoBus's route as before")
-producer.stop("P", { user = "me" }, { song = "Song" })
-assert(reaper.GetExtState(S, "live audio duck play") == "", "stopped: nobody quiet")
+-- (Produce's live route went with the producer's seat, WP11)
 
 -- ---- the wiring ----
 assert(src("lib/rtmode.lua"):find('{ "their", "Their time", require("livex").THEIR_TIP, builtin = true }', 1, true), "the built-in Their time (the ways in lib/rtmode.lua since rt-play2)")
-assert(src("lib/webpages.lua"):find("livex.offered(rt.KINDS, builtin, kind)", 1, true), "the Play page lists livex's offered ways (the panel's Home went with WP11)")
+assert(src("lib/webpages.lua"):find("livex.offered(rt.KINDS, builtin)", 1, true), "the Play page lists livex's offered ways (the panel's Home went with WP11)")
 local rtm = src("lib/rtmode.lua") -- (Real time mode's switch, moved out of the panel: rt-onepanel1)
 assert(rtm:find('if b and require("livex").their_on(proj) then return "their" end', 1, true), "the way read back")
-assert(rtm:find('require("livex").set_their(proj, true)', 1, true) and rtm:find('require("livex").set_their(proj, false); now = "their_live"', 1, true), "on and off")
-assert(rtm:find('elseif now ~= "intime" and now ~= "their_live" then rt.set_same_room(false) end', 1, true), "built-in Their time off doesn't touch SonoBus's")
+assert(rtm:find('require("livex").set_their(proj, true)', 1, true) and rtm:find('require("livex").set_their(proj, false)', 1, true), "on and off")
 local ls = src("StudioSync - Live sync.lua")
 assert(ls:find('pcall(require("livex").status_part, proj)', 1, true) and ls:find("info.net, info.lrtt, info.scpu, info.lmix", 1, true), "Live sync's status carries the pick's fields")
 local lsrc = src("lib/liveaudio.lua")

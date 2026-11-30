@@ -46,8 +46,8 @@ band.open_url = function(u) done[#done + 1] = "url " .. u end
 local driver, rt_on = "Ann", false
 package.loaded.fromfolder = { handoff = function() return false end }
 package.loaded.sync = { driver = function() return driver end }
-package.loaded.live = { realtime_on = function() return rt_on end, ninjam_master = function() return false end }
-package.loaded.streams = { in_time_on = function() return false end }
+package.loaded.streams = { in_time_on = function() return rt_on end } -- (Real time mode: In time or built-in Their time, WP11)
+package.loaded.livex = { their_on = function() return false end }
 package.loaded.presence = { PING_SHOWN = 30, ping_here = function(_, pos) done[#done + 1] = "ping " .. pos end }
 local started = 0
 package.loaded.webui = { start = function() started = started + 1; return true end, status = function() return { port = 47281 } end,

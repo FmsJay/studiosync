@@ -4,11 +4,11 @@
 #   curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/main/installer/install_linux.sh?$(date +%s)" | bash
 # (the ?<time>: GitHub's cache handed out the previous installer for minutes after a release, 2026-10-31)
 # The Linux twin of install_mac.sh: same questions, same answers up front, same steps. REAPER, ReaPack, js_ReaScriptAPI, SWS,
-# Syncthing (the shared folder), StudioSync's scripts (through ReaPack), SonoBus + Tailscale (hearing each other). Every app comes
+# Syncthing (the shared folder), StudioSync's scripts (through ReaPack), Tailscale (the studio's private network). Every app comes
 # from its official source, and goes in for you only (your home folder): no sudo, except Tailscale, which is system-wide by
 # nature (asked first; say no and it's a note at the end). Google Drive has no Linux app: skipped, with a note.
 # Answers can be given up front as environment variables: BS_USER, BS_HOSTING (yes: the first one set up; later: no studio yet),
-# BS_HOST_ID (a set-up bandmate's Syncthing ID), BS_ROOT, BS_LIVE / BS_SOLO (no: leave out SonoBus + Tailscale / the Google Drive note),
+# BS_HOST_ID (a set-up bandmate's Syncthing ID), BS_ROOT, BS_LIVE / BS_SOLO (no: leave out Tailscale / the Google Drive note),
 # BS_SCRIPTS (reapack/folder/verify), BS_TAG, BS_BAND_ID / BS_BAND_NAME (the band an invitation is for: its Syncthing folder id and
 # name; the first band is "bandsync"), BS_TS_KEY (a guest invitation's Tailscale key: on the inviter's Tailscale network until the invitation ends,
 # no account; lib/services.lua), BS_PLUGINS, BS_EXTRAS, BS_REAPERSONA (a DAW id, yes or no), and BS_SUDO (yes/no: the sudo steps).
@@ -190,7 +190,7 @@ if [ -z "$FOLDER_ID" ] && [ -z "$LATER" ]; then
   fi
 fi
 DRIVE_NAME="StudioSync"; [ "$FOLDER_ID" != bandsync ] && DRIVE_NAME="StudioSync - $BAND_NAME" # (band.json keeps it: a bandmate on Windows or a Mac uses it)
-# SonoBus + Tailscale (hearing each other) and the Google Drive copy are part of StudioSync, not asked; BS_LIVE=no / BS_SOLO=no leave them out.
+# Tailscale (the studio's private network) and the Google Drive copy are part of StudioSync, not asked; BS_LIVE=no / BS_SOLO=no leave them out.
 LIVE="${BS_LIVE:-y}"
 SOLO="${BS_SOLO:-y}"
 if [ -z "${BS_PLUGINS:-}" ]; then
@@ -365,28 +365,7 @@ else
     fi
   fi
 fi
-SONO_LIBS=""
 if yes "$LIVE"; then
-  if command -v sonobus >/dev/null || [ -x "$BIN/sonobus" ] || ls -d "$HOME/.vst3/SonoBus.vst3" /usr/lib/vst3/SonoBus.vst3 /usr/local/lib/vst3/SonoBus.vst3 >/dev/null 2>&1; then
-    ok "SonoBus is already installed"
-  else
-    # sonobus.net's own Debian package (there's no other Linux download), unpacked for you only and checked against its index's SHA256
-    say "Installing SonoBus (for you only, no password) ..."
-    pk="$(curl -fsSL "https://pkg.sonobus.net/apt/dists/stable/main/binary-$DEBARCH/Packages" | awk '/^Filename:/{f=$2} /^SHA256:/{s=$2} END{print f, s}')"
-    deb="$WORK/sonobus.deb"; x="$WORK/sonobus"
-    if [ -n "${pk% *}" ] && curl -fsSL "https://pkg.sonobus.net/apt/${pk% *}" -o "$deb" && [ "$(sha256sum "$deb" | cut -d' ' -f1)" = "${pk#* }" ] && unpack "$deb" "$x"; then
-      mkdir -p "$BIN" "$HOME/.vst3"
-      install -m 755 "$x/usr/bin/sonobus" "$BIN/sonobus" && cp -rf "$x"/usr/lib/vst3/*.vst3 "$HOME/.vst3/" && ok "SonoBus installed (the app in ~/.local/bin, the plug-in in ~/.vst3)"
-      # its libraries (JACK, Opus) are the system's: missing ones are installed only with a yes
-      if ldd "$BIN/sonobus" 2>/dev/null | grep -q 'not found'; then
-        if command -v apt-get >/dev/null && sudo_ok "SonoBus's audio libraries (libjack-jackd2-0, libopus0)"; then
-          sudo apt-get install -y libjack-jackd2-0 libopus0 </dev/null >/dev/null && ok "SonoBus's libraries installed"
-        fi
-        ldd "$BIN/sonobus" 2>/dev/null | grep -q 'not found' && SONO_LIBS="$(ldd "$BIN/sonobus" | awk '/not found/{print $1}' | tr '\n' ' ')"
-      fi
-    else warn "SonoBus didn't install: see sonobus.net/linux.html"; fi
-    rm -rf "$deb" "$x"
-  fi
   if command -v tailscale >/dev/null; then ok "Tailscale is already installed"
   elif sudo_ok "Tailscale (hearing each other live, and Play/Jam)"; then
     say "Installing Tailscale with its official script (tailscale.com/install.sh) ..."
@@ -570,7 +549,7 @@ ok "REAPER: $REAPER_BIN (settings in $RES)"
 PLUG="$RES/UserPlugins"
 need=""
 [ -f "$PLUG/reaper_reapack-$ARCH.so" ] || need="$need reaper_reapack-$ARCH.so=https://github.com/cfillion/reapack/releases/download/$REAPACK/reaper_reapack-$ARCH.so"
-# js_ReaScriptAPI (drawing on the tracks, window placement, ReaNINJAM's mode) and SWS (links, a few actions), from the
+# js_ReaScriptAPI (drawing on the tracks, window placement) and SWS (links, a few actions), from the
 # files ReaPack's ReaTeam Extensions index points at (both MIT); skipped when any copy of them is there already.
 # (js_ReaScriptAPI's only Linux build is x86_64)
 JS_NONE=""
@@ -796,8 +775,7 @@ pnote="$(grep -o '"persona_note": *"[^"]*"' "$HDIR/studiosync_setup_result.json"
 [ -n "${TELL_DECENT:-}" ] && echo "  - Decent Sampler (free sampler with lots of free instruments, Linux included) can't be installed for you: its maker asks for an email address first. Get it at decentsamples.com/product/decent-sampler-plugin."
 # (said, not hidden: the sandbox runs StudioSync's checks where the programs outside it can't be seen. Cross-platform review, 0.58.78)
 [ "$REAPER_BIN" = flatpak ] && echo "  - This REAPER is the Flatpak one: StudioSync runs inside its sandbox, which can't see programs running outside it. If StudioSync's Health page says Syncthing isn't running when it is, use REAPER from reaper.fm instead (move the Flatpak one aside and run this again: it installs that one in ~/opt/REAPER)."
-[ -n "$JS_NONE" ] && echo "  - js_ReaScriptAPI has no $ARCH build: StudioSync works without it, minus drawing on the tracks and ReaNINJAM's window mode."
-[ -n "$SONO_LIBS" ] && echo "  - SonoBus needs these system libraries before it runs: $SONO_LIBS(on Ubuntu or Debian: sudo apt install libjack-jackd2-0 libopus0)."
+[ -n "$JS_NONE" ] && echo "  - js_ReaScriptAPI has no $ARCH build: StudioSync works without it, minus drawing on the tracks."
 if yes "$HOSTING"; then
   echo "  - To bring in a collaborator: StudioSync panel > Invite a collaborator, and send them what it copies (their installer is"
   echo "    then already paired with you). When they've run it, the panel shows 'Let them in': press it."

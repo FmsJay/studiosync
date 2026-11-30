@@ -181,7 +181,6 @@ local function loop_body()
     for _, x in ipairs(band.bands()) do band.try("peaks.purge_once", require("peaks").purge_once, x.root, reaper.GetExtState(band.SECTION, "user")) end
     local ok, why = pcall(require("startup").on_start) -- (the band's songs, opened without REAPER's boxes: lib/startup.lua)
     if not ok then band.log("couldn't open the studio's projects by itself: " .. tostring(why)) end
-    band.try("services.stop_old_relay", require("services").stop_old_relay) -- (a Mac's ReaNINJAM relay from an older StudioSync, left running: lib/services.lua)
     -- (did REAPER close cleanly last time? If not, debug mode sends this computer's part now, with the crash report. lib/debugmode.lua)
     local okd, unclean = pcall(require("debugmode").session_start)
     if okd and unclean then band.try("debugmode.computer_all", require("debugmode").computer_all, reaper.GetExtState(band.SECTION, "user")) end
@@ -282,12 +281,12 @@ local function loop_body()
     if not proj then break end
     local key = tostring(proj)
     if fn ~= "" and band.autosync(fn) and band.binding(proj) and tab_settled(key, fn) then -- (the ExtState, the old key, or autosync.json: band.autosync)
-      -- A tab just opened: its live audio off now, as Live sync does when it starts there ("live began <tab>", this REAPER session). A song
-      -- saved with ReaNINJAM in it opens with its windows up, and a tab behind waited up to half a minute for its Live sync (James, 0.59.19).
+      -- A tab just opened: an old project's SonoBus or ReaNINJAM taken out now, as Live sync does when it starts there ("live began <tab>",
+      -- this REAPER session). ReaNINJAM opened with its windows up, and a tab behind waited up to half a minute for its Live sync (0.59.19).
       if reaper.GetExtState(band.SECTION, "live began " .. key) == "" then
         reaper.SetExtState(band.SECTION, "live began " .. key, "1", false)
         local ok, was = pcall(require("live").all_off, proj)
-        if ok and was then band.log("live audio starts off when a project opens: Real time mode (and Time-sync) and the call are off. Switch them on on Home and in Chat > Call") end
+        if ok and was then band.log("this project's old SonoBus or ReaNINJAM was taken out: the studio's own live audio replaced them") end
       end
       -- (30 s, not 5: a dialog left open a few seconds pauses every script, and isn't a Live sync that stopped)
       local alive = band.live_here(proj, 30) or reaper.time_precise() < held_until

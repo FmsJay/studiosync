@@ -1,7 +1,7 @@
 # StudioSync setup for Windows: installs and sets up everything StudioSync needs, skipping whatever is already there.
 # Run it with "Install StudioSync (Windows).cmd" (double-click). Windows PowerShell 5.1 compatible.
 #   REAPER, ReaPack, js_ReaScriptAPI, SWS, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), and optionally
-#   SonoBus + Tailscale (hearing each other) and Google Drive for desktop (the group's copy): -Live no / -Solo no leave them out.
+#   Tailscale (the studio's private network) and Google Drive for desktop (the group's copy): -Live no / -Solo no leave them out.
 # A bandmate's panel (Invite a collaborator) hands out a one-line command that runs this with -HostId already in it.
 # Each app comes from its official source (winget, or the extension's own release); each installer may show a
 # Windows permission prompt. Sign-ins (Tailscale, Google Drive) stay the musician's own clicks.
@@ -181,8 +181,8 @@ if (-not $folderId -and -not $later) {
   }
 }
 $driveName = if ($folderId -eq "bandsync") { "StudioSync" } else { "StudioSync - $bandName" } # (the first studio's Drive folder was renamed StudioSync)
-# SonoBus + Tailscale (hearing each other) and Google Drive (the group's copy) are part of StudioSync, not asked. Tailscale left in 0.50 and came back
-# (James, 2026-11-04: "should not be optional"): the NINJAM route needs it, and it gets round a router that stops SonoBus.
+# Tailscale (the studio's private network) and Google Drive (the group's copy) are part of StudioSync, not asked. Tailscale left in 0.50 and came back
+# (James, 2026-11-04: "should not be optional"): live audio, Jam and guests go over it. (SonoBus went with WP11: the studio's own live audio replaced it.)
 # (James, 2026-10-31: "it feels like a core feature"); -Live no / -Solo no still leave them out.
 $wantLive = $Live -ne "no"
 $wantSolo = $Solo -ne "no"
@@ -216,12 +216,11 @@ Say "Downloads show no progress bar here: a pause of a few minutes on a big one 
 $winget = Get-Command winget -ErrorAction SilentlyContinue
 $script:downloads = @() # (installers fetched here: deleted at the end)
 # Without winget (an older Windows 10, or App Installer removed): each app's own download, from its maker, instead. Syncthing's comes from
-# its own release server and SonoBus's from sonobus.net, neither one of GitHub's 60 lookups an hour. (Installer review, 0.58.78)
+# its own release server, not one of GitHub's 60 lookups an hour. (Installer review, 0.58.78)
 function Match-Url($page, $re, $base) { $m = [regex]::Match((Invoke-WebRequest -UseBasicParsing $page).Content, $re); if ($m.Success) { $base + $m.Groups[$m.Groups.Count - 1].Value } }
 $direct = @{
   "Cockos.REAPER" = { Match-Url "https://www.reaper.fm/download.php" 'files/[0-9.x]+/reaper[0-9]+_x64-install\.exe' "https://www.reaper.fm/" }
   "Syncthing.Syncthing" = { Match-Url "https://upgrades.syncthing.net/meta.json" '"url":\s*"(https://[^"]*/syncthing-windows-amd64-v[0-9.]+\.zip)"' "" }
-  "Sonosaurus.SonoBus" = { Match-Url "https://www.sonobus.net/" 'releases/sonobus-[0-9.]+-win\.exe' "https://www.sonobus.net/" }
   "Tailscale.Tailscale" = { "https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe" }
   "Google.GoogleDrive" = { "https://dl.google.com/drive-file-stream/GoogleDriveSetup.exe" }
   "SurgeSynth.SurgeXT" = { (Release-Asset "surge-synthesizer/releases-xt" 'win64-[0-9.]+-setup\.exe$' $null).browser_download_url }
@@ -304,7 +303,7 @@ function Find-Syncthing {
 $stFound = Find-Syncthing
 if ($stFound) { Ok "Syncthing is already installed$(if ($stFound.tray) { " (SyncTrayzor's)" })" }
 else { Install-App "Syncthing.Syncthing" "Syncthing" (Join-Path $env:LOCALAPPDATA "Programs\Syncthing\syncthing.exe") }
-if ($wantLive) { Install-App "Sonosaurus.SonoBus" "SonoBus" "$env:ProgramFiles\SonoBus\SonoBus.exe"; Install-App "Tailscale.Tailscale" "Tailscale" "$env:ProgramFiles\Tailscale\tailscale.exe" }
+if ($wantLive) { Install-App "Tailscale.Tailscale" "Tailscale" "$env:ProgramFiles\Tailscale\tailscale.exe" }
 if ($wantSolo) { Install-App "Google.GoogleDrive" "Google Drive for desktop" "$env:ProgramFiles\Google\Drive File Stream" }
 
 $reaper = Find-Reaper
@@ -501,7 +500,7 @@ if ($wantPlugins) {
 $userPlugins = Join-Path $res "UserPlugins"
 $need = @()
 if (-not (Test-Path (Join-Path $userPlugins "reaper_reapack-x64.dll"))) { $need += @{ file = "reaper_reapack-x64.dll"; url = "https://github.com/cfillion/reapack/releases/download/$ReaPackVer/reaper_reapack-x64.dll" } }
-# js_ReaScriptAPI (drawing on the tracks, window placement, ReaNINJAM's mode) and SWS (links, a few actions), from the
+# js_ReaScriptAPI (drawing on the tracks, window placement) and SWS (links, a few actions), from the
 # files ReaPack's ReaTeam Extensions index points at (both MIT); skipped when any copy of them is there already
 if (-not (Get-ChildItem $userPlugins -Filter "reaper_js_ReaScriptAPI*" -ErrorAction SilentlyContinue)) { $need += @{ file = "reaper_js_ReaScriptAPI64.dll"; url = "https://github.com/juliansader/ReaExtensions/raw/master/js_ReaScriptAPI/v1.310/reaper_js_ReaScriptAPI64.dll" } }
 if (-not (Get-ChildItem $userPlugins -Filter "reaper_sws*" -ErrorAction SilentlyContinue)) { $need += @{ file = "reaper_sws-x64.dll"; url = "https://github.com/reaper-oss/sws/releases/download/v2.14.0.7/reaper_sws-x64.dll" } }
@@ -748,20 +747,6 @@ if ($isHost) {
   $left += "(Your Syncthing device ID, if they ask for it:  $myId)"
 } # (a joiner's note is the last one: two said the same thing. AgentBox, 0.58.65)
 if ($wantLive) {
-  # Any computer may end up running the NINJAM server. Windows only asks about it the first time it runs, mid-session, on that computer's screen, and until it's
-  # answered nobody can connect. Asked now instead, for Tailscale addresses only (the server's own rule, lib/ninjam/bandsync.cfg). James's call, 2026-11-05.
-  $oldHome = Join-Path $res "BandSync" # (as lib/band.lua's band.home: the old folder only if there's something in it)
-  $srvHome = if (Test-Path "$oldHome\*") { $oldHome } else { Join-Path $res "StudioSync" }
-  $srv = Join-Path $srvHome "ninjam\ninjamsrv.exe"
-  $already = @(Get-NetFirewallRule -DisplayName 'StudioSync NINJAM server' -ErrorAction SilentlyContinue | Get-NetFirewallApplicationFilter | Where-Object { $_.Program -eq $srv }).Count -gt 0
-  if ($already) { Ok "The NINJAM server can already accept connections over Tailscale" } else {
-    $rule = "New-NetFirewallRule -DisplayName 'StudioSync NINJAM server' -Direction Inbound -Action Allow -Program '$($srv -replace "'", "''")' -RemoteAddress 100.64.0.0/10 -Profile Any -ErrorAction Stop"
-    Say "Letting StudioSync's NINJAM server accept connections over Tailscale: Windows asks for permission once."
-    try {
-      $done = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @("-NoProfile", "-Command", $rule)
-      if ($done.ExitCode -eq 0) { Ok "The NINJAM server can accept connections over Tailscale" } else { Warn "Windows wouldn't add that: if this computer ever runs the NINJAM server, Windows asks then. Allow it." }
-    } catch { Warn "Skipped: if this computer ever runs the NINJAM server, Windows asks then. Allow it." }
-  }
   $ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
   # sign in as a tagged group machine: a tagged machine's key never expires, so nobody has to sign in again before a
   # session (untagged ones sign out every 180 days). Needs the host's one-time tagOwners line (below).

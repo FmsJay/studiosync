@@ -1,8 +1,7 @@
 -- rt-p12, the rest of package P12 (docs/rt/rt-p12.md):
 --   1. Their time (backlog 1.16): a take recorded in it moves earlier by the delay held while recording (new items on the tracks armed for
 --      it only, not a streamed placeholder, not what was there, nothing when nothing was noted before the take), in one undo point;
---   2. Produce (1.16): the performer's computer says a take started or ended the tick it happens, and the producer's duck follows that word
---      at once (not their status, read about once a second) for FAST_FOR s;
+--   2. (Produce's duck went with the producer's seat, WP11)
 --   3. live audio's peer and vouch merges (rt-perfcut4 section 4) kept while what they read is the same, at most MERGE_HOLD s.
 package.path = "lib/?.lua;" .. package.path
 local clock, ext, pext = 1000, {}, {}
@@ -95,44 +94,6 @@ vox.items[#vox.items + 1] = item("take2", 30.15, 2)
 play_state = 0
 tick()
 assert(vox.items[#vox.items].v.D_POSITION == 30.15 and #undo == 2, "nothing noted before the take: nothing moved")
-
--- ---- 2. Produce: the duck on the performer's word ----
-package.loaded.live = { builtin_audio = function() return true end }
-band.binding = function() return { root = "R" } end
-local applied = 0
-package.loaded.liveaudio.apply = function() applied = applied + 1 end
-local producer = require("producer")
-assert(producer.rec_state(false, { rec = true, at = 100 }, 101) == true and producer.rec_state(true, { rec = false, at = 100 }, 102) == false, "their word goes before their (late) status")
-assert(producer.rec_state(false, { rec = true, at = 100 }, 100 + producer.FAST_FOR + 0.1) == false and producer.rec_state(true, nil, 0) == true, "after FAST_FOR s, or without a word: the status")
--- the performer's side: a take starting and ending goes to whoever produces them, once each
-local direct = require("direct")
-local sent = {}
-direct.live_available = function() return true end
-direct.peers = function() return { "bob:1", "cy:1" }, {}, { ["bob:1"] = "Bob", ["cy:1"] = "Cy" } end
-direct.send_live = function(_, kind, d, _, _, _, to) sent[#sent + 1] = { kind = kind, d = d, to = to } end
-local ann_cfg, b = { user = "Ann", root = "R" }, { song = "Song", room = "main" }
-ext[band.SECTION .. "/produced by " .. tostring(proj)] = "Bob"
-play_state = 0
-producer.rec_tick(proj, ann_cfg, b)
-assert(#sent == 0, "nothing changed: nothing said")
-play_state = 5
-producer.rec_tick(proj, ann_cfg, b)
-assert(#sent == 1 and sent[1].kind == "produce_rec" and sent[1].d.rec == true and #sent[1].to == 1 and sent[1].to[1] == "bob:1", "the take starts: Bob (who produces Ann) told at once")
-producer.rec_tick(proj, ann_cfg, b)
-assert(#sent == 1, "once")
-play_state = 1
-producer.rec_tick(proj, ann_cfg, b)
-assert(#sent == 2 and sent[2].d.rec == false, "and when it ends")
--- the producer's side: Bob produces Ann over the live route
-ext[band.SECTION .. "/produce " .. tostring(proj)] = "Ann"
-assert(producer.on_rec({ user = "Ann", rec = true }) and ext[band.SECTION .. "/" .. producer.DUCK] == "Ann" and applied == 1, "her take started: her live Play ducked at once")
-assert(producer.on_rec({ user = "Ann", rec = false }) and ext[band.SECTION .. "/" .. producer.DUCK] == "" and applied == 2, "ended: back")
-assert(not producer.on_rec({ user = "Cy", rec = true }) and ext[band.SECTION .. "/" .. producer.DUCK] == "", "someone this computer doesn't produce: ignored")
-assert(src("lib/producer.lua"):find("producer.rec_state(them and them.recording, fast_rec[name], reaper.time_precise())", 1, true),
-  "the once-a-second tick goes by the same word, so it doesn't put a stale status back")
-local ls = src("StudioSync - Live sync.lua")
-assert(ls:find('produce_rec = function(d) require("producer").on_rec(d) end', 1, true) and ls:find('band.try("producer.rec_tick", require("producer").rec_tick, proj, cfg, b)', 1, true) and
-  ls:find('jam_hear = function(d) require("jam").on_hear(cfg, b, d) end', 1, true), "Live sync hands both on, and ticks the performer's side each tick")
 
 -- ---- 3. live audio's merges kept while what they read is the same ----
 package.loaded.liveaudio, package.loaded.livex = nil, nil

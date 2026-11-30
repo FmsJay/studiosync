@@ -1,5 +1,5 @@
 -- 0.58.98 (lupa or Lua 5.4, from the repo root): an invitation for someone new, someone with StudioSync, or both; the new item looks;
--- the call mic's setting.
+-- (the SonoBus call mic's setting went with WP11: live audio's talk mic is lib/liveaudio.lua's).
 package.path = "lib/?.lua;" .. package.path
 local ext = {}
 reaper = setmetatable({
@@ -32,9 +32,4 @@ assert(plan[1] == 0x000000 and plan[2] == 0xFFFFFF and plan[3] ~= plan[1] and pl
 plan = colours.plan_items({ { newest = "20261117-120000Z" }, { newest = "20261101-120000Z" }, { newest = "20261110-120000Z" } }, "newest", { stops = stops })
 assert(plan[2] == 0x000000 and plan[1] == 0xFFFFFF and plan[3] ~= plan[1] and plan[3] ~= plan[2], "newest work: the oldest cool, the latest warm")
 
--- the call mic
-local live = require("live")
-assert(live.talk_input() == 0, "the first input until one's picked")
-ext["talk input"] = "3"
-assert(live.talk_input() == 3, "the one picked")
 print("ok")

@@ -190,7 +190,7 @@ function ff.update_key_path()
   return home and home ~= "" and (band.norm(home) .. "/.studiosync/update-key") or nil
 end
 local SIGNED_PREFIX = "StudioSync files.txt v1\n" -- (extension/sign.h SIGN_FILES_PREFIX)
-local SHIPPED = { "lib/mac", "lib/ninjam", "lib/listen", "lib/toolbar_icons", "lib/webui" } -- (tools/sign_release.py shipped_files)
+local SHIPPED = { "lib/mac", "lib/listen", "lib/toolbar_icons", "lib/webui" } -- (tools/sign_release.py shipped_files)
 local EXTENSIONS = { "reaper_studiosync-x64.dll", "reaper_studiosync.dylib", "reaper_studiosync-x86_64.so", "reaper_studiosync-aarch64.so" }
 local function all_files(dir, rel, out)
   for _, f in ipairs(band.files(dir .. "/" .. rel)) do if f:sub(1, 1) ~= "." then out[#out + 1] = rel .. "/" .. f end end
@@ -200,7 +200,7 @@ local here = band.norm((debug.getinfo(1, "S").source:gsub("^@", ""))):match("^(.
 -- The copy in `dir` (a studio's folder copy) signed with the owner's key, as tools/sign_release.py does: lib/files.txt written again (version,
 -- each code file's length and FNV hash, a SHA-256 row per file that ships) and lib/files.txt.sig. Only code this computer has said yes to (the
 -- code check's record for that copy) or the code running here: signing whatever is in the folder would bless a member's change. The helpers
--- (lib/mac, lib/ninjam, ...) are signed as they are. -> true, or false and why.
+-- (lib/mac, lib/listen, ...) are signed as they are. -> true, or false and why.
 function ff.sign_copy(dir, keypath)
   dir, keypath = band.norm(dir), keypath or ff.update_key_path()
   if not (reaper.StudioSync_Sign and reaper.StudioSync_FileHash and reaper.StudioSync_KeyCreate) then return false, "signing needs StudioSync's extension 1.0.9 or newer" end

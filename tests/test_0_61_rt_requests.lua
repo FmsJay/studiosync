@@ -69,14 +69,10 @@ package.loaded.webui = { start = function() return true end, status = function()
 package.loaded.compat = { ext_box = function() return "the extension isn't loaded" end }
 package.loaded.tools = { EXT_WANT = "1.0.42" }
 -- Real time mode's world: built-in live audio, so the switch's way is In time (lib/rtmode.lua)
-local in_time, ts_on = false, false
-package.loaded.live = { sonobus_online = function() return false end, rt_flag = function() return false end, builtin_audio = function() return true end,
-  ninjam_master = function() return false end }
+local in_time = false
+package.loaded.live = { builtin_audio = function() return true end }
 package.loaded.streams = { in_time_on = function() return in_time end, set_in_time = function(_, v) in_time = v; calls[#calls + 1] = { "set_in_time", v } end }
 package.loaded.livex = { their_on = function() return false end }
-local pp_env
-package.loaded.timesync = { init = function(env) pp_env = env end, time_sync_on = function() return ts_on end,
-  time_sync = function(on) calls[#calls + 1] = { "time_sync", on }; ts_on = on; return true end }
 local real_dofile = dofile
 dofile = function(path) if path:find("Take control", 1, true) then calls[#calls + 1] = { "takecontrol", path } else return real_dofile(path) end end
 
@@ -98,15 +94,12 @@ assert(called("undo.step")[2] == true and logged[1] == "redid it", "redo")
 fresh(); ask("realtime"); tick()
 assert(in_time == true and called("set_in_time")[2] == true, "realtime on: the way for the studio's own live audio (In time)")
 assert(pext[FRONT][band.SECTION .. "/rt kind"] == "intime" and ext[band.SECTION .. "/rt kind last"] == "intime", "and kept as the way picked")
-assert(pp_env and pp_env.proj() == FRONT and pp_env.b() == b and pp_env.set_same_room, "lib/timesync.lua set up by Live sync for Time-sync")
 fresh(); ask("realtime"); tick()
 assert(in_time == false and called("set_in_time")[2] == false, "realtime again: off")
-fresh(); ask("timesync"); tick()
-assert(called("time_sync")[2] == true and ts_on, "timesync flips it on")
-fresh(); ask("timesync on"); tick()
-assert(not called("time_sync"), "timesync on while on: nothing")
-fresh(); ask("timesync off"); tick()
-assert(called("time_sync")[2] == false, "timesync off")
+for _, v in ipairs({ "timesync", "timesync on", "timesync off" }) do -- (Time-sync went with WP11: an old key's or a script's verb is only said)
+  fresh(); ask(v); tick()
+  assert(#calls == 0 and logged[1]:find("Time-sync was removed", 1, true), v .. ": only said")
+end
 fresh(); ask("hold"); tick()
 assert(logged[1]:find("Hold my changes was removed", 1, true), "hold: only said")
 fresh(); ask("localmix"); tick()

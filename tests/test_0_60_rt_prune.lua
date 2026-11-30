@@ -1,6 +1,5 @@
 -- rt-prune (docs/rt/rt-audit.md's five clear wins, James 2026-11-20: "things we don't need any more go"). With a stand-in REAPER:
--- 1. the studio's own live audio on hides every SonoBus path (Home's My time / Their time, Chat > Call's SonoBus call, Health's row, Set up
---    everything, Prepare) and shows them when it's off; SonoBus still on beside it is said once, with a way off.
+-- 1. the studio's own live audio is the one live audio (SonoBus, its ways, call, Health row, Set up everything and Prepare went with WP11).
 -- 2. Home's in-time way is the built-in "In time (NINJAM style)": on, off and a reopened project.
 -- 3. the old words (web Play page, call-app help, project-open log line).
 -- 4. "While you were away" and the credits count takes from item events, as the session recap does; old take manifests still count.
@@ -34,59 +33,33 @@ local function src(path) local f = assert(io.open(path, "rb")); local s = f:read
 -- ---- 1. built-in live audio here, or not ----
 audio_api(true)
 assert(live.builtin_audio("on") == true, "on for the studio, the extension has it: built in")
-assert(not live.builtin_audio("off"), "off for the studio: SonoBus as before")
+assert(not live.builtin_audio("off"), "off for the studio: not built in")
 assert(not live.builtin_audio(nil), "no studio: not built in")
 audio_api(false)
-assert(not live.builtin_audio("on"), "an extension without live audio: SonoBus stays offered, or there'd be nothing")
+assert(not live.builtin_audio("on"), "an extension without live audio: not built in")
 audio_api(true)
 
--- Home's ways
-local KINDS = { { "my", sonobus = true }, { "their", sonobus = true }, { "intime" } }
-local function ids(list) local t = {}; for i, k in ipairs(list) do t[i] = k[1] end; return table.concat(t, ",") end
-assert(ids(live.offered(KINDS, true, nil)) == "intime", "live audio on: only In time")
-assert(ids(live.offered(KINDS, false, nil)) == "my,their,intime", "live audio off: all three, as before")
-assert(ids(live.offered(KINDS, true, "their")) == "their,intime", "Their time still on: shown, so it can be turned off")
-local rtm = src("lib/rtmode.lua") -- (the ways live there since rt-play2: the web view's Play page offers them; the panel's Home went with WP11)
-assert(rtm:find('{ "my", "My time", [^\n]*sonobus = true }') and rtm:find('{ "their", "Their time", [^\n]*sonobus = true }'), "SonoBus's ways are marked")
-assert(src("lib/webpages.lua"):find("offered = livex.offered(rt.KINDS, builtin, kind)", 1, true), "the Play page lists the offered ways (rt-sonox: livex.offered adds the built-in Their time)")
-assert(rtm:find('"In time (NINJAM style)", "Recommended.', 1, true), "the built-in In time is recommended")
+-- the ways: built in only (WP11)
+local rtm = src("lib/rtmode.lua")
+assert(not rtm:find("sonobus = true", 1, true) and not rtm:find("require(\"timesync\")", 1, true) and rtm:find('"In time (NINJAM style)", "Recommended.', 1, true), "In time and built-in Their time only")
+assert(src("lib/webpages.lua"):find("offered = livex.offered(rt.KINDS, builtin)", 1, true), "the Play page lists the offered ways")
+assert(live.offered == nil and live.twice_note == nil, "SonoBus's offer and its twice note went with it")
 
--- twice: said once, with a way off
-assert(live.twice_note("P", false, true) == nil and live.twice_note("P", true, false) == nil, "only both at once")
-local n0 = #logged
-local t = live.twice_note("P", true, true)
-assert(t and t:find("hears you twice"), "both on: said")
-assert(live.twice_note("P", true, true) == t and #logged == n0 + 1 and logged[#logged]:find("Turn SonoBus off"), "logged once per tab")
-
--- Set up everything I can
+-- Set up everything I can: Syncthing and Live sync only
 package.loaded.services = { ensure_syncthing = function() return true end }
 package.loaded.setup = nil
 local setup = require("setup")
-local added = 0
-setup.sonobus = function() added = added + 1; return "sonobus://x" end
-local st = { folder = true, sync = true, sonobus = false }
-local notes = setup.all({ root = "on" }, {}, "P", st, function() end, false)
-assert(added == 0 and #notes == 0, "live audio on: SonoBus isn't added")
-notes = setup.all({ root = "off" }, {}, "P", st, function() end, false)
-assert(added == 1 and notes[1]:find("SonoBus added"), "live audio off: added, as before")
--- Health's row and the button's words, Prepare's checklist
-local health = src("lib/page_health.lua")
-assert(not health:find('    { "sonobus", s.sonobus', 1, true), "not in the fixed rows")
-assert(health:find('if not require("live").builtin_audio(cfg.root) then -- (SonoBus: only for studios whose own live audio is off. rt-audit §1)\n    rows[#rows + 1] = { "sonobus"', 1, true), "Health's SonoBus row only without live audio")
-assert(src("lib/prep.lua"):find('b.role ~= "solo" and not live.builtin_audio(cfg and cfg.root) and not live.fx(proj, false, live.SONOBUS)', 1, true), "Prepare: no SonoBus with live audio")
+assert(setup.sonobus == nil and #setup.all({ root = "off" }, {}, "P", { folder = true, sync = true }, function() end) == 0, "nothing SonoBus to add")
+assert(not src("lib/page_health.lua"):find('"sonobus"', 1, true) and not src("lib/prep.lua"):find("sonobus", 1, true), "no SonoBus row in Health or Prepare")
 
 -- ---- 2. In time, built in ----
 package.loaded.direct = package.loaded.direct or {}
 local streams = require("streams")
-live.ninjam_master = function() return false end
 pext.side = "3"
 assert(not streams.in_time_on("P"), "off to start")
 streams.set_in_time("P", true)
 assert(gext[S .. "\0stream listen"] == "in_time" and pext.side == "1" and pext["side before timesync"] == "3", "on: in-time listening, following at its bars, the old bars kept")
 assert(streams.in_time_on("P"), "on")
-live.ninjam_master = function() return true end
-assert(not streams.in_time_on("P"), "ReaNINJAM on the master: that's Time-sync, not In time")
-live.ninjam_master = function() return false end
 streams.set_in_time("P", false)
 assert(pext.side == "3" and pext["side before timesync"] == "" and not streams.in_time_on("P"), "off: the bars behind as they were")
 pext.side = ""
@@ -94,7 +67,7 @@ streams.set_in_time("P", true)
 assert(pext["side before timesync"] == "none", "following nobody before: none")
 streams.set_in_time("P", false)
 assert(pext.side == "", "off: not following again")
-assert(src("StudioSync - Live sync.lua"):find('or (require("streams").in_time_on(proj) and "ts")', 1, true), "the clock icon for bandmates")
+assert(src("StudioSync - Live sync.lua"):find('info.live = require("streams").in_time_on(proj) and "ts" or nil', 1, true), "the clock icon for bandmates")
 
 -- ---- 3. the old words ----
 local play = src("lib/webui/play.js")
@@ -103,7 +76,7 @@ local webpages = require("webpages")
 assert(webpages.play_model({ side = "", cursor = "1", liveaudio = true }).liveaudio == true, "the play topic says so")
 assert(webpages.play_model({ side = "", cursor = "1" }).liveaudio == nil, "and not when off")
 local sync_src = src("StudioSync - Live sync.lua")
-assert(not sync_src:find("live audio starts off when a project opens", 1, true) and sync_src:find("SonoBus and ReaNINJAM start off when a project opens", 1, true), "project-open log line")
+assert(sync_src:find("this project's old SonoBus or ReaNINJAM was taken out", 1, true), "project-open log line")
 
 -- ---- 4. takes counted from item events ----
 local recap = require("recap")

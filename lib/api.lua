@@ -18,7 +18,7 @@ local api = { VERSION = 1, SECTION = "StudioSync API", KEEP = 50 }
 -- removed, 2026-11-20: kept in the list, as fields and verbs never go. rt-nohold)
 api.KINDS = { "driver", "people", "sent", "received", "chat", "take", "mix", "hold" }
 -- What a request may ask: each is what its control on the panel does. "chat <text>" posts to the project's chat as you. "hold" only says
--- Hold my changes was removed (rt-nohold).
+-- Hold my changes was removed (rt-nohold); "timesync" only says Time-sync was removed (WP11).
 api.VERBS = { "undo", "redo", "realtime", "chat", "history", "hold", "claim", "localmix", "keeplocal", "takecontrol", "timesync" }
 
 -- The state as it's published, from what Live sync knows. Pure. t = { song, room, me, driver, mode, alone, others = { names },

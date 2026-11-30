@@ -5,7 +5,10 @@
 --  2. Draw starts from the web Chat page (the panel's Draw button went): this computer's page only; Stop clears "draw on".
 --  3. Share an unprepared project: Health > Prepare this project in StudioSync's window (the Prepare session script went); a scan with
 --     nothing to do, or Continue, marks it prepared so Share goes on.
---  4. The deleted files stay deleted, and their models live on (lib/timesync.lua, lib/rtmode.lua's Their time).
+--  4. The deleted files stay deleted.
+--  5. No ReaImGui anywhere StudioSync ships; the installers don't put it in.
+--  6. SonoBus and NINJAM are gone (part 3, James's Q1): their modules, Time-sync and the producer's seat; groups.sonobus_secret stays (the
+--     studio's own live audio, the direct link and the connection without Tailscale derive from it); a band's old settings load without error.
 package.path = "lib/?.lua;" .. package.path
 local clock, ext, msgs, logged, docks, started = 1000, {}, {}, {}, {}, {}
 local here, have_dock, front_bound = 1, true, true
@@ -86,9 +89,7 @@ assert(ext[S .. "/prepared P1"] == "1", "nothing to do: prepared")
 for _, f in ipairs({ "lib/page_groups.lua", "lib/page_rooms.lua", "lib/page_play.lua", "lib/page_hear.lua", "StudioSync - Prepare session.lua" }) do
   assert(not read(f), f .. " is gone")
 end
-local ts = require("timesync")
-assert(ts.bars_behind(100, 4, 120, 4) == 2 and type(ts.time_sync) == "function" and type(ts.init) == "function", "Time-sync's connect in lib/timesync.lua")
-assert(read("lib/paneldo.lua"):find('require("timesync").init(env)', 1, true) and not read("lib/paneldo.lua"):find("panel_show", 1, true), "Live sync sets it up; no panel fallback")
+assert(not read("lib/timesync.lua") and not read("lib/paneldo.lua"):find("panel_show", 1, true), "Time-sync went too (part 3); no panel fallback")
 assert(not band.panel_show, "band.panel_show is gone")
 
 -- ---- 5. no ReaImGui (every shipped file is gated by tools/compile_check.py; these are the ones that drew with it) ----------------------------
@@ -110,4 +111,49 @@ for _, f in ipairs({ "installer/install_windows.ps1", "installer/install_mac.sh"
   local s = read(f)
   assert(not s:find("reaper_imgui", 1, true) and not s:find("imgui.lua", 1, true) and s:find("js_ReaScriptAPI", 1, true), f .. ": no ReaImGui, js_ReaScriptAPI stays")
 end
+-- ---- 6. SonoBus and NINJAM gone; the secret and old settings ---------------------------------------------------------------------------------------
+for _, f in ipairs({ "lib/sonobus.lua", "lib/guest.lua", "lib/producer.lua", "lib/stamp.lua", "lib/latency.lua", "lib/timesync.lua",
+    "StudioSync - Measure guest delay.lua", "lib/ninjam/ninjamsrv.exe", "lib/ninjam/bandsync.cfg" }) do assert(not read(f), f .. " is gone") end
+for _, f in ipairs({ "lib/live.lua", "lib/rtmode.lua", "lib/hear.lua", "lib/setup.lua", "lib/services.lua", "lib/groups.lua", "lib/webpages.lua", "lib/prep.lua",
+    "lib/page_health.lua", "StudioSync - Live sync.lua", "StudioSync - Autostart.lua", "StudioSync - Radial menu.lua" }) do
+  local s = read(f)
+  for _, gone in ipairs({ 'require("sonobus")', 'require("guest")', 'require("producer")', 'require("stamp")', 'require("latency")', 'require("timesync")',
+      "ninjam_for", "setup.sonobus", "live.fx(", "live.SONOBUS", "realtime_on", "ninjam_master" }) do
+    assert(not s:find(gone, 1, true), f .. " still has " .. gone)
+  end
+end
+for _, f in ipairs({ "installer/install_windows.ps1", "installer/install_mac.sh", "installer/install_linux.sh", "tools/make_index.py", "tools/sign_release.py" }) do
+  local s = read(f):lower()
+  for _, w in ipairs({ "sonobus.net", "sonosaurus", "sonobus.vst3", "install sonobus", "lib/ninjam", "ninjamsrv", "njrelay" }) do
+    assert(not s:find(w, 1, true), f .. " still installs or ships SonoBus or the NINJAM server: " .. w)
+  end
+end
+-- the studio's secret stays: the built-in live audio's password, the direct link's and the NAT link's keys come from it
+package.loaded.groups = nil
+local groups = require("groups")
+assert(type(groups.sonobus_secret) == "function" and type(groups.new_sonobus_secret) == "function", "the secret stays")
+assert(read("lib/liveaudio.lua"):find("groups.sonobus_secret(cfg.root)", 1, true) and read("lib/direct.lua"):find("groups.sonobus_secret(root)", 1, true)
+  and read("lib/nat.lua"):find("groups.sonobus_secret(root)", 1, true), "live audio, the direct link and the NAT link derive from it")
+-- old settings: a leftover live_mode, "rt", "hear their time", rt kind my / timesync, ninjam keys: ignored, never an error
+local pext = { live_mode = "synced", rt = "1", ["hear their time"] = "1", ["rt kind"] = "timesync", side = "0" }
+local kinds = {}
+reaper.GetProjExtState = function(_, _, k) return 1, pext[k] or "" end
+reaper.SetProjExtState = function(_, _, k, v) pext[k] = v end
+ext["BandSync/rt kind last"], ext["BandSync/ninjam host P1"], ext["BandSync/rt buffer"] = "my", "x:2049", "sonobus"
+package.loaded.livex = { their_on = function() return false end, THEIR_TIP = "", set_their = function() end }
+package.loaded.streams = { in_time_on = function() return kinds.intime == true end, set_in_time = function(_, v) kinds.intime = v end }
+package.loaded.rtmode = nil
+local rt = require("rtmode")
+rt.init({ proj = function() return "P1" end, cfg = function() return { root = "R" } end, b = function() return { song = "S" } end })
+assert(rt.kind() == nil, "an old Time-sync or SonoBus flag reads as off")
+assert(rt.switch(true) and kinds.intime == true and pext["rt kind"] == "intime", "the switch with an old rt kind (timesync / my): In time")
+package.loaded.live = nil
+local live = require("live")
+reaper.GetMasterTrack, reaper.CountTracks, reaper.TrackFX_GetCount = function() return {} end, function() return 0 end, function() return 0 end
+assert(live.all_off ~= nil and pcall(live.all_off, "P1"), "an old project's flags cleared at open, no error")
+assert(pext.rt == "0" and pext["hear their time"] == "", "the old flags go")
+local api = require("api")
+local has = false
+for _, v in ipairs(api.VERBS) do has = has or v == "timesync" end
+assert(has and read("lib/paneldo.lua"):find("Time-sync was removed", 1, true), "a script's or an old key's timesync: kept as a verb, only said")
 print("ok")

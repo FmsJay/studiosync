@@ -7,14 +7,14 @@ description: Set up StudioSync (remote band recording in REAPER) on this compute
 
 **There is now a scripted installer that does steps 1-3 and most of 4-5:** `install_windows.ps1` (via
 `Install StudioSync (Windows).cmd`) and `install_mac.sh` (via `Install StudioSync (Mac).command`). Prefer running it,
-answering its questions as parameters (`-User -Hosting yes|no -HostId -Root`, and `-Live no` / `-Solo no` only to leave out SonoBus + Tailscale / Google Drive, which otherwise always go in; on macOS the
+answering its questions as parameters (`-User -Hosting yes|no -HostId -Root`, and `-Live no` / `-Solo no` only to leave out Tailscale / Google Drive, which otherwise always go in; on macOS the
 `BS_*` environment variables in its header), and use the steps below to explain prompts, repair, or finish what it
 lists as left for a human. Both have been run for real (Windows, and a Mac on 2026-10-31). They wait while the person signs in to Google Drive; any key (Return on a Mac) skips a wait.
 **Linux:** `install_linux.sh` (`curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/main/installer/install_linux.sh?$(date +%s)" | bash`,
 in a terminal on the computer's own desktop) takes the same `BS_*` variables as the Mac one, plus `BS_SUDO=yes|no`. Everything goes in
 per user without sudo: REAPER through its own `install-reaper.sh --install ~/opt --integrate-user-desktop`, Syncthing into
-`~/.local/bin` (a systemd user unit when there is systemd), SonoBus unpacked from sonobus.net's .deb, plug-ins into `~/.vst3` / `~/.clap`.
-Only Tailscale (and SonoBus's JACK/Opus libraries, if missing) need sudo, asked first. No Google Drive (no Linux app; a note mentions
+`~/.local/bin` (a systemd user unit when there is systemd), plug-ins into `~/.vst3` / `~/.clap`.
+Only Tailscale needs sudo, asked first. No Google Drive (no Linux app; a note mentions
 rclone), no NAM/sforzando (no Linux builds); on ARM fewer plug-ins and no js_ReaScriptAPI. Run end to end on Ubuntu 24.04 (VMware VM, 2026-11-15).
 
 You are installing StudioSync for a musician who is probably not technical. They are at the keyboard.
@@ -128,14 +128,10 @@ asynchronous: re-run with `"mode": "verify"` after a minute and expect `register
 ReaImGui isn't needed any more: StudioSync's window is the web view its extension shows (WP11). js_ReaScriptAPI stays
 (drawing on the tracks); the installers put it in.
 
-## 4. SonoBus and Tailscale
+## 4. Tailscale
 
-**Real time** uses **SonoBus** (`winget install --id Sonosaurus.SonoBus --exact`; macOS: `sonobus-<ver>-mac.dmg`
-from github.com/sonosaurus/sonobus releases; Linux: the .deb from pkg.sonobus.net, unpacked per user into `~/.local/bin` and `~/.vst3`). Nothing else to set up: the panel's Live tab adds it already set to
-join the band's studio under the musician's StudioSync name. REAPER lists a new plug-in only after it restarts, so install SonoBus before REAPER's first start
-or restart REAPER after.
-
-**Play along** and **Jam** (the Play/Jam tab: off by default, Settings > Advanced) go through a NINJAM server on whichever computer connects first, reached over Tailscale so it never faces the internet. So does the producer's NINJAM route. Tailscale goes in for everyone.
+**Live audio**, **In time**, **Jam** and guests go over the studio's own link, reached over Tailscale so nothing faces the internet (SonoBus and the
+NINJAM server went with WP11: the studio's own live audio replaced them). Tailscale goes in for everyone.
 Each studio has its own Tailscale network (account); everyone in it signs in to that one, and a guest invitation puts a guest on it with no account (its key works once, within 2 days). Whoever runs the network adds a Tailscale access token in StudioSync's Settings > Advanced (one per network) and presses **Set up the tags** once; Settings > Studio > **Use <network> for this studio** records which network a studio uses.
 
 | OS | Install | CLI |
@@ -148,13 +144,6 @@ Each studio has its own Tailscale network (account); everyone in it signs in to 
   account or sign in for them. macOS asks to **add VPN configurations** (and, for the standalone package, to allow a
   system extension): both must be allowed.
 - **Check:** `tailscale status` lists the others' computers, and `tailscale ping <name>` answers.
-- **Hosting Live**: nothing to do. The NINJAM server ships with StudioSync and the first computer to connect runs it
-  (`tools/ninjam-server/README.md`). Windows or macOS may ask once whether to let it accept connections: allow it.
-
-Then, in REAPER: **StudioSync - Panel > Live**, pick a mode and click **Connect**; ReaNINJAM opens on the master track
-with the server and name filled in, and needs one more **Connect** in its own window. macOS: the Microphone
-permission from step 2 covers it. If ReaNINJAM can't be added, it is missing from this REAPER install (Windows:
-re-run the REAPER installer with the ReaNINJAM component ticked).
 
 ## 5. Google Drive (only for Solo edit)
 

@@ -1,14 +1,7 @@
--- extras: lining a guest's file up by cross-correlation, and what happened while you were away (pure parts)
+-- extras: what happened while you were away (pure parts). (Lining a guest's SonoBus file up went with WP11.)
 package.path = "lib/?.lua;" .. package.path
 local extras = require("extras")
-
--- a click pattern, and the same pattern 7 steps later: found at 7, within ±10
-local a, b = {}, {}
-for i = 1, 200 do a[i] = (i % 23 == 0 or i % 37 == 0) and 1 or 0 end
-for i = 1, 210 do b[i] = a[i - 7] or 0 end
-assert(extras.best_lag(a, b, 10) == 7, "found the shift: " .. extras.best_lag(a, b, 10))
-assert(extras.best_lag(a, a, 10) == 0, "no shift: 0")
-assert(extras.best_lag(b, a, 10) == -7, "the other way: -7")
+assert(extras.best_lag == nil and extras.swap_in_file == nil, "the guest file's swap is gone")
 
 -- away: the others' changes and takes since then, new messages, open comments; not your own, not StudioSync's own reprints
 local since = "2026-11-10T10:00:00Z"

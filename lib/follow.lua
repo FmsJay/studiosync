@@ -618,18 +618,18 @@ function follow.choice_of(proj)
 end
 -- Pick: "" nobody, "*" everyone (whoever plays, `bars` behind), "@driver", a person's key (their active computer; `user`: one of theirs
 -- pinned), or a computer's name (the older Follow buttons and pages: that person's, pinned to it). -> words for the log, or nil and why not.
--- Real time, Jam, Time-sync and In time set "side" themselves: picking a person or nobody leaves theirs as it is.
+-- Real time mode (In time, Their time) and Jam set "side" themselves: picking a person or nobody leaves theirs as it is.
 function follow.set_choice(proj, cfg, peers, choice, user, bars)
   local key = tostring(proj)
   local function px(k) return select(2, reaper.GetProjExtState(proj, band.SECTION, k)) end
-  local managed = require("live").realtime_on(proj) or px("side before timesync") ~= "" or px("side before jam") ~= "" or px("side before their") ~= ""
+  local managed = px("side before timesync") ~= "" or px("side before jam") ~= "" or px("side before their") ~= ""
   local function clear()
     for _, k in ipairs({ "follow ", "follow person ", "follow pinned ", "follow paused " }) do reaper.DeleteExtState(band.SECTION, k .. key, false) end
     reaper.SetExtState(band.SECTION, "follow driver", "", true)
     if not managed then reaper.SetProjExtState(proj, band.SECTION, "side", "") end
   end
   if choice == "*" then
-    if managed then return nil, "Real time, Jam or Time-sync is on: you already follow whoever plays" end
+    if managed then return nil, "Real time mode or Jam is on: you already follow whoever plays" end
     local n = math.max(0, math.min(16, math.floor(tonumber(bars) or tonumber(px("side")) or 2)))
     clear()
     reaper.SetProjExtState(proj, band.SECTION, "side", tostring(n))

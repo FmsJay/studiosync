@@ -167,7 +167,7 @@ ok(await ev('document.querySelectorAll(".prtkinds input")[1].disabled'), 'a way 
 // ---- Their time's nudge ----
 await playv({});
 ok((await text('.prtheir')).includes('Your backing 120 ms later') && await ev('document.querySelector(".prtheir input").value') === '5', 'Their time: its line and nudge');
-ok((await text('.prtnotes')).includes('Bo is listening to you'), 'the lines under the switch');
+ok(await ev('!document.querySelector(".prtnotes")'), 'no SonoBus lines under the switch (WP11)');
 clear();
 await change('.prtheir input', -12);
 ok(await until(() => sentPlay((a) => a.nudge === -12)), 'the nudge sends nudge: -12');

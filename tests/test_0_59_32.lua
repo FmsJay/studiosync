@@ -1,4 +1,4 @@
--- 0.59.32's pure parts: look-alike colours (Health), every copy of the undo scripts (Health's keys check), and Their time's timing median.
+-- 0.59.32's pure parts: look-alike colours (Health), every copy of the undo scripts (Health's keys check). (Their time's timing, SonoBus's, went with WP11.)
 package.path = "lib/?.lua;" .. package.path
 reaper = setmetatable({}, { __index = function() return function() return "" end end })
 local people = require("people")
@@ -24,8 +24,4 @@ assert(#copies.Undo0 == 2 and copies.Undo0[1] == "_RSaaa" and copies.Undo0[2] ==
 assert(#copies.Undo32060 == 1 and copies.Undo32060[1] == "_RS7d3c_aaa", "the MIDI editor's")
 assert(#copies.Redo0 == 1 and copies.Redo0[1] == "_RSccc" and not copies.Redo32060, "Redo's")
 
-local L = require("latency")
-assert(L.median({}) == nil, "nothing timed")
-assert(L.median({ 0.30, 0.29, 0.31 }) == 0.30, "the middle one")
-assert(L.median({ 0.30, 0.29, 0.31, 1.9, 0.30 }) == 0.30, "a burst caught across a seek is left out")
 print("ok")

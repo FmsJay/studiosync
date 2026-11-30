@@ -53,12 +53,12 @@ assert(webpages.health_model({ rows[1] }, nil, "v", "x").worst == nil, "all fine
 
 -- ---- Play together's model --------------------------------------------------------------------------------------------------------------
 local p = webpages.play_model({ side = "2", cursor = "7", regions = { { name = "Verse", bar = "5" }, { name = "Chorus", bar = "9 beat 3" } }, due = 3.14159,
-  last = "James: start", ninjam = true })
+  last = "James: start", liveaudio = true })
 assert(p.follow == true and p.bars == 2 and p.may == true and p.why == nil and p.rt == nil, "following 2 bars behind, may start")
 assert(table.concat(p.from, "|") == "the edit cursor (bar 7)|Verse (bar 5)|Chorus (bar 9 beat 3)", "start from, as the panel says it")
-assert(p.due == 3.1 and p.last == "James: start" and p.ninjam and not p.sonobus, "the count-down, the last, what carries the sound")
+assert(p.due == 3.1 and p.last == "James: start" and p.liveaudio and p.ninjam == nil and p.sonobus == nil, "the count-down, the last, what carries the sound (SonoBus and NINJAM went with WP11)")
 p = webpages.play_model({ side = "", cursor = "1", rt = true, refusal = "only the driver starts and stops", due = -1, last = "" })
-assert(p.follow == false and p.bars == nil and p.rt and p.may == false and p.why:find("driver") and p.due == nil and p.last == nil, "off, Real time, refused, nothing due")
+assert(p.follow == false and p.bars == nil and p.rt == nil and p.may == false and p.why:find("driver") and p.due == nil and p.last == nil, "off, Real time, refused, nothing due")
 assert(webpages.bars("3") == 3 and webpages.bars(2.7) == 2 and webpages.bars(-4) == 0 and webpages.bars(99) == webpages.MAX_BARS
   and webpages.bars("x") == nil and webpages.bars(nil) == nil and webpages.bars(0 / 0) == nil, "bars: whole, clamped, or nothing")
 
@@ -85,10 +85,7 @@ webpages.action(P, cfg, b, { topic = "play", bars = 3 })
 assert(projext["P1/side"] == "", "bars while off: stays off")
 webpages.action(P, cfg, b, { topic = "play", follow = true, bars = 0 })
 assert(projext["P1/side"] == "0", "on at 0 bars")
-rt_on = true
-local said = webpages.action(P, cfg, b, { topic = "play", follow = false })
-assert(said:find("Real time mode") and said:find("Play and stop together") and projext["P1/side"] == "0", "Real time mode on: left alone (it follows at 0)")
-rt_on = false
+local said -- (SonoBus's Real time mode, which held Follow at 0 bars, went with WP11)
 
 -- Play, Record, Stop together: from a region or the cursor, with the page's count-in, click and lag; refused as the Song page's are
 markers = { { rgn = false, pos = 1, name = "a marker" }, { rgn = true, pos = 20, name = "Verse" }, { rgn = true, pos = 40, name = "" } }
@@ -153,7 +150,7 @@ webpages.action(P, cfg, b, { topic = "play", want = true })
 projext["P1/side"], ext[band.SECTION .. "/together P1"] = "1", "James: start from bar 3"
 webpages.tick(P, cfg, b, publish, { mode = "driver", driver = "James" }, clock)
 local pj = pubs[#pubs]
-assert(pj[1] == "play" and pj[2].follow and pj[2].bars == 1 and pj[2].may and pj[2].from[2] == "Verse (bar 11)" and pj[2].last:find("bar 3") and pj[2].ninjam and pj[2].liveaudio, "Play together: " .. band.json_encode(pj[2]))
+assert(pj[1] == "play" and pj[2].follow and pj[2].bars == 1 and pj[2].may and pj[2].from[2] == "Verse (bar 11)" and pj[2].last:find("bar 3") and pj[2].ninjam == nil and pj[2].liveaudio, "Play together: " .. band.json_encode(pj[2]))
 webpages.tick(P, cfg, b, publish, { mode = "driver", driver = "Andie" }, clock + webpages.PLAY_EVERY)
 assert(pubs[#pubs][2].may == false and pubs[#pubs][2].why:find("driver"), "who may, from webui's presence build")
 

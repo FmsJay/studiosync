@@ -303,7 +303,7 @@ local watched = false -- someone has the web UI's Song page open: the view and c
 -- save in between was mapped though still behind. Round 4 review, 0.59.49)
 if sync.begin_loading then sync.begin_loading(proj) else sync.loading[tostring(proj)] = true end
 local claims_at = -math.huge -- when our claims on gone tracks were last looked for (sync.drop_gone_claims)
-local rt_at = 0 -- when Real time mode's sends were last matched to what's armed
+local rt_at = 0 -- when the once-a-second work last ran
 local mirror_took = 0 -- how long the last full look took
 local mirror_cc, mirror_at, mirror_due = -1, -math.huge, false -- the project's change count at the last full look, and when
 
@@ -687,20 +687,7 @@ function P.joins(t)
     end
   end
 end
-function P.live_clips(t)
-  local s, can, who, driver, others, alone, my_can, now, rooms = t.s, t.can, t.who, t.driver, t.others, t.alone, t.my_can, t.now, t.rooms
-  -- live (ReaNINJAM synced mode): received clips land as placeholders until the real takes replace them
-  local live_dir = select(2, reaper.GetProjExtState(proj, band.SECTION, "live_dir"))
-  if live_dir == "" and reaper.GetProjectName(proj) ~= "" then live_dir = reaper.GetProjectPathEx(proj):gsub("\\", "/") .. "/bandsync_live" end -- set up by hand: the usual place
-  -- (not while producing: they're heard live, and a play-through's clips have no take to replace them, so the next pass plays them twice over)
-  if live_dir ~= "" and live.fx(proj, false) and not require("producer").who(proj) and reaper.GetExtState(band.SECTION, "produced by " .. tostring(proj)) == "" then
-    live.note_clips(proj, live_dir) -- when each clip arrived, so only takes recorded then replace it
-    local added, retired = live.place_clips(proj, live_dir), live.retire(proj)
-    if added + retired > 0 then reaper.Undo_OnStateChange2(proj, "StudioSync: live placeholders"); t.redraw = true end -- one undo point, only when something changed
-    if added > 0 then band.log(added .. " live clip(s) placed as placeholders") end
-    if retired > 0 then band.log(retired .. " placeholder(s) replaced by the real takes") end
-  end
-
+function P.live_clips(t) -- (ReaNINJAM's session clips went with WP11; live MIDI's placeholders retire in lib/livemidi.lua)
   lap("joins, live clips")
 end
 function P.save_drive(t)
@@ -850,10 +837,7 @@ function P.status(t)
     editing = require("presence").editing(proj), view = (followed or watched) and require("presence").view(proj) or nil, ping = require("presence").my_ping(proj),
     last_track = reaper.GetExtState(band.SECTION, "last_track " .. tostring(proj)), last_at = tonumber(reaper.GetExtState(band.SECTION, "last_at " .. tostring(proj))),
     follow = reaper.GetExtState(band.SECTION, "follow " .. tostring(proj)), follow_driver = reaper.GetExtState(band.SECTION, "follow driver") ~= "" or nil,
-    listen = reaper.GetExtState(band.SECTION, "listen " .. tostring(proj)),
-    produce = require("producer").who(proj), produce_via = require("producer").who(proj) and require("producer").via(proj) or nil, stamping = reaper.GetExtState(band.SECTION, "stamping " .. tostring(proj)) ~= "" or nil,
-    produce_ctl = require("producer").who(proj) and require("producer").ctl(proj) or nil, measure = require("latency").asking(proj),
-    lets = require("producer").lets_for(proj) } -- (whoever produces me may start and stop my transport: their panel shows its buttons)
+  } -- (SonoBus's Solo, the producer's seat and Their time's timing went with WP11: listen, produce, stamping, measure, lets)
   do local okh, h = pcall(function() return require("hub").status_part(cfg, b) end); info.hub = okh and h or nil end -- (since, link, handed on, roles held: lib/hub.lua. James, rt)
   do local okc, c = pcall(require("hops").cpu_now); info.cpu = okc and c or nil end -- (how busy, in tens: who a track's FX can be offloaded to, lib/hops.lua. James, rt)
   do local okx, x = pcall(require("livex").status_part, proj); if okx and x then info.net, info.lrtt, info.scpu, info.lmix = x.net, x.lrtt, x.scpu, x.lmix end end -- (who mixes while shared CPU runs: lib/livex.lua, rt-sonox)
@@ -873,20 +857,8 @@ function P.status(t)
   if (followed or watched) and not info.playing then info.cursor = math.floor(reaper.GetCursorPositionEx(proj) * 1000 + 0.5) / 1000 end -- (followers' cursors go here: lib/presence.lua)
   info.dawview = require("dawview").watching() or nil -- (a page here shows the Song page: bandmates send their view and cursor meanwhile)
   info.watch = require("dawview").watched_user() -- (whose view that page follows: they send it over the link meanwhile. lib/follow.lua, rt-follow)
-  -- (what live audio you're in, for the little icons on your card: Real time mode or Time-sync, and the call. James, 0.59.8)
-  info.live = live.realtime_on(proj) and "rt" or (live.ninjam_master(proj) and select(2, reaper.GetProjExtState(proj, band.SECTION, "live_mode")) ~= "jam" and "ts")
-    or (require("streams").in_time_on(proj) and "ts") or nil -- (Home's built-in In time: rt-audit §2)
-  info.call = select(2, reaper.GetProjExtState(proj, band.SECTION, "call")) == "1" and (live.sonobus_online(proj)) or nil
-  do
-    local sm, si = live.fx(proj, false, live.SONOBUS)
-    info.rt = sm and not reaper.TrackFX_GetOffline(sm, si) or nil
-    if info.rt then -- (which SonoBus group, and who you can't hear: lib/hear.lua hear.check, on their computers)
-      local g, who = reaper.GetExtState(band.SECTION, "rt group " .. tostring(proj)), reaper.GetExtState(band.SECTION, "rt silent who " .. tostring(proj))
-      if g ~= "" then info.rt = g end
-      if who ~= "" then info.rt_silent = who end
-    end
-  end
-  if info.listen == "" then info.listen = nil end
+  -- (what live audio you're in, for the little icon on your card: In time, built in. James, 0.59.8; rt-audit §2)
+  info.live = require("streams").in_time_on(proj) and "ts" or nil
   -- (every field, keys sorted: a hand-made list missed the mix, who you produce and how, so followers got those 15 s late; and no holdings,
   -- which only the old take sync filled. Round 1 review, 0.59.45)
   -- (over the link alone while it reaches everyone here, the file every 30 s then: lib/presence.lua put_status. James, rt)
@@ -937,7 +909,6 @@ local fired, seen_ev, quick_at = {}, {}, 0
 -- The newest cue wins: an older one (a second copy arriving through the regular poll, say) is ignored.
 local cue_at = -math.huge
 local together_take -- (this tab's recording was started together, so a stop together may end it)
-local produce_lag, stamp_seen -- (producing someone: how far behind this pass really runs; the stream's start already acted on)
 local in_time -- (Parts play "In time": { lead, lag } while you play along one interval behind someone's take. lib/streams.lua in_time_lag)
 -- Whose play, pause and stop this tab follows: "follow <proj>" holds a name, "follow driver" (kept) means whoever drives. Real time mode's
 -- side by side follows everyone. (lib/presence.lua moves the view along too.)
@@ -962,26 +933,8 @@ local function take_cue(ev)
     if lag then ev.lag = lag end
   end
   if not ev or (ev.id and fired[ev.id]) or (not ev.remote and (ev.at or 0) < cue_at) then return end
-  if ev.remote then -- a producer starting or stopping someone's transport (lib/producer.lua): only theirs, with their say-so
-    if not require("producer").remote_ok(ev, cfg.user, require("producer").lets_for(proj), reaper.GetExtState(band.SECTION, "produced by " .. key), together.now()) then return end
-    -- (from where they asked, however late it arrived: a take starts where it was meant to. Fired as it lands, not at their clock's moment, and it
-    -- doesn't hold back the band's own cues: a producer whose clock ran ahead made this one wait, and everything after it. Review, 0.58.45)
-    ev.behind, ev.at = true, math.min(tonumber(ev.at) or together.now(), together.now())
-    if ev.rec then -- (nothing armed: REAPER's Record Warning box comes up and holds every script, this one too, until someone answers. Mac, 0.58.45)
-      local armed = false
-      for i = 0, reaper.CountTracks(proj) - 1 do armed = armed or require("live").armed(reaper.GetTrack(proj, i)) end
-      if not armed then
-        if ev.id then fired[ev.id] = true end
-        return band.log(tostring(ev.lead) .. " asked to record you, but nothing is armed here: arm a track, and they can press Record again")
-      end
-    end
-    if ev.loop then -- (their loop comes with it: lib/producer.lua producer.remote)
-      if type(ev.loop) == "table" and tonumber(ev.loop[1]) and tonumber(ev.loop[2]) then
-        reaper.GetSet_LoopTimeRange2(proj, true, true, tonumber(ev.loop[1]), tonumber(ev.loop[2]), false)
-        reaper.GetSetRepeatEx(proj, 1)
-      end
-    elseif ev.loop == false then reaper.GetSetRepeatEx(proj, 0) end
-    transport = ev
+  if ev.remote then -- (a producer's press on someone's transport: the producer's seat went with WP11, so an older one's is ignored)
+    if ev.id then fired[ev.id] = true end
     return
   elseif ev.follow and not side_bars() and not follows(ev.lead) then return end
   if ev.type == "start" and not ev.follow then together.apply_loop(proj, ev.loop) end -- (Play together: the leader's loop and repeat. rt-edits)
@@ -1088,12 +1041,12 @@ local function follow_file(now)
   if b.room == "main" then band.set_project_file(cfg.root, b.song, (f:gsub("\\", "/"))) end
   band.log("'" .. b.song .. "' is saved as " .. f:gsub("\\", "/"):match("[^/]*$") .. " now: that file syncs from here on")
 end
--- A project just opened (not this Live sync reloaded): its live audio starts off. ReaNINJAM came back with it, windows up and connecting,
--- and SonoBus would join by itself (James, 0.59.8). "live began <tab>" lasts this REAPER session, and goes when the tab closes.
+-- A project just opened (not this Live sync reloaded): an old project's SonoBus or ReaNINJAM (from before WP11) is taken out, as they came
+-- back with it, connecting (James, 0.59.8). "live began <tab>" lasts this REAPER session, and goes when the tab closes.
 if reload_proj ~= proj and reaper.GetExtState(band.SECTION, "live began " .. tostring(proj)) == "" then -- (a reload for an update carries on as it was)
   reaper.SetExtState(band.SECTION, "live began " .. tostring(proj), "1", false)
   local ok, was = pcall(live.all_off, proj)
-  if ok and was then band.log("SonoBus and ReaNINJAM start off when a project opens: Real time mode, Time-sync and the SonoBus call are off (the studio's own live audio isn't). Switch them on on Home and in Chat > Call") end
+  if ok and was then band.log("this project's old SonoBus or ReaNINJAM was taken out: the studio's own live audio replaced them") end
 end
 reaper.SetExtState(band.SECTION, "live began " .. tostring(proj), "1", false)
 local plugins_looked -- (when bandmates' plug-in lists were last looked at: tick_body)
@@ -1126,7 +1079,6 @@ local live_handlers = {
   jam = function(d) require("jam").on_msg(cfg, b, d) end,
   jam_end = function(d) require("jam").on_end(d) end,
   jam_hear = function(d) require("jam").on_hear(cfg, b, d) end, -- (a bandmate with Jam on: runs go to them, from the start of one going. rt-p12)
-  produce_rec = function(d) require("producer").on_rec(d) end, -- (the one you produce started or ended a take: the duck at once. rt-p12)
   double = function(d) require("double").on_msg(cfg, b, d) end, -- (a bandmate's full-quality copy: the jam's anchor, what they added. lib/double.lua, rt-double)
   -- (where a bandmate punches in and their pre-roll, shown on this timeline till their recording ends: lib/streams.lua on_punch. James, rt)
   punch = function(d) require("streams").on_punch(proj, cfg, b, d) end,
@@ -1295,25 +1247,12 @@ local function tick_body() -- returns true to keep going
   if not transport and reaper.time_precise() - quick_at > quick_every then
     quick_at = reaper.time_precise()
     take_cue(quick_transport())
-    local producing = require("producer").who(proj)
-    if not transport and producing and require("producer").via(proj) == "stamp" then -- (the stream says it's started before the shared folder can)
-      local st = require("stamp").status()
-      if not st.active then stamp_seen = nil
-      elseif not stamp_seen then
-        local cue = require("producer").fast_cue(st, stamp_seen, producing, together.now(), require("producer").lag(proj), reaper.GetPlayStateEx(proj) & 1 == 1)
-        stamp_seen = st.count
-        if cue then transport, cue_at = cue, cue.at end
-      end
-    end
   end
   lap("cue check")
   if transport then
     local tnow = together.now()
     local theirs = transport.lead and transport.lead ~= cfg.user
-    local behind = transport.follow and theirs and require("producer").behind(proj, transport.lead)
-    if behind then -- (a lag this computer chose; a stop comes as far behind as the pass really was)
-      transport.behind, transport.lag = true, transport.type == "stop" and math.max(behind, produce_lag or 0) or behind
-    elseif not transport.lag_set then -- (In time: one interval behind a take you follow, its stop as far behind. Asked once per cue)
+    if not transport.lag_set then -- (In time: one interval behind a take you follow, its stop as far behind. Asked once per cue)
       local s = require("streams")
       local lag
       lag, in_time = s.in_time_lag(transport, cfg.user, s.mode(), together.bars_after(proj, transport.pos or 0, s.bars()), in_time)
@@ -1361,7 +1300,6 @@ local function tick_body() -- returns true to keep going
         end
       else
         local _, from = together.plan(transport, cfg.user, tnow) -- a few ms (or seconds) late: as far in as time has gone
-        if transport.behind then produce_lag = tnow - (transport.at or tnow) end
         if reaper.GetPlayStateEx(proj) ~= 0 then reaper.OnStopButtonEx(proj) end
         reaper.SetEditCurPos2(proj, from, false, false)
         if transport.click and (transport.countin or 0) > 0 then click_until(transport.pos or from) end
@@ -1460,16 +1398,9 @@ local function tick_body() -- returns true to keep going
   -- (a long take: the 15 s status write is in poll, which waits while recording, so after 45 s the others read you as gone and took full
   -- control mid-take. Review, 0.58.92)
   lap("transport")
-  -- Real time mode: only what's armed feeds SonoBus (lib/live.lua rt_sends), checked about once a second
-  if now - rt_at > 1 then
+  if now - rt_at > 1 then -- (about once a second)
     rt_at = now
-    local ok, e = pcall(require("hear").answer_listeners, proj, cfg, b)
-    if not ok then band.log("listen: " .. tostring(e)) end
-    band.try("hear.watch_silence", require("hear").watch_silence, proj, cfg, require("presence").peers(cfg, b.song, b.room), now)
-    band.try("hear.check", require("hear").check, proj, cfg, require("presence").peers(cfg, b.song, b.room), now)
-    band.try("live.rt_sends", live.rt_sends, proj); band.try("live.join_check", live.join_check, proj); band.try("sync.follow_claims", sync.follow_claims, proj, cfg, b.song, b.room)
-    local okp, ep = pcall(require("producer").tick, proj, cfg, b, require("presence").peers(cfg, b.song, b.room))
-    if not okp then band.log("producer: " .. tostring(ep)) end
+    band.try("sync.follow_claims", sync.follow_claims, proj, cfg, b.song, b.room)
   end
   -- live MIDI view (lib/livemidi.lua): our notes go out as we play them; bandmates' show up as they play theirs
   if reaper.EnumProjects(-1) == proj then livemidi.send_tick(proj, cfg, b, st & 4 ~= 0) end -- (input goes to the tab in front)
@@ -1484,7 +1415,6 @@ local function tick_body() -- returns true to keep going
   if (tonumber(media_placed) or 0) > 0 then last = -math.huge end
   band.try("jam.tick", require("jam").tick, proj, cfg, b, reaper.EnumProjects(-1) == proj) -- (Jam: ours out while playing, bandmates' an interval late. lib/jam.lua, rt-jam)
   band.try("double.tick", require("double").tick, proj, cfg, b, reaper.EnumProjects(-1) == proj) -- (each part kept in full quality, landed at the jam's stop. lib/double.lua, rt-double)
-  band.try("producer.rec_tick", require("producer").rec_tick, proj, cfg, b) -- (a take starting or ending, told at once to whoever produces you. rt-p12)
   lap("listen, midi view")
   local every = reaper.GetPlayStateEx(proj) & 1 == 1 and 2 -- playing: a pass can stall REAPER ~0.5 s (seen on the laptop)
     or (lagbars or now - stopped_at < 8 or require("bgrender").waiting() or require("prints").waiting()) and 0.5 or 2 -- side by side, just after a recording, or with a print on its way: look often

@@ -1,4 +1,4 @@
--- SonoBus's extras rebuilt on the studio's own live audio (rt-sonox, James 2026-11-20: "rebuild the useful ones on built-in audio"), and who
+-- The extras rebuilt on the studio's own live audio (rt-sonox, James 2026-11-20: "rebuild the useful ones on built-in audio"), and who
 -- mixes the live audio while shared CPU runs (James: the hub's live mix goes to the best-connected computer "only when on shared cpu mode").
 --  - Solo: only one bandmate in your ears, through the cue mix the extension already has (their Talk and Play muted for everyone else, here
 --    only; the hub's mix takes the same mutes with each listener's request). Not kept: it ends with REAPER, or when they leave.
@@ -7,7 +7,6 @@
 --    shared clock) carries the transport; the delay is StudioSync's live mix on your master (lib/hear.lua, never sent: mirror.live_fx).
 --  - A guest without Tailscale: a REAPER guest by invitation, reached through the connection without Tailscale (lib/nat.lua: NAT links,
 --    the studio hub's relay), with every guest limit as before (lib/removal.lua's end date and projects, never a hub, never anyone's shared CPU).
---  - Produce: lib/producer.lua's "live" route (no SonoBus, no stamps): their takes stream on your grid (lib/streams.lua), Talk stays live.
 --  - The live mix's host while shared CPU (lib/hops.lua offloads) runs anywhere in the room: wired over Wi-Fi, the lowest round trip to the
 --    others, CPU headroom by the `cpu` every computer already publishes; never a guest or a computer handed on. The same answer on every
 --    computer from the same status files; the one mixing now keeps it unless another is clearly better. Otherwise the song's hub (lib/hub.lua).
@@ -188,19 +187,13 @@ livex.THEIR_TIP = "Your backing plays later by how late the others reach you, so
   "transport goes together (Play together, on the shared clock). Measured all the time from the studio's live audio: the soloed bandmate, else " ..
   "whoever plays an armed track, else the latest. For playing along to them: they hear you a round trip late, as the network makes it, so " ..
   "lead/follow works, everyone-at-once doesn't (In time does that). What you record lands this much late on your grid (move it earlier by " ..
-  "the delay, or record in My time). The metronome isn't delayed."
+  "the delay). The metronome isn't delayed."
 
 -- ---- Real time ways on Home ------------------------------------------------------------------------------------------------------------
--- The ways Home offers: SonoBus's only without the studio's own live audio (or while one is still on and has no built-in twin); the built-in
--- ones (`builtin = true`) only with it. Pure.
-function livex.offered(kinds, builtin, now)
-  local twin, out = {}, {}
-  for _, k in ipairs(kinds) do if k.builtin then twin[k[1]] = true end end
-  for _, k in ipairs(kinds) do
-    if k.builtin then if builtin then out[#out + 1] = k end
-    elseif k.sonobus and builtin then if now == k[1] and not twin[k[1]] then out[#out + 1] = k end
-    else out[#out + 1] = k end
-  end
+-- The ways the Play page offers: the ones on the studio's own live audio (`builtin = true`) only with it. Pure.
+function livex.offered(kinds, builtin)
+  local out = {}
+  for _, k in ipairs(kinds) do if builtin or not k.builtin then out[#out + 1] = k end end
   return out
 end
 

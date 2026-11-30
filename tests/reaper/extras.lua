@@ -59,20 +59,6 @@ local ok, err = pcall(function()
   local ddir = extras.stems(proj, cfg, b, true)
   check(ddir == nil and reaper.TrackFX_GetEnabled(reaper.GetTrack(proj, 0), 0), "dry: the effects were off for the render, and are back on after")
 
-  -- ---- a singer's own file, 0.137 s later than what came over SonoBus: lined up to within a sample at 8 kHz
-  local a, bpath = root .. "/stream.wav", root .. "/own.wav"
-  reaper.RecursiveCreateDirectory(root, 0)
-  wav(a, 4, 0); wav(bpath, 4, 0.137)
-  local tr = reaper.GetTrack(proj, 0)
-  local item = reaper.AddMediaItemToTrack(tr)
-  reaper.SetMediaItemInfo_Value(item, "D_POSITION", 5)
-  reaper.SetMediaItemInfo_Value(item, "D_LENGTH", 4)
-  local tk = reaper.AddTakeToMediaItem(item)
-  reaper.SetMediaItemTake_Source(tk, reaper.PCM_Source_CreateFromFile(a))
-  local off, why = extras.swap_in_file(item, bpath)
-  check(off and math.abs(off - 0.137) < 0.0015, string.format("their own file lines up: %.4f s into it (0.137 expected) %s", tonumber(off) or -1, tostring(why or "")))
-  check(reaper.CountTakes(item) == 2 and reaper.GetActiveTake(item) ~= tk, "it's a new take, and the one playing")
-
   -- ---- credits: who started tracks and made changes, from the history
   local function watch() for _ = 1, 10 do mirror.watch(proj, cfg, song, room, { can = function() return true end, mode = "open" }); if not mirror.more then break end end end
   watch()

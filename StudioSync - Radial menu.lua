@@ -14,9 +14,8 @@ local proj = reaper.EnumProjects(-1)
 local b = band.binding(proj)
 if not b then return band.msg("This project isn't shared with your studio yet, so this menu has nothing to do here.\n\nShare it, or open one of the studio's projects: StudioSync's window > Studio > Projects.") end
 
-local live = require("live")
 local driving = require("sync").driver(cfg, b.song, b.room, band.read_json(band.session_path(cfg, b.song))) == cfg.user
-local rt = live.realtime_on(proj) or live.ninjam_master(proj) or require("streams").in_time_on(proj) -- (Real time mode in any of its ways, Time-sync too: 0.59.8; In time, built in: rt-audit)
+local rt = require("streams").in_time_on(proj) or require("livex").their_on(proj) -- (Real time mode in either of its ways: In time, built-in Their time)
 -- where a ping goes: the timeline under the mouse as the menu opens (SWS), else the edit cursor
 local ping_pos = reaper.BR_PositionAtMouseCursor and reaper.BR_PositionAtMouseCursor(true) or -1
 if ping_pos < 0 then ping_pos = reaper.GetCursorPositionEx(proj) end

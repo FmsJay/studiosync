@@ -200,7 +200,7 @@ ok(await until(() => sent((a) => a.act === '@update') && sent((a) => a.act === '
 await ev('ssTabs.go("health/hear"); 1');
 await sleep(150);
 const hear = () => ev('[...document.querySelectorAll(".hhearlist li")].map((l) => l.textContent).join(" | ")');
-ok((await hear()).includes('SonoBus'), 'Can’t hear?: the SonoBus half without the studio’s own live audio');
+ok(!(await hear()).includes('SonoBus') && (await hear()).includes('Wired internet'), 'Can’t hear?: no SonoBus half (gone with WP11)');
 await push({ topics: { health: Object.assign({}, HEALTH, { builtin: true }) } });
 ok(!(await hear()).includes('SonoBus') && (await hear()).includes('Wired internet'), 'and without it when the studio’s own live audio runs');
 await ev('ssTabs.go("health/feedback"); 1');

@@ -1,6 +1,6 @@
 -- The extras a band asks for around the work itself (research of other tools and what their users ask for, 0.58.47): stems for
 -- whoever mixes, two mixes compared at matched loudness, a credits draft, a stage for each project, and what happened while you were
--- away. And a guest's own full-quality recording swapped in for what came over SonoBus, lined up by ear (cross-correlation).
+-- away. (A guest's own recording swapped in for what came over SonoBus went with WP11.)
 local band = require("band")
 local recap = require("recap")
 local extras = {}
@@ -225,78 +225,6 @@ function extras.away_seen(b)
   local a = away[b.song .. "/" .. b.room]
   if a and a.now then reaper.SetExtState(band.SECTION, "last here " .. b.song .. "/" .. b.room, a.now, true) end
   away[b.song .. "/" .. b.room] = {}
-end
-
--- ---------------------------------------------------------------- a guest's full-quality file
--- What came over SonoBus is compressed and late; the guest's own recording (SonoBus can record on their side, or any recorder) is the
--- real thing. Picked, it's added to the selected item as a new take, lined up with what's there by cross-correlation: first of the two
--- loudness envelopes (10 ms steps, up to 3 s either way), then of the sound itself at 8 kHz around that (to a sample at that rate).
--- Envelope, then fine: the whole search on raw samples would take minutes in Lua. -> seconds the file was moved by, or nil + why.
-local function samples(take, from, secs, rate)
-  local acc = reaper.CreateTakeAudioAccessor(take)
-  local n = math.floor(secs * rate)
-  local buf = reaper.new_array(n)
-  buf.clear() -- (a new array isn't zeroed, and nothing is written past the take's end: leftover memory read as sound. Linux test, 0.58.78)
-  reaper.GetAudioAccessorSamples(acc, rate, 1, from, n, buf)
-  reaper.DestroyAudioAccessor(acc)
-  return buf.table()
-end
-local function envelope(s, step)
-  local e = {}
-  for i = 1, #s - step + 1, step do
-    local sum = 0
-    for j = i, i + step - 1 do sum = sum + s[j] * s[j] end
-    e[#e + 1] = math.sqrt(sum / step)
-  end
-  return e
-end
--- The shift of b against a (in steps) where they match best, within `range` steps either way. Pure.
-function extras.best_lag(a, b, range, from, to)
-  local best, best_lag = -math.huge, 0
-  from, to = from or -range, to or range
-  for lag = from, to do
-    local sum, n = 0, 0
-    for i = 1, #a do
-      local j = i + lag
-      if j >= 1 and j <= #b then sum = sum + a[i] * b[j]; n = n + 1 end
-    end
-    local score = n > 0 and sum / n or -math.huge
-    if score > best then best, best_lag = score, lag end
-  end
-  return best_lag
-end
-function extras.swap_in_file(item, path)
-  local stream = reaper.GetActiveTake(item)
-  if not stream or reaper.TakeIsMIDI(stream) then return nil, "Select the guest's recorded item (audio) first." end
-  local src = reaper.PCM_Source_CreateFromFile(path)
-  if not src then return nil, "Couldn't read that file." end
-  local take = reaper.AddTakeToMediaItem(item)
-  band.set_take_source(take, src)
-  reaper.GetSetMediaItemTakeInfo_String(take, "P_NAME", "full quality: " .. path:match("[^/\\]+$"), true)
-  local item_len = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
-  local len = math.min(item_len, 30)
-  -- (a take is only read within its item: the search reads 6 s past it, so the item is that long while it reads, and back after)
-  reaper.SetMediaItemInfo_Value(item, "D_LENGTH", len + 6)
-  -- envelopes at 100 per second: the stream's first `len` s, the file's from 3 s before to 3 s after
-  local rate = 8000
-  local a = envelope(samples(stream, 0, len, rate), 80)
-  reaper.SetMediaItemTakeInfo_Value(take, "D_STARTOFFS", -3) -- (to read the file from 3 s "before" the item: silence where there's none)
-  local b = envelope(samples(take, 0, len + 6, rate), 80)
-  local coarse = extras.best_lag(a, b, 300, 0, 600) - 300 -- (b starts 3 s early: lag 300 there is no shift)
-  -- fine, at 8 kHz, within 20 ms of it, over the item's loudest second (the opening may be silence)
-  local loud, at = -1, 0
-  for i = 1, #a - 100 do if a[i] > loud then loud, at = a[i], (i - 1) / 100 end end
-  local start = math.max(0, math.min(at, len - 2))
-  local fa = samples(stream, start, 2, rate)
-  local off = coarse / 100 -- (the file's time at the item's start: both read through takes, so in the item's own time)
-  reaper.SetMediaItemTakeInfo_Value(take, "D_STARTOFFS", off - 0.02)
-  local fb = samples(take, start, 2.04, rate)
-  off = off - 0.02 + extras.best_lag(fa, fb, 160, 0, 320) / rate
-  reaper.SetMediaItemTakeInfo_Value(take, "D_STARTOFFS", off)
-  reaper.SetMediaItemInfo_Value(item, "D_LENGTH", item_len)
-  reaper.SetActiveTake(take)
-  reaper.UpdateItemInProject(item)
-  return off
 end
 
 -- ---------------------------------------------------------------- stems in from anywhere

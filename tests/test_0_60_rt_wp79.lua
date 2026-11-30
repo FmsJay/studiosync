@@ -201,39 +201,12 @@ do
     "Open writes the note to ExtState, and Home builds it from there")
 end
 
--- ---- WP9: the SonoBus and NINJAM UI is gone, and old settings still load -------------------------------------------------------------------------
-for _, gone in ipairs({ "lib/page_play.lua", "lib/page_hear.lua" }) do assert(not io.open(gone, "rb"), gone .. " went with the panel (WP11)") end
+-- ---- WP9, then WP11: SonoBus and NINJAM are gone altogether (tests/test_0_60_rt_wp11.lua section 6: old settings still load) --------------------
+for _, gone in ipairs({ "lib/page_play.lua", "lib/page_hear.lua", "lib/sonobus.lua", "lib/guest.lua", "lib/timesync.lua" }) do assert(not io.open(gone, "rb"), gone .. " is gone (WP11)") end
 assert(not src("lib/groups.lua"):find("set_sonobus_server", 1, true) and not src("lib/live.lua"):find("function live.toggle_click", 1, true)
-  and not src("lib/services.lua"):find("function services.stop_ninjam", 1, true) and not src("lib/guest.lua"):find("function guest.line_up", 1, true),
-  "what only those controls reached is gone")
--- kept: what live audio, Time-sync's connect and the radial menu still use
-package.loaded.timesync, package.loaded.rtmode = nil, nil
-package.loaded.live = { ninjam_master = function() return true end, fx = function() return nil end }
-local pp = require("timesync") -- (Time-sync's connect, moved out of the panel's page_play: WP11)
-assert(type(pp.connect) == "function" and type(pp.time_sync) == "function" and type(pp.bars_behind) == "function" and type(pp.reset_server) == "function"
-  and pp.section_together == nil, "lib/timesync.lua keeps Time-sync's connect, no UI")
-pp.init({ proj = function() return "P1" end, same_room_on = function() return false end, set_same_room = function() end })
-for _, v in ipairs({ "listen", "jam", "sonobus", "SonoBus" }) do -- (the old mode radio's values, or anything else left in live_mode)
-  pext.live_mode = v
-  local ok, on = pcall(pp.time_sync_on)
-  assert(ok and not on, "live_mode " .. v .. ": not Time-sync, no error")
-end
-pext.live_mode = "synced"
-assert(pp.time_sync_on(), "Time-sync still reads as on")
-package.loaded.livex = package.loaded.livex or { THEIR_TIP = "" }
-local ph = require("rtmode")
-assert(type(ph.set_their_time) == "function" and type(ph.their_time_on) == "function", "My time / Their time moved to lib/rtmode.lua")
--- a band.json still naming SonoBus: its private server (a leftover or a bad value) is read without error, the secret live audio needs kept
-package.loaded.groups = nil
-local groups = require("groups")
-groups.trusted = function() return { sonobus_server = "sonobus", sonobus = "s3cret" } end
-assert(groups.sonobus_server("C:/Chilio") == nil, "a leftover 'sonobus' value: ignored")
-groups.trusted = function() return { sonobus_server = "james-main.tail1.ts.net:10999" } end
-assert(groups.sonobus_server("C:/Chilio") == "james-main.tail1.ts.net", "a real one is still read (SonoBus left on until it's turned off)")
-assert(type(groups.sonobus_secret) == "function", "the studio's SonoBus secret stays: live audio's password comes from it")
+  and not src("lib/services.lua"):find("function services.stop_ninjam", 1, true), "what only those controls reached is gone")
 -- the Play/Jam setting and SonoBus's buffer settings left in ExtState: harmless
 ext["BandSync/rt buffer"], ext["BandSync/rt quality"], ext["BandSync/show play"] = "sonobus", "sonobus", "1"
 assert(pcall(weblobby.build, cfg, T), "the lobby builds with SonoBus's leftovers in ExtState")
-assert(require("sonobus").use_buffer, "lib/sonobus.lua stays: setup.sonobus still uses it")
 
 print("ok: rt-wp79 (WP7 Projects leftovers through the panel's calls, remote refused; WP9 SonoBus/NINJAM UI gone, old settings load)")

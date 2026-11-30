@@ -246,7 +246,6 @@ function liveaudio.apply(st)
       if math.abs((tonumber(p.gain) or 1) - g) > 0.005 or (p.mute == true) ~= m then reaper.StudioSync_LiveAudioPeerSet(peer, g, m and 1 or 0) end
       local pg = liveaudio.play_gain(mix[name] or mix[peer], s)
       if (liveaudio.ducks[peer] or liveaudio.ducks[name] or -math.huge) > reaper.time_precise() then pg = 0 end -- (rt-share: their share's sound carries it; by computer, rt-p11)
-      if name == ext("duck play") then pg = 0 end -- (producing them: their take streams on your grid instead. lib/producer.lua, rt-sonox)
       if can_play and math.abs((tonumber(p.play_gain) or 1) - pg) > 0.005 then reaper.StudioSync_LiveAudioPeerPlay(peer, pg) end
       local f, c = liveaudio.bounds(bufs[name])
       if can_buf and (tonumber(p.floor_ms) ~= f or tonumber(p.ceiling_ms) ~= c) then reaper.StudioSync_LiveAudioPeerBuffer(peer, f, c) end

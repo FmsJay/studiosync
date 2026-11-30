@@ -275,7 +275,7 @@ function streams.bars() return math.max(1, math.min(16, math.floor(tonumber(reap
 -- timesync"), so turning it off, or reopening the project (live.all_off), puts them back.
 local function px(proj, k) return select(2, reaper.GetProjExtState(proj, band.SECTION, k)) end
 function streams.in_time_on(proj)
-  return streams.mode() == "in_time" and px(proj, "side") ~= "" and px(proj, "side before timesync") ~= "" and not require("live").ninjam_master(proj)
+  return streams.mode() == "in_time" and px(proj, "side") ~= "" and px(proj, "side before timesync") ~= ""
 end
 function streams.set_in_time(proj, on)
   if on then

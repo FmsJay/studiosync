@@ -14,10 +14,10 @@ local function json_of(root)
 end
 
 -- The studio's settings that reach outside it (James's review, 0.58.87: any member could rewrite band.json): where alerts go, the call link,
--- the private live-audio server, the studio's Tailscale network and Sync only through Tailscale. Taken from band.json only when Syncthing says
+-- the studio's Tailscale network and Sync only through Tailscale (SonoBus's private server, "sonobus_server", went with WP11: a leftover is ignored). Taken from band.json only when Syncthing says
 -- the owner's or an admin's computer wrote it (lib/trust.lua); one from anyone else leaves the last trusted values standing (ExtState "trusted
 -- settings <root>", kept). Syncthing not saying yet, or a studio from before owners: band.json as it is, as before. Read at most every 5 s.
-local SETTINGS = { "alerts", "alerts_server", "call", "sonobus_server", "tailnet", "tailscale_only", "colours", "debug", "updates", -- ("updates": lib/fromfolder.lua, 0.59.25)
+local SETTINGS = { "alerts", "alerts_server", "call", "tailnet", "tailscale_only", "colours", "debug", "updates", -- ("updates": lib/fromfolder.lua, 0.59.25)
   "print_hops", -- ("print_hops": chained prints, lib/prints.lua hops_cap. James, 0.59.49)
   "direct", -- ("direct": the direct link, lib/direct.lua enabled; on unless false. James, 0.60.0-rt)
   "live_audio", -- ("live_audio": live audio over the link, lib/liveaudio.lua; off unless true. James, rt)
@@ -109,7 +109,8 @@ function groups.may_remove(root, by, target)
   return r == "admin" and t == "member"
 end
 
--- The studio's SonoBus secret (band.json `sonobus`): the live audio's password is worked out from it (lib/live.lua sonobus_group). Made by the
+-- The studio's secret (band.json `sonobus`, its first use's name, kept so old studios keep theirs): the studio's own live audio, the direct link,
+-- the connection without Tailscale and the web UI's keys are worked out from it (lib/liveaudio.lua, lib/direct.lua, lib/nat.lua). Made by the
 -- owner's computer once (groups.tick), and made again when someone is taken out (lib/removal.lua), so what they knew stops working.
 function groups.sonobus_secret(root)
   local j = json_of(root)
@@ -167,17 +168,6 @@ end
 function groups.edit(root, change, quiet) return save(root, change, nil, quiet) ~= false end -- (lib/alerts.lua's channel)
 -- (band.json or roles.json that came over the direct link: read and checked again now, not in up to 5 s. lib/signed.lua, rt-linkfirst)
 function groups.forget_trusted(root) seen[root], trusted_at[root] = nil, nil end
--- Private live audio (research of other tools, 0.58.53: SonoBus's audio isn't encrypted, and its public server introduces everyone). One
--- member keeps SonoBus's own app open, which has a connection server built in (port 10999); everyone's SonoBus joins through that computer's
--- Tailscale name, so the band finds each other by Tailscale addresses and the audio goes inside Tailscale's encryption. band.json
--- "sonobus_server" = "<name>:<port>". -> host, port; or nil (SonoBus's public server). Pure but for the read.
-function groups.server_ok(s) return type(s) == "string" and s:match("^[%w%.%-]+:%d+$") ~= nil end
-function groups.sonobus_server(root)
-  local s = groups.trusted(root).sonobus_server
-  if not groups.server_ok(s) then return nil end
-  local host, port = s:match("^(.+):(%d+)$")
-  return host, tonumber(port)
-end
 -- The Tailscale network the studio's Tailscale features use (band.json "tailnet": { name, suffix }): set from the computer that sets one of
 -- them up (a guest invitation, private live audio, the listening page). -> it, or nil. Pure but for the read.
 function groups.tailnet(root)
@@ -416,11 +406,11 @@ function groups.tick(now)
   end
   local me = reaper.GetExtState(band.SECTION, "user")
   for _, g in ipairs(band.bands()) do
-    -- (the owner's computer gives a studio from before 0.58.52 its SonoBus secret: only the owner, so two computers can't make two)
+    -- (the owner's computer gives a studio from before 0.58.52 its secret: only the owner, so two computers can't make two)
     if me ~= "" and groups.role(g.root, me) == "owner" and not groups.sonobus_secret(g.root) and not groups.is_old(g.root) then
       -- (said only when made: skipped while nothing is verified, it was said every removal tick. Round 4 review, 0.59.49)
       if groups.new_sonobus_secret(g.root) then
-        band.log(g.name .. "'s live audio has a password of its own now (everyone's SonoBus picks it up the next time Real time mode connects)")
+        band.log(g.name .. "'s live audio has a password of its own now (live audio picks it up the next time it connects)")
       end
     elseif me ~= "" and not backfilled[g.root] and not groups.is_old(g.root) and not reaper.file_exists(g.root .. "/_band/roles.json")
         and groups.role(g.root, me) == "owner" and not require("trust").held(g.root) then

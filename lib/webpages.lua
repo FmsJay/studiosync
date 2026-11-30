@@ -87,9 +87,9 @@ function webpages.feedback_of(f)
   if not title then return nil, text end
   return kind, title, text
 end
--- st: { side (ProjExtState "side": "" off, else bars behind), rt (Real time mode on), refusal (why this user may not start or stop, or nil),
+-- st: { side (ProjExtState "side": "" off, else bars behind), refusal (why this user may not start or stop, or nil),
 -- cursor (the edit cursor's bar), regions = { { name, bar } }, due (seconds to a start, or nil), last (the last start or stop, in words),
--- ninjam, sonobus, liveaudio (the studio's own live audio runs here), mate (the bandmate this tab follows, "" nobody), paused (following them is paused), seen (what you see of them),
+-- liveaudio (the studio's own live audio runs here), mate (the bandmate this tab follows, "" nobody), paused (following them is paused), seen (what you see of them),
 -- choice (the one Follow: "" nobody, "*" everyone, "@driver", a person's key), people ({ { key, users, active } }: lib/follow.lua people), pinned (the
 -- computer you picked of theirs, "" their active one), state (follow state: "waiting" | "live" | "paused" | "slow" | ""), norec (play along when they record),
 -- line (what following is, in words: follow.words) }.
@@ -99,9 +99,9 @@ function webpages.play_model(st)
   local from = { "the edit cursor (bar " .. tostring(st.cursor) .. ")" }
   for _, r in ipairs(st.regions or {}) do from[#from + 1] = tostring(r.name) .. " (bar " .. tostring(r.bar) .. ")" end
   local on = type(st.side) == "string" and st.side ~= ""
-  return { follow = on, bars = on and tonumber(st.side) or nil, rt = st.rt and true or nil, may = not st.refusal, why = st.refusal, from = from,
+  return { follow = on, bars = on and tonumber(st.side) or nil, may = not st.refusal, why = st.refusal, from = from,
     due = st.due and st.due > 0 and math.floor(st.due * 10 + 0.5) / 10 or nil, last = st.last ~= "" and st.last or nil,
-    ninjam = st.ninjam and true or nil, sonobus = st.sonobus and true or nil, liveaudio = st.liveaudio and true or nil,
+    liveaudio = st.liveaudio and true or nil,
     mate = (st.mate or "") ~= "" and st.mate or nil, paused = st.paused and true or nil, seen = (st.seen or "") ~= "" and st.seen or nil,
     choice = st.choice or "", people = st.people or {}, pinned = (st.pinned or "") ~= "" and st.pinned or nil, state = (st.state or "") ~= "" and st.state or nil,
     norec = st.norec and true or nil, line = st.line,
@@ -110,27 +110,20 @@ function webpages.play_model(st)
     rtm = st.rtm, la = st.la, mic = st.mic, said = st.said }
 end
 -- ---- How we play (rt-play2, WP4 of docs/rt/rt-parity.md): Real time mode's switch and ways, Their time's nudge ------------------------
--- Only what the studio's own live audio carries (decision D2: SonoBus's and NINJAM's controls aren't ported): Their time (built in) and In
--- time; a SonoBus way still on shows, so it can be turned off. o: { kind (rtmode.kind), choosing (the switch went on with no way picked),
--- offered (livex.offered(rtmode.KINDS, ...)), b (a studio project), no_ts (no Tailscale: In time can't carry), bars (In time's bars behind),
--- their = { line, nudge } while built-in Their time is on, silent, trouble, listeners (the panel's lines under the switch) }. Pure.
--- -> { on, kind, choosing, kinds = { { id, label, tip, off } }, their = { line, nudge, max }, notes = { words } }
+-- The built-in ways: Their time (the studio's own live audio) and In time (SonoBus and NINJAM went with WP11). o: { kind (rtmode.kind),
+-- choosing (the switch went on with no way picked), offered (livex.offered(rtmode.KINDS, ...)), b (a studio project), no_ts (no Tailscale: In
+-- time can't carry), bars (In time's bars behind), their = { line, nudge } while built-in Their time is on }. Pure.
+-- -> { on, kind, choosing, kinds = { { id, label, tip, off } }, their = { line, nudge, max } }
 function webpages.rt_model(o)
   local kinds = {}
   for _, k in ipairs(o.offered or {}) do
-    if not k.sonobus or k[1] == o.kind then
-      local no_ts = k[1] == "intime" and o.no_ts
-      kinds[#kinds + 1] = { id = k[1], label = k[2], sonobus = k.sonobus or nil,
-        off = (k[1] == "intime" and (not o.b or no_ts) and o.kind ~= k[1]) or (k.sonobus and o.kind ~= k[1]) or nil,
-        tip = no_ts and "In time goes over the direct link, which needs the studio's private network (Tailscale): ask whoever runs the studio for a guest invitation. Health shows it."
-          or tostring(k[3] or ""):format(string.format("%d bar%s", o.bars or 1, (o.bars or 1) == 1 and "" or "s")) }
-    end
+    local no_ts = k[1] == "intime" and o.no_ts
+    kinds[#kinds + 1] = { id = k[1], label = k[2], off = (k[1] == "intime" and (not o.b or no_ts) and o.kind ~= k[1]) or nil,
+      tip = no_ts and "In time goes over the direct link, which needs the studio's private network (Tailscale): ask whoever runs the studio for a guest invitation. Health shows it."
+        or tostring(k[3] or ""):format(string.format("%d bar%s", o.bars or 1, (o.bars or 1) == 1 and "" or "s")) }
   end
-  local notes = {}
-  local lines = { o.silent, o.trouble, (o.listeners or "") ~= "" and (o.listeners .. " is listening to you") or nil }
-  for i = 1, 3 do if type(lines[i]) == "string" and lines[i] ~= "" then notes[#notes + 1] = lines[i] end end
   return { on = o.kind ~= nil or nil, kind = o.kind, choosing = (o.choosing and not o.kind) or nil, kinds = kinds,
-    their = o.their and { line = o.their.line, nudge = o.their.nudge, max = require("livex").NUDGE } or nil, notes = #notes > 0 and notes or nil }
+    their = o.their and { line = o.their.line, nudge = o.their.nudge, max = require("livex").NUDGE } or nil }
 end
 -- A number of bars from a page: whole, 0..MAX_BARS; nil when it isn't one.
 function webpages.bars(v)
@@ -165,14 +158,14 @@ local function play_state(proj, cfg, b, who)
   local multi, label = false, nil
   for _, p in ipairs(people) do if p.key == choice then multi, label = #p.users > 1, p.label end end
   local side, state, seen = select(2, reaper.GetProjExtState(proj, band.SECTION, "side")), reaper.GetExtState(band.SECTION, "follow state " .. key), reaper.GetExtState(band.SECTION, "follow seen " .. key)
-  return { side = side, rt = live.realtime_on(proj),
+  return { side = side,
     refusal = require("dawview").transport_refusal(cfg, b, who), cursor = together.bar_of(reaper.GetCursorPositionEx(proj)), regions = regions,
     due = due and due - together.now() or nil, last = reaper.GetExtState(band.SECTION, "together " .. tostring(proj)),
-    ninjam = live.fx(proj, false) ~= nil, sonobus = live.fx(proj, false, live.SONOBUS) ~= nil, liveaudio = live.builtin_audio(cfg.root),
+    liveaudio = live.builtin_audio(cfg.root),
     mate = reaper.GetExtState(band.SECTION, "follow " .. tostring(proj)), seen = reaper.GetExtState(band.SECTION, "follow seen " .. tostring(proj)),
     paused = reaper.GetExtState(band.SECTION, "follow paused " .. tostring(proj)) ~= "",
     choice = choice, people = people, pinned = reaper.GetExtState(band.SECTION, "follow pinned " .. key), state = state, norec = not follow.records_along(),
-    line = follow.words({ choice = choice, state = state, seen = seen, computer = computer, multi = multi, label = label, rt = live.realtime_on(proj), bars = tonumber(side) }) }
+    line = follow.words({ choice = choice, state = state, seen = seen, computer = computer, multi = multi, label = label, bars = tonumber(side) }) }
 end
 -- rt-play2: what the Play page's How we play shows, read from the same modules the panel's Home reads. Into st (play_state's).
 local function play_more(st, proj, cfg, b)
@@ -181,11 +174,9 @@ local function play_more(st, proj, cfg, b)
   local kind, builtin = rt.kind(), live.builtin_audio(cfg.root)
   local okt, ts = pcall(function() return require("services").tailscale_up() end)
   local pk = tostring(proj)
-  st.rtm = webpages.rt_model({ kind = kind, choosing = S.choosing, offered = livex.offered(rt.KINDS, builtin, kind), b = b ~= nil, no_ts = b ~= nil and not (okt and ts),
+  st.rtm = webpages.rt_model({ kind = kind, choosing = S.choosing, offered = livex.offered(rt.KINDS, builtin), b = b ~= nil, no_ts = b ~= nil and not (okt and ts),
     bars = require("streams").bars(), their = kind == "their" and livex.their_on(proj) and { line = livex.their_line(band.ext_json(band.SECTION, "their measured " .. pk),
-      require("hear").delay(proj), livex.nudge(proj)), nudge = livex.nudge(proj) } or nil,
-    silent = reaper.GetExtState(band.SECTION, "rt silent " .. pk), trouble = reaper.GetExtState(band.SECTION, "rt trouble " .. pk),
-    listeners = reaper.GetExtState(band.SECTION, "listeners " .. pk) })
+      require("hear").delay(proj), livex.nudge(proj)), nudge = livex.nudge(proj) } or nil })
   st.la = require("webcall").la_model()
   for _, r in ipairs(require("websettings").ROWS) do -- (the talk mic: Settings' own row, so the page picks through its checks)
     if r.id == "talk_input" then
@@ -269,8 +260,6 @@ function webpages.action(proj, cfg, b, a)
   end
   if a.resume then S.at.play = -math.huge; reaper.DeleteExtState(band.SECTION, "follow paused " .. tostring(proj), false); return end
   if a.follow ~= nil or a.bars ~= nil then
-    -- (Real time mode is following at 0 bars: changed here, it would quietly switch Real time off. As the panel's, greyed out then)
-    if require("live").realtime_on(proj) then return "the web page's Play and stop together was left as it is: Real time mode is on (Home)" end
     local side = select(2, reaper.GetProjExtState(proj, band.SECTION, "side"))
     local on = a.follow == true or (a.follow == nil and side ~= "")
     reaper.SetProjExtState(proj, band.SECTION, "side", on and tostring(webpages.bars(a.bars) or tonumber(side) or 2) or "")
@@ -312,7 +301,7 @@ function webpages.play_action(proj, cfg, b, a, here)
     local function ts() local ok, up = pcall(function() return require("services").tailscale_up() end); return ok and up end
     local want = key == "rt_kind" and a.rt_kind or (a.rt == true and (not builtin and "intime" or true)) or (a.rt == false and "" or nil)
     if want == nil or (want ~= true and want ~= "" and want ~= "intime" and want ~= "their") then return said("Real time mode: not a way the web page offers", true) end
-    if want == "their" and not builtin then return said("Their time on the web page needs the studio's own live audio (SonoBus's is the panel's)", true) end
+    if want == "their" and not builtin then return said("Their time needs the studio's own live audio (Settings > Studio)", true) end
     if want == "intime" and rt.kind() ~= "intime" and not ts() then return said("In time goes over the direct link, which needs the studio's Tailscale: Health shows it", true) end
     if want == true then -- (the switch: the way picked last, as the panel's)
       if rt.switch(true) == "choose" then S.choosing = true; return said("Real time mode: pick a way") end

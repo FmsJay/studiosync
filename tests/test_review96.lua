@@ -1,5 +1,5 @@
 -- 0.58.96's fixes from the full review (lupa or Lua 5.4, from the repo root): deleting your copy keeps a song's inbox, a guest let in
--- again loses their guest mark, and a listener is seen from any script.
+-- again loses their guest mark. (A SonoBus listener, seen from any script, went with WP11.)
 package.path = "lib/?.lua;" .. package.path
 local ext = {}
 reaper = setmetatable({
@@ -31,12 +31,4 @@ local removal = require("removal")
 removal.let_in("R", "ABCDEFG-XXXX")
 assert(#removed == 1 and removed[1] == "guest ABCDEFG.json" and marks["Kim.json"], "the guest's mark goes, nobody else's: " .. table.concat(removed, ", "))
 
--- someone listening: seen from the panel's own Lua as well as Live sync's
-package.loaded.band = { SECTION = "BandSync" }
-package.loaded.hear = nil
-local hear = require("hear")
-local P = {}
-assert(not hear.has_listeners(P), "nobody yet")
-ext["listeners " .. tostring(P)] = "1"
-assert(hear.has_listeners(P), "Live sync said someone listens: Solo off in the panel leaves SonoBus on")
 print("ok")
