@@ -139,7 +139,8 @@ end
 do
   assert(webroute.rule("home", false) == "run" and webroute.rule("profile", false) == "run" and webroute.rule("invite", false) == "run" and webroute.rule("nav", false) == "run", "the Studio tab's topics run with no project")
   assert(webroute.rule("settings", false) == "run", "Settings answers with no project (rt-uifix1)")
-  assert(webroute.rule("daw", false) == "project" and webroute.rule("chat", false) == "project" and webroute.rule("health", false) == "project", "a project's topics need one")
+  assert(webroute.rule("daw", false) == "project" and webroute.rule("health", false) == "project", "a project's topics need one")
+  assert(webroute.rule("chat", false) == "run", "Chat answers with no project: the studio's chat (rt-c6)")
   assert(webroute.rule("daw", true) == "run", "with Live sync running they run")
   assert(webroute.rule("nope", false) == "unknown" and webroute.rule(nil, false) == "unknown" and webroute.rule(5, true) == "unknown", "anything else is unknown")
   settings = { acted = {}, ticks = 0 }
@@ -191,7 +192,7 @@ do
   assert(t.env and t.presence and t.home and t.lobby, "env, presence, home and lobby published")
   assert(t.settings == '{"user":"James-Main"}' and settings.ticks == 1, "Settings built too (it knows by itself whether a page shows it)")
   local env = band.json_decode(t.env)
-  assert(env.front and env.front.project == nil and not env.front.shared and env.front.name == "Untitled 3.rpp" and env.studio == nil, "env: what's in front, no project, not shared, no studio (Chat needs Live sync)")
+  assert(env.front and env.front.project == nil and not env.front.shared and env.front.name == "Untitled 3.rpp" and env.studio == "Chilio", "env: what's in front, no project, not shared, the studio shown (Chat shows its chat: rt-c6)")
   assert(#env.studios == 2 and env.studios[1].role == "owner", "your studios in env")
   assert(t.presence == '{"claims":[],"people":[]}', "presence: nobody (the last Live sync's project goes from the page)")
   local n = #published

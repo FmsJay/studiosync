@@ -17,6 +17,8 @@ header { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bott
 .sspill.rec { background: color-mix(in srgb, var(--rec) 18%, transparent); color: var(--rec); }
 .sspill.follow { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue); }
 .sspill.wait { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+/* (View only: <driver> is in control, on every tab: rt-c6) */
+.conn.ssviewonly { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
 header button { padding: 4px 9px; }
 .ssico { min-width: 30px; }
 .ssloadnote { padding: 6px 16px; background: color-mix(in srgb, var(--warn) 16%, var(--panel)); border-bottom: 1px solid var(--line); font-size: 13px; }

@@ -255,9 +255,9 @@ ok(!(await ev('"win" in document.body.dataset')) && await ev('[...document.query
 await open(REMOTE);
 ok(await ev('ssEnv.where') === 'remote' && await ev('document.getElementById("dock").hidden'), 'another device: no window buttons');
 ok(await tabsShown() === 'Studio,Session,Project,Chat,History,Plug-ins,Health,Settings', 'its tabs (' + await tabsShown() + ')');
-ok(await okSubs('plugins') === 'project,pack' && await okSubs('settings') === 'you' && await okSubs('health') === 'checks', 'only what works from there: no Try or Find, Settings > You only, Health\'s checks');
+ok(await okSubs('plugins') === 'project,try,pack' && await okSubs('settings') === 'you' && await okSubs('health') === 'checks', 'only what works from there: no Find (Try a bandmate\'s shows its knobs there since rt-c6), Settings > You only, Health\'s checks');
 ok(await ev('document.getElementById("ssmenu").hidden'), 'no menu where nothing in it would work');
-await ev('ssTabs.go("plugins/try"); 1');
+await ev('ssTabs.go("plugins/find"); 1');
 await sleep(100);
 ok(await route() === 'plugins/project', 'a sub-tab that can\'t work there isn\'t opened');
 

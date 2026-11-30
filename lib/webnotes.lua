@@ -106,6 +106,13 @@ function webnotes.model(proj, cfg, b)
         buttons = { btn("allow", "Allow", "Your computer and your licence: they hear it live until Live sync stops. Only audio, MIDI and its settings travel."),
           btn("deny", "Deny", "Nothing loads here, and they're told no.") } })
     end
+    -- (a watcher asks for control of the window you share: the sharer's page has its own Allow / Deny in its Video section, this puts the ask
+    -- on every page's strip too. The answer goes the way the panel's bar's did: ExtState "share answer", lib/webcall.lua asks_tick. rt-c6)
+    local okw, webcall = pcall(require, "webcall")
+    for _, q in ipairs(okw and webcall.ctl_asks(reaper.time_precise()) or {}) do
+      add({ kind = "ctl", id = q.call, text = string.format("%s asks to control the window you're sharing", tostring(q.user):sub(1, 64)),
+        buttons = { btn("yes", "Allow", "Inside the shared window only. You take it back by moving your mouse, or Ctrl+Alt+Esc."), btn("no", "Deny", "They're told no.") } })
+    end
     for _, q in ipairs(m.waiting) do add({ kind = "claimwait", id = tostring(q.to) .. ":" .. tostring(q.what), text = string.format("Asked %s for %s: your edit waits for their answer", tostring(q.to), tostring(q.what)), till = q.till }) end
   end
   for _, d in ipairs(tools.join_list()) do -- (Autostart's list: lib/tools.lua join_tick)
@@ -179,11 +186,11 @@ end
 
 -- What a page may answer, by note kind (anything else is refused before any model call).
 webnotes.ANSWERS = { ["local"] = { yes = true, no = true }, claim = { release = true, keep = true }, try = { allow = true, deny = true },
-  join = { let = true, guest = true, skip = true }, suggest = { accept = true, decline = true }, suggestwait = { withdraw = true },
+  join = { let = true, guest = true, skip = true }, ctl = { yes = true, no = true }, suggest = { accept = true, decline = true }, suggestwait = { withdraw = true },
   putback = { ok = true, claim = true, mine = true }, print = { ok = true, retry = true }, double = { press = true },
   copied = { room = true, look = true, mine = true }, undo = { undo = true, redo = true },
   leave = { start = true, ["Start sync"] = true, ["Stop waiting"] = true, Cancel = true, ["Close this project"] = true, ["Quit REAPER"] = true, Stay = true } }
-local NEEDS_SONG = { ["local"] = true, claim = true, try = true, suggest = true, suggestwait = true, putback = true, undo = true, leave = true }
+local NEEDS_SONG = { ["local"] = true, claim = true, try = true, ctl = true, suggest = true, suggestwait = true, putback = true, undo = true, leave = true }
 
 -- A page's answer { kind, id, answer, sure }. here: StudioSync_WebUIPollHere said it's this computer's page. -> words for the log, or nil.
 function webnotes.action(proj, cfg, b, a, here)
@@ -202,6 +209,14 @@ function webnotes.action(proj, cfg, b, a, here)
     local hoptry, token = require("hoptry"), math.tointeger(tonumber(id))
     if not token then return nil end
     return ans == "allow" and hoptry.allow(token) or hoptry.refuse(cfg, token) or "That ask has gone (they stopped asking)."
+  elseif kind == "ctl" then -- (only an ask still shown: the sharer's page acts on the answer, lib/webui/call.js)
+    for _, q in ipairs(require("webcall").ctl_asks(reaper.time_precise())) do
+      if q.call == id then
+        band.set_ext_json(band.SECTION, "share answer", { call = id, yes = ans == "yes" }, false)
+        return nil
+      end
+    end
+    return "the web page's answer: that ask for control has gone"
   elseif kind == "join" then
     if tools.join_answer(id, ans) then return nil end -- (let_in logs what it did)
     return "the web page's join answer: that ask has gone"

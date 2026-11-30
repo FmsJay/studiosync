@@ -1,5 +1,5 @@
-// The pop-out limit (rt-uifix1, docs/rt/rt-uifix1.md): the shell refuses a window once four other pages of this browser are open (each page
-// keeps one event stream and Chromium allows six connections to a host and a sixth page hangs), and says why; one closed makes room again. Pages are counted over
+// The pop-out limit (rt-uifix1, docs/rt/rt-uifix1.md): without Web Locks (no shared stream, rt-c6) the shell refuses a window once four other
+// pages of this browser are open (each page keeps one event stream and Chromium allows six connections to a host and a sixth page hangs), and says why; one closed makes room again. Pages are counted over
 // a BroadcastChannel (lib/webui/tabs.js), so the others are iframes of this page: the same channel, the same real page files.
 //   node tests/rt_uifix1_browser.mjs         (not part of tests/run.py: it needs Chrome or Edge; prints "ok" last, or FAIL and a non-zero exit)
 import http from 'node:http';
@@ -118,6 +118,9 @@ const PROJECT = { engine: true, topics: { env: { v: 1, studio: 'Chilio', front: 
 const NOPROJECT = { engine: false, topics: { env: { v: 1 }, presence: null } };
 
 // ---- a browser on this computer, a project open ---------------------------------------------------------------------------------------------
+// (since rt-c6 a browser's pages share one event stream where Web Locks are, and the limit is seven pages: tests/rt_c6_browser.mjs. This
+// checks the five-page limit that still holds without them, every frame of every page with no navigator.locks)
+await cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'try { Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined, configurable: true }); } catch (e) {}' });
 state = { engine: false, topics: {} };
 await open(LOCAL);
 await push(PROJECT);

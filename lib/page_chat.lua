@@ -200,7 +200,7 @@ local function add(cfg, b, kind, v, sc, name)
   end
   if dm then return end -- (no phone alert, no API event: the studio's alert channel reaches everyone's phone)
   if kind == "msgs" and type(v.text) == "string" then
-    pcall(require("alerts").send, cfg, "chat", "StudioSync: " .. tostring(b.song), cfg.user .. ": " .. v.text)
+    pcall(require("alerts").send, cfg, "chat", "StudioSync: " .. tostring(b and b.song or "Studio"), cfg.user .. ": " .. v.text) -- (no project: the studio's chat, rt-c6)
     pcall(require("api").event, "chat", { text = v.text, song = b.song, user = cfg.user })
   end
 end
@@ -517,6 +517,10 @@ function chat.web_action(cfg, b, a, here)
     if not chat.scope_ok(cfg, sc) then return "the web page wrote to a conversation that isn't yours, or isn't there: nothing done" end
     if a.want == sc then conv_want[sc] = reaper.time_precise() + 30; web_dirty = true end
   elseif not chat.SCOPE_OK[sc] then sc = "song" end
+  if (sc == "song" or sc == "room") and not (b and b.song) then -- (no project open: Autostart's lobby, lib/weblobby.lua chat_action. rt-c6)
+    if a.text == nil and a.todo == nil and a.url == nil and a.file == nil and a.done == nil and a.delete == nil and a.save == nil and a.download == nil then return nil end -- (a look: nothing to say)
+    return "the web page's chat: This project and This room need a studio project open here (Studio, channels and direct messages work without one)"
+  end
   local text, todo, url = clean(a.text), clean(a.todo), clean(a.url)
   if (text or todo or url or type(a.file) == "table") and not chat.scope_ok(cfg, sc, true) then return "that channel is archived: nothing sent" end
   if a.seen == true then chat.mark_seen(cfg, b, sc) end

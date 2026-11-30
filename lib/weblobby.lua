@@ -585,8 +585,8 @@ function weblobby.action(cfg, x)
 end
 
 -- ---- Autostart: the page with no studio project in front ----------------------------------------------------------------------------------
--- -> the env topic for the lobby: what REAPER has open, no project (the project tabs hide), no studio (Chat needs Live sync for now).
-function weblobby.env(front)
+-- -> the env topic for the lobby: what REAPER has open, no project (the project tabs hide), the studio shown (cfg: Chat shows its chat, rt-c6).
+function weblobby.env(front, cfg)
   local webenv, tabs, i = require("webenv"), {}, 0
   while i < webenv.TABS_MAX do
     local p = reaper.EnumProjects(i)
@@ -602,6 +602,7 @@ function weblobby.env(front)
     studios[#studios + 1] = { name = g.name, role = okr and role or nil }
   end
   return webenv.model({ ver = band.VERSION, ext = reaper.GetExtState(band.SECTION, "menu extension"), computer = user, user = user,
+    studio = cfg and cfg.root and band.info(cfg.root).name or nil,
     health = reaper.GetExtState(band.SECTION, "sync problem") ~= "" and "red" or nil,
     front = { name = reaper.GetProjectName(front), shared = band.binding(front) ~= nil, loading = require("loadguard").busy(), tracks = reaper.CountTracks(front),
       point = front == reaper.EnumProjects(-1) and require("histhear").is_point(select(2, reaper.EnumProjects(-1))) }, -- (History's Open this point: Close it, rt-c7)
@@ -621,6 +622,29 @@ end
 -- Does Autostart answer the page now? live: the front tab's Live sync beat is fresh (band.live_here(front, 30): Live sync clears it when it
 -- stops); held: REAPER held every script a moment ago. Pure.
 function weblobby.answers(live, held) return not live and not held end
+-- ---- Chat with no project (rt-c6; rt-ui2's "Left for later"): the studio's own chat, its channels and DMs, as Live sync's lib/webui.lua builds
+-- them, without This project and This room (page_chat refuses those with no project). Studio's chat reads every project's, so it's built only
+-- while a page shows it (its "want"), as Live sync does.
+local CW = { band = -math.huge, at = -math.huge, err = nil }
+-- c: webroute's { proj, cfg, b (no song), url }; a: the chat action; here: from a page on this computer. -> words for the log, or nil.
+function weblobby.chat_action(c, a, here)
+  if a.want == "band" then CW.band = reaper.time_precise() + weblobby.LOOK_GRACE end
+  CW.at = -math.huge -- (what was just sent shows at once)
+  return require("page_chat").web_action(c.cfg, c.b, a, here)
+end
+function weblobby.chat_tick(cfg, b, publish, now)
+  local ok, e = pcall(function()
+    local chat, webui = require("page_chat"), require("webui")
+    chat.web_tick(cfg, b, publish, now, true) -- (the conversation list and unread counts, DMs and channels shown, files on their way)
+    if CW.band > now and now - CW.at >= webui.CHAT_EVERY then
+      CW.at = now
+      publish(webui.CHAT_TOPICS.band, webui.chat_model(chat.read(cfg, b, "band"), function(w) return chat.where_label(w, b, "band") end, nil, "band"))
+    end
+  end)
+  local err = not ok and tostring(e) or nil
+  if err and err ~= CW.err then band.log("the web page's chat with no project open: " .. err) end -- (once per new error, not every second)
+  CW.err = err
+end
 -- Autostart's every pass (after its hidden-renderer check). Cheap when the extension has no web UI or Live sync answers.
 function weblobby.tick()
   local webui = require("webui")
@@ -647,7 +671,7 @@ function weblobby.tick()
   end
   if now - A.at < weblobby.EVERY or not looking(now) then return end
   A.at = now
-  publish("env", weblobby.env(front))
+  publish("env", weblobby.env(front, cfg))
   publish("presence", { people = {}, claims = {} }) -- (nobody here: the last Live sync's stays in the server otherwise, and its project with it)
   local nav = require("webenv").nav_topic()
   if nav then publish("nav", nav) end
@@ -656,6 +680,7 @@ function weblobby.tick()
   require("invite").web_tick(front, cfg, b, publish, now) -- (join requests for you, Ask... and Link on the project cards)
   require("websettings").tick({ proj = front, cfg = cfg, b = b }, publish, now) -- (Settings, while a page shows it; rt-uifix1)
   require("webnotes").tick(front, cfg, nil, publish, now, true) -- (the bell and the strip with no project: join asks, a copied project, toasts. rt-notes)
+  weblobby.chat_tick(cfg, b, publish, now) -- (Chat with no project: the studio's chat, channels and DMs. rt-c6)
 end
 function weblobby._reset() L, A, info_memo, LS = { said = nil }, { last = nil, hold = -math.huge, on = false, at = -math.huge, published = {}, served = false, seen = -math.huge }, {}, nil end
 

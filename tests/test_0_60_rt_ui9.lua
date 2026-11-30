@@ -104,7 +104,7 @@ assert(ca:find("noteWords(e)", 1, true) and not ca:find("innerHTML", 1, true), "
 assert(cj:find("new BroadcastChannel('studiosync-call-' + dev", 1, true), "call.js: one channel per computer (named for its device id)")
 assert(cj:find("function holder()", 1, true) and cj:find("p.pop === 'call'", 1, true), "call.js: the page holding a call, else the call's window, else the main window")
 assert(cj:find("?pop=call", 1, true) and cj:find("ss-pop-call", 1, true) and css:find("html.ss-pop-call", 1, true), "call.js and call.css: the call's own window")
-assert(cj:find("window.ssEnv.winPop", 1, true) and cj:find("if (canPop()) bar2.append(button('Pop out'", 1, true), "call.js: Pop out in REAPER once its window opens pop-outs (rt-ui8)")
+assert(cj:find("window.ssEnv.winPop", 1, true) and cj:find("f.popB.hidden = !canPop()", 1, true), "call.js: Pop out in REAPER once its window opens pop-outs (rt-ui8; shown when it says so later too, rt-c6)")
 assert(cj:find("t: 'la', k:", 1, true) and cj:find("getElementById('sspill')", 1, true) and css:find(".sscall", 1, true), "call.js: the top bar's live audio buttons, after the status pill")
 assert(cj:find("if (qs.get('pop') === 'share')", 1, true), "call.js: rt-share's ?pop=share kept")
 assert(ch ~= "", "chat.css there")

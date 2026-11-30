@@ -225,7 +225,8 @@ ok(await visible('.sstoast') && await text('.sstoast') === 'from a computer whos
 // ---- the REAPER window's strip counts them -------------------------------------------------------------------------------------------------
 await push({ topics: { notes: { notes: NOTES, undo: true } } });
 const words = await ev('ssShell.words()');
-ok(words.words.includes(ANSWERABLE + ' notes need you') && words.count >= ANSWERABLE, 'the strip’s words: “' + words.words + '”');
+// (since rt-c6 it names the first one in its own words, and how many more)
+ok(words.words.includes(NOTES[0].text + ' (+' + (ANSWERABLE - 1) + ' more)') && words.count >= ANSWERABLE, 'the strip’s words: “' + words.words + '”');
 
 // ---- no project: no Undo or Sync and exit; the notes that need none still show ------------------------------------------------------------------
 await push({ engine: false, topics: { env: { v: 1, studio: 'Chilio' }, presence: null, notes: { notes: [NOTES[4]] } } });

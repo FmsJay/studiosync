@@ -240,7 +240,7 @@ ok(await ev('ssTabs.canPop("plugins/project") && ssTabs.canPop("plugins/find") &
 
 // ---- another device: read only --------------------------------------------------------------------------------------------------------------
 await open(REMOTE + '#plugins/project');
-ok(await okSubs('plugins') === 'project,pack', 'another device: This project and the pack only');
+ok(await okSubs('plugins') === 'project,try,pack', 'another device: This project, Try a bandmate\'s (its knobs only, rt-c6) and the pack');
 ok(await vis('.tfrows .tfrow') === 4 && await vis('.tfro') >= 1 && (await text('.tfro')).includes('Read only here'), 'the rows, read only, saying where it’s done');
 ok(await vis('.tfapply') === 0 && await vis('.tfset') === 0 && await vis('.tfrm') === 0 && await vis('.tffolder') === 0 && await vis('.tfmake') === 0, 'no Apply, Set, Remove, folder or Make a map');
 ok(await ev('document.querySelector(".tfdfrom").disabled && document.querySelector(".tfdto").disabled'), 'the drum map choices are shown but can’t change');
