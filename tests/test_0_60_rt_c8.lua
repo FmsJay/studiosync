@@ -49,7 +49,7 @@ local cfg = { root = ROOT, user = "James" }
 local edir = ROOT .. "/Song/rooms/main/events"
 local idir = "H/direct/sid/Song/rooms/main/events"
 assert(direct.inbox_dir(cfg, edir) == idir, "the room's inbox")
-local id = "Bee-20261129-120000Z-00001-0001"
+local id = "Bee-" .. os.date("!%Y%m%d-%H%M%S", os.time()) .. "Z-00001-0001" -- (now: prune drops an event id over a day old, so a fixed date failed from the next day on)
 local good = { type = "obj", obj = "track", id = id, user = "Bee", time = "2026-11-29T12:00:00Z", oid = "T-1", rev = 1, state = "TRACK" }
 
 -- 1. read_event
