@@ -1,4 +1,4 @@
-version 0.66.11
+version 0.66.12
 StudioSync - Autostart.lua	27734	c3d43f46a3b461c7
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	32728	4829ad6e9c90bb01
@@ -32,7 +32,7 @@ lib/ai.lua	42190	f17610a7e660e9bd
 lib/alerts.lua	4596	ae1d213e1d8bdda3
 lib/api.lua	7417	dfb073705ab490d3
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	134137	f590cdb896f495ba
+lib/band.lua	134137	5833831cca48aaf9
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -149,7 +149,7 @@ lib/suggest.lua	19101	df5df56c922c509c
 lib/sync.lua	166034	c9c55cf4e69dc4e7
 lib/theme.lua	8224	c3d2e15f74d0d441
 lib/together.lua	16159	405347bba08c97a5
-lib/tools.lua	58722	7177eb44f90c904b
+lib/tools.lua	58857	c382fbbd8d90f805
 lib/trim.lua	14640	7d84a47b10a91cb8
 lib/trust.lua	32764	0cdc71b9f06b073c
 lib/uiopen.lua	3172	06e8c3fa9fea4fcd
@@ -207,7 +207,7 @@ sha256 592445f49e6d03eb026072e996532cae7813c5192d9959e6f8366906593bfc74 lib/ai.l
 sha256 1bc102cb6cdb7f56514688d27665c4bbeae82ceb8c735337684f67dfb9f3a8d9 lib/alerts.lua
 sha256 c928a94f333dc30fb0531dedf0805f7a634e012d2b5350187fbd59d152413211 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 0f0c818ea5f7393e9f25a15db2b26e1fbb7e34a224e3b4c22a0512bc59f44b05 lib/band.lua
+sha256 8b1dec3b28d7d545457857ce9a9d6f15b30337a6dfdb58bec9aaaef39662e845 lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
@@ -324,7 +324,7 @@ sha256 2c017e7fe32cf9fb29cc5bdfddbe77af91b8188f70ceaeb33c17eac6893596a4 lib/sugg
 sha256 5dd0dd31b190ac8ae0adebbdcd8f4dbeede47415a7d06b297dacdb93f2637143 lib/sync.lua
 sha256 0008b8d3c4fddda5aeeec15a443fe294c8c89e68e1a0407680b90bf0687b3313 lib/theme.lua
 sha256 66e6998ed7dd4bf46464525e9f275afbb004b77a8a9cc8b6fbb57165bba3ed67 lib/together.lua
-sha256 263e0e25e40d49eac77b691059a394e0d9e07cc72fee8f1f47387b3a92960b66 lib/tools.lua
+sha256 6c12f6fa9100d13cd682688c0c1dbc4f509db1163473029ca8283eb4886b8db2 lib/tools.lua
 sha256 42e2d95fe369f6bc8eb72be154caed10b2c067ecf5f39c598b13bd53c7f2da15 lib/trim.lua
 sha256 171287fa97fbdc82dd6561bca6f00a9dc4eb5b144711d504839e05d5a5b77848 lib/trust.lua
 sha256 b49131e4b7f348aed7e0591395efbbc56245d46117fad2165c54a392f9d4e44b lib/uiopen.lua
