@@ -79,35 +79,4 @@ function grants.health_words(cfg, b)
   return "Admins only in '" .. b.room .. "': " .. table.concat(list, ", ") .. (#list == 1 and " edits" or " edit") .. " here too (given by an admin, this room only)"
 end
 
--- The panel's part of Who controls, in Admins only: who has a grant (owner and admins: x takes it back) and Let edit for whoever's here.
--- people: the names to offer (who's here). Called inside the panel's own pcall.
-function grants.panel(ctx, ImGui, cfg, b, people, may_set)
-  local set = grants.list(cfg, b.song, b.room)
-  local list = grants.names(set)
-  ImGui.AlignTextToFramePadding(ctx)
-  ImGui.Text(ctx, #list > 0 and ("Can edit here too: " .. table.concat(list, ", ")) or "Nobody else is let edit here")
-  ImGui.SetItemTooltip(ctx, "People an owner or admin let edit in this room as an admin would. Only here, and only the project: a guest's other limits stay.")
-  if not may_set then return end
-  for _, u in ipairs(list) do
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Revoke " .. u .. "##grant") then
-      local said, why = grants.set(cfg, b.song, b.room, u, false)
-      if not said then band.msg(why) end
-    end
-  end
-  local groups, offer = require("groups"), {}
-  for _, u in ipairs(people or {}) do if u ~= cfg.user and not set[u] and not groups.may_manage(cfg.root, u) then offer[#offer + 1] = u end end
-  if #offer == 0 then return end
-  ImGui.SetNextItemWidth(ctx, 180)
-  if ImGui.BeginCombo(ctx, "##grantpick", "Let someone edit here...") then
-    for _, u in ipairs(offer) do
-      if ImGui.Selectable(ctx, u, false) then
-        local said, why = grants.set(cfg, b.song, b.room, u, true)
-        if not said then band.msg(why) end
-      end
-    end
-    ImGui.EndCombo(ctx)
-  end
-end
-
 return grants

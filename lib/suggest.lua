@@ -239,10 +239,6 @@ function suggest.notices(proj, cfg, room_dir)
   end
 end
 
--- The lines at the top of the panel. Buttons first, on the line itself: a panel docked short shows one line of this (James's PC).
--- Whether the rows just changed, so what's under them has just moved.
-function suggest.settling() return suggest.bar_at ~= nil and reaper.time_precise() - suggest.bar_at < 0.6 end
-
 -- What Accept says when nothing landed. "Try again" only when a part failed to apply (the MIDI editor open on it, say): all of it changed since,
 -- or not yours to change, gives the same answer every press. UX review, Round 3, 0.59.48. Pure.
 function suggest.none_landed(refused, failed)
@@ -277,53 +273,4 @@ function suggest.press(proj, cfg, room_dir, h, what, can, local_mix)
   end
   return false
 end
-function suggest.bar(ctx, ImGui, proj, cfg, room_dir, can, local_mix)
-  local mine, waiting = suggest.rows(room_dir, cfg.user)
-  -- Just after the list changes, its buttons wait a moment: rows come and go, and the next row's Accept slid under a mouse aimed at
-  -- another row's (Mac, 0.45.0).
-  local sig = {}
-  for _, h in ipairs(mine) do sig[#sig + 1] = h.id end
-  for _, h in ipairs(waiting) do sig[#sig + 1] = h.id end
-  sig = table.concat(sig, ",")
-  if sig ~= suggest.bar_sig then suggest.bar_sig, suggest.bar_at = sig, reaper.time_precise() end
-  ImGui.BeginDisabled(ctx, suggest.settling())
-  local now = os.date("!*t") -- (chooser.ago's)
-  local function answer_row(h)
-    ImGui.PushID(ctx, h.id)
-    if ImGui.SmallButton(ctx, "Accept") then suggest.press(proj, cfg, room_dir, h, "accept", can, local_mix) end
-    ImGui.SetItemTooltip(ctx, "It lands on your tracks as your own change and goes to the others from you. Your claim stays. " .. require("undo").key_name() .. " takes it back.")
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Decline") then suggest.press(proj, cfg, room_dir, h, "decline") end
-    ImGui.SetItemTooltip(ctx, "Your tracks stay as they are. " .. tostring(h.from) .. "'s changes are kept on their '(yours, not sent)' tracks and under Restore > Kept automation.")
-    ImGui.SameLine(ctx)
-    ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-    ImGui.TextWrapped(ctx, string.format("%s's edit touches your parts: %s (%s)", tostring(h.from), suggest.words(h), require("chooser").ago(h.time, now)))
-    ImGui.PopStyleColor(ctx)
-    ImGui.PopID(ctx)
-  end
-  if #mine == 1 then answer_row(mine[1])
-  elseif #mine > 1 then -- (several: one line, or they took a short panel's whole height, and the page with it: design review)
-    if ImGui.SmallButton(ctx, "Review##suggestions") then ImGui.OpenPopup(ctx, "suggestions") end
-    ImGui.SameLine(ctx)
-    ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-    ImGui.TextWrapped(ctx, string.format("%d edits touch your parts: they're waiting for your answer", #mine))
-    ImGui.PopStyleColor(ctx)
-    if ImGui.BeginPopup(ctx, "suggestions") then
-      for _, h in ipairs(mine) do answer_row(h) end
-      ImGui.EndPopup(ctx)
-    end
-  end
-  for _, h in ipairs(waiting) do
-    ImGui.PushID(ctx, h.id)
-    if ImGui.SmallButton(ctx, "Withdraw") then suggest.press(proj, cfg, room_dir, h, "withdraw") end
-    ImGui.SetItemTooltip(ctx, "Take the suggestion back. What you did is kept on your '(yours, not sent)' tracks and under Restore > Kept automation.")
-    ImGui.SameLine(ctx)
-    ImGui.TextWrapped(ctx, string.format("Waiting on %s: %s", tostring(h.owner), suggest.words(h)))
-    if h.grouped then ImGui.TextDisabled(ctx, suggest.FADER_TIP) end
-    ImGui.PopID(ctx)
-  end
-  ImGui.EndDisabled(ctx)
-  if suggest.note and #mine > 0 then ImGui.TextWrapped(ctx, suggest.note) end
-end
-
 return suggest

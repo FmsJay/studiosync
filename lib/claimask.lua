@@ -552,58 +552,6 @@ function claimask.tick(proj, cfg, b)
   publish(proj, b)
 end
 
--- ---- the panel's bar ---------------------------------------------------------------------------------------------------------------------
--- Asks waiting on you (Release / Keep) and yours waiting on others, for the front tab. Answers go to its Live sync (ExtState).
-function claimask.bar(ctx, ImGui, proj)
-  local u = require("undo").pending(proj) -- (StudioSync's Undo or Redo asking, lib/undo.lua: Yes goes to Live sync, No just ends it. rt-fix9)
-  if u then
-    ImGui.AlignTextToFramePadding(ctx)
-    ImGui.TextColored(ctx, 0xFFD040FF, string.format("%s (%d s)", u.text, math.max(0, (tonumber(u.till) or 0) - os.time())))
-    for _, yes in ipairs({ true, false }) do
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, yes and "Yes##undoask" or "No##undoask") then
-        if yes then reaper.SetExtState(band.SECTION, "undo answer " .. tostring(proj), band.json_encode({ id = u.id, yes = true }), false)
-        else require("undo").clear(proj) end
-      end
-    end
-  end
-  local d = claimask.big_pending(proj) -- (a look about to delete half the song's tracks or more: claimask.big_delete)
-  if d then
-    ImGui.AlignTextToFramePadding(ctx)
-    ImGui.TextColored(ctx, 0xFFD040FF, string.format("%s (%d s)", d.text, math.max(0, (tonumber(d.till) or 0) - os.time())))
-    for _, yes in ipairs({ true, false }) do
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, yes and "Yes##bigdel" or "No##bigdel") then
-        reaper.SetExtState(band.SECTION, "delete answer " .. tostring(proj), band.json_encode({ id = d.id, yes = yes }), false)
-      end
-      ImGui.SetItemTooltip(ctx, yes and "Delete them for everyone." or "Keep them: they come back here, and nothing goes to the others.")
-    end
-  end
-  local raw = reaper.GetExtState(band.SECTION, "claim asks " .. tostring(proj))
-  local m = raw ~= "" and band.json_decode(raw)
-  if type(m) ~= "table" then return end
-  local clock = os.time()
-  for _, q in ipairs(type(m.incoming) == "table" and m.incoming or {}) do
-    if type(q) == "table" and type(q.id) == "string" and (tonumber(q.till) or 0) >= clock then
-      ImGui.AlignTextToFramePadding(ctx)
-      ImGui.TextColored(ctx, 0xFFD040FF, string.format("%s wants to edit %s (%d s)", tostring(q.from), tostring(q.what), (tonumber(q.till) or clock) - clock))
-      for _, yes in ipairs({ true, false }) do
-        ImGui.SameLine(ctx)
-        if ImGui.SmallButton(ctx, (yes and "Release##ca" or "Keep##ca") .. q.id) then
-          reaper.SetExtState(band.SECTION, "claim answer " .. tostring(proj), band.json_encode({ id = q.id, yes = yes }), false)
-        end
-        ImGui.SetItemTooltip(ctx, yes and ("Let go of it: their edit goes to everyone and it's " .. tostring(q.from) .. "'s claim now.")
-          or "Keep your claim: their edit is put back on their computer.")
-      end
-    end
-  end
-  for _, a in ipairs(type(m.waiting) == "table" and m.waiting or {}) do
-    if type(a) == "table" and (tonumber(a.till) or 0) >= clock then
-      ImGui.TextDisabled(ctx, string.format("Asked %s for %s: your edit waits for their answer (%d s)", tostring(a.to), tostring(a.what), (tonumber(a.till) or clock) - clock))
-    end
-  end
-end
-
 -- (tests)
 function claimask._reset() out, inq, sent_now, published, big = {}, {}, {}, {}, {} end
 claimask._out, claimask._inq = function() return out end, function() return inq end

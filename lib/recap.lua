@@ -389,38 +389,5 @@ function recap.last(cfg, song, room)
   seen.dir, seen.at, seen.r = dir, reaper.time_precise(), recap.newest(files)
   return seen.r
 end
--- The Restore page's "Last session": the bullets, folded.
-function recap.section(ctx, ImGui, cfg, b, local_time)
-  local r = recap.last(cfg, b.song, b.room)
-  if not r then return end
-  if ImGui.CollapsingHeader(ctx, "Last session: " .. local_time(r.from) .. " (as " .. tostring(r.by) .. " saw it)##lastsession") then
-    for _, l in ipairs(recap.lines(r)) do
-      if l:sub(1, 2) == "  " then ImGui.Indent(ctx); ImGui.TextWrapped(ctx, l:sub(3)); ImGui.Unindent(ctx) else ImGui.Bullet(ctx); ImGui.TextWrapped(ctx, l) end
-    end
-  end
-end
--- Settings > Studio: "Smart take names" (band.json "smart_take_names", on unless false). `may`: owner or admin.
-function recap.names_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Smart take names")
-  local on, lanes = recap.names_on(cfg.root), recap.lanes_on(cfg.root)
-  ImGui.TextDisabled(ctx, (on and "On: a new take is named for the section under its start and who played it, \"Bridge - James - take 3\". A name someone typed is never changed."
-    or "Off: takes keep the names REAPER gives them.") .. (on and lanes and " The lane it lands in is named the same." or ""))
-  if may then
-    local ch, v = ImGui.Checkbox(ctx, "Smart take names##studiotakenames", on)
-    if ch then
-      require("groups").set_smart_take_names(cfg.root, v)
-      band().log(v and "new takes are named for their section and player again (Settings > Studio)" or "new takes keep REAPER's names from now on (Settings > Studio)")
-    end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. Sections come from the project's regions, else its markers.")
-    if on then
-      local lch, lv = ImGui.Checkbox(ctx, "Name lanes after their takes##studiolanenames", lanes)
-      if lch then
-        require("groups").set_smart_lane_names(cfg.root, lv)
-        band().log(lv and "new takes' lanes are named after them (Settings > Studio)" or "lanes keep their own names (Settings > Studio)")
-      end
-      ImGui.SetItemTooltip(ctx, "Off by default: a recording goes in the first open lane, so a lane holds different takes over time. Only a lane nobody named is changed.")
-    end
-  end
-end
 
 return recap

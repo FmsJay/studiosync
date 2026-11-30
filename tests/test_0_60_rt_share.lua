@@ -189,14 +189,8 @@ webcall.page(cfg, b, { t = "ctlask", call = "bad id!", user = "x", on = true }, 
 webcall.view_tick(0, publish, clock)
 local barl = band.json_decode(ext[band.SECTION .. "/share asks"])
 assert(#barl == 1 and barl[1].call == "1234567890abcdef" and barl[1].user == "chilio", "the bar's list: the one good ask")
--- the bar, with a stand-in ImGui: Allow writes the answer
-local clicks, texts = {}, {}
-local ImGui = { AlignTextToFramePadding = function() end, SameLine = function() end, SetItemTooltip = function() end,
-  TextColored = function(_, _, t) texts[#texts + 1] = t end, SmallButton = function(_, label) return clicks[label] == true end }
-clicks["Allow##ctlask1234567890abcdef"] = true
-webcall.bar({}, ImGui)
-assert(texts[1] == "chilio asks to control the window you're sharing", "the bar says who asks")
-assert(band.json_decode(ext[band.SECTION .. "/share answer"]).yes == true, "Allow: the answer for Live sync")
+-- a local Allow (the panel's bar wrote it until WP11): the answer for Live sync
+ext[band.SECTION .. "/share answer"] = band.json_encode({ call = "1234567890abcdef", yes = true })
 webcall.view_tick(0, publish, clock + 0.1)
 local ans = webcall.model(me, 100).answers
 assert(ans and #ans == 1 and ans[1].call == "1234567890abcdef" and ans[1].yes == true, "the page reads the answer in the model")
@@ -207,18 +201,7 @@ webcall.page(cfg, b, { t = "ctlask", call = "1234567890abcdef", user = "chilio",
 assert(#webcall.ctl_asks(clock) == 0, "the page's 'answered' takes it off")
 webcall.page(cfg, b, { t = "ctlask", call = "1234567890abcdef", user = "chilio", on = true }, 100)
 assert(#webcall.ctl_asks(clock + webcall.ASK_FOR + 0.1) == 0, "an ask the page stops renewing goes by itself")
--- who controls now, with Stop
-local stopped = 0
-R.StudioSync_RemoteControlStatus = function() return '{"sys":true,"area":true,"can":true,"on":true,"who":"chilio","why":"","cur":null}' end
-R.StudioSync_RemoteControlStop = function() stopped = stopped + 1 end
-texts, clicks = {}, { ["Stop##ctlstop"] = true }
-ext[band.SECTION .. "/share asks"] = ""
-webcall.bar({}, ImGui)
-assert(texts[1] == "chilio is controlling the window you're sharing" and stopped == 1, "the bar always says who controls, and Stop takes it back")
-R.StudioSync_RemoteControlStatus = function() return '{"on":false,"who":""}' end
-texts = {}; webcall.bar({}, ImGui)
-assert(#texts == 0, "nobody controls: nothing on the bar")
-R.StudioSync_WebUIPollHere, R.StudioSync_RemoteControlStatus, R.StudioSync_RemoteControlStop = nil, nil, nil
+R.StudioSync_WebUIPollHere = nil
 
 -- The pieces, linked: the extension's door is this computer's own page only, and the rest is wired up
 local hc, rmc, rmh, bw, yml, tj, hl, rm = read("extension/webui.cpp"), read("extension/remotectl.cpp"), read("extension/remotectl.h"), read("extension/build_windows.cmd"),
@@ -235,5 +218,5 @@ assert(cj:find("fetch('api/input'", 1, true) and cj:find("'Ask for control'", 1,
   and cj:find("?pop=share&call=", 1, true) and cj:find("window.ssShare = {", 1, true), "call.js: the extension, Ask for control, Take back, Pop out")
 assert(cj:find("if (ctlBy !== s || !ctl.on", 1, true), "the sharer's page passes on only the allowed watcher's input")
 assert(tj:find("'Show its window'", 1, true) and tj:find("window.ssShare.askWindow", 1, true), "the Try tab's Show its window")
-assert(hl:find('require("webcall").bar(ctx, ImGui)', 1, true) and hl:find("token = rec.token", 1, true), "the panel's bar and the try's token")
+assert(hl:find("token = rec.token", 1, true), "the try's token")
 print("ok")

@@ -397,59 +397,13 @@ function joins.admitted(root, id, now)
     end
   end
 end
-local list_at, list_of = {}, {} -- (joins.list's: read at most every 5 s)
 -- Revoked: its record goes, so the computer that made it finds none and refuses it. Owner and admins (Settings, the web's People).
 function joins.revoke(root, id)
   if not tostring(id):match("^%x+$") then return end
   band.remove(record_path(root, id))
-  list_at[root] = nil -- (the list shows it gone at once: rt-people2)
   -- (and out of this computer's open ones: kept there, the public ask channel stayed open up to 2 days for nothing. LinuxBox join test, rt)
   local open = band.ext_json(band.SECTION, "joins open") or {}
   if open[id] then open[id] = nil; band.set_ext_json(band.SECTION, "joins open", open, true) end
-end
--- Open invitations and those used lately, for Settings: { { id, role, by, ends, used } }, read at most every 5 s. (Shown as written: whether
--- one lets anyone in is decided where it's used, from its record as Syncthing says who wrote it.)
-function joins.list(root, now)
-  if list_at[root] and reaper.time_precise() - list_at[root] < 5 then return list_of[root] end
-  local out = {}
-  for _, f in ipairs(band.files(root .. "/_band/joins", ".json")) do
-    local rec = band.read_json(root .. "/_band/joins/" .. f)
-    if type(rec) == "table" and type(rec.id) == "string" and tonumber(rec.ends) then
-      local u = type(rec.used) == "table" and rec.used or nil
-      if (not u and rec.ends > now) or (u and tonumber(u.at) and now - u.at < joins.KEEP_USED) then
-        out[#out + 1] = { id = rec.id, role = tostring(rec.role), by = tostring(rec.by or "someone"), ends = rec.ends, used = u }
-      end
-    end
-  end
-  table.sort(out, function(a, b) return a.ends > b.ends end)
-  list_at[root], list_of[root] = reaper.time_precise(), out
-  return out
-end
-function joins.studio_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Invitations")
-  ImGui.PushTextWrapPos(ctx, 0)
-  ImGui.TextDisabled(ctx, "Invite a collaborator puts a signed invitation in the message when the link can hear it: pasted within 2 days, it lets " ..
-    "one computer in by itself over Tailscale, without Let them in. Revoke one to stop it working.")
-  ImGui.PopTextWrapPos(ctx)
-  local now = os.time()
-  local list = joins.list(cfg.root, now)
-  if #list == 0 then ImGui.TextDisabled(ctx, "None open.") end
-  for _, r in ipairs(list) do
-    if r.used then
-      ImGui.TextDisabled(ctx, string.format("%s's, for a %s: used by %s", r.by, r.role, band.clean(tostring(r.used.name or "")) ~= "" and band.clean(tostring(r.used.name)) or "a collaborator"))
-    else
-      ImGui.Text(ctx, string.format("%s's, for a %s: open until %s", r.by, r.role, require("removal").when(r.ends, now)))
-      if may then
-        ImGui.SameLine(ctx)
-        if ImGui.SmallButton(ctx, "Revoke##join" .. r.id) then
-          joins.revoke(cfg.root, r.id)
-          list_at[cfg.root] = nil
-          band.log("an invitation to " .. band.info(cfg.root).name .. " was revoked: it lets nobody in now")
-        end
-      end
-    end
-  end
-  require("invite").studio_ui(ctx, ImGui, cfg, may) -- (invite links and this computer's studiosync:// handler: lib/invite.lua, rt-invite)
 end
 
 return joins

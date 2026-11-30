@@ -549,29 +549,4 @@ function nat.health_rows(cfg)
   return rows
 end
 
--- Settings > Studio: the switch (owner and admins).
-function nat.studio_ui(ctx, ImGui, cfg, may)
-  local on = nat.enabled(cfg.root)
-  ImGui.TextDisabled(ctx, on and "Connect without Tailscale: on. Live audio, changes, chat, claims and the shared clock reach bandmates who aren't on the studio's Tailscale through StudioSync's own connection (Tailscale stays the way for everyone it reaches)."
-    or "Connect without Tailscale: off. The direct link and live audio reach bandmates on the studio's Tailscale only.")
-  if may then
-    local ch, v = ImGui.Checkbox(ctx, "Connect without Tailscale##studionat", on)
-    if ch then
-      require("groups").set_nat(cfg.root, v)
-      band.log(v and "connect without Tailscale is on for the studio: changes, chat, the clock and live audio reach bandmates without Tailscale too" or "connect without Tailscale is off for the studio")
-    end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. For bandmates who won't install Tailscale: their computer and the others find a path through both home networks (a public STUN server tells each its own address; nothing of the music goes through it). Where two strict networks can't meet, the studio hub relays (everything still sealed end to end), once its router forwards " .. nat.relay_ports() .. " to it. Needs StudioSync's extension with it on each computer.")
-  end
-  if on and reaper.StudioSync_DirectLan then -- (P13: this computer's own switch, anyone's)
-    local lon = reaper.GetExtState(band.SECTION, nat.lan_key(cfg.root)) == "1"
-    local ch, v = ImGui.Checkbox(ctx, "Phone pages on this network (this computer)##studionatlan", lon)
-    if ch then
-      reaper.SetExtState(band.SECTION, nat.lan_key(cfg.root), v and "1" or "0", true)
-      require("direct").started[cfg.root] = nil -- (applied at the next pass, not in 10 s)
-      band.log(v and "phone pages on this network: on for this computer (Health shows the address)" or "phone pages on this network: off")
-    end
-    ImGui.SetItemTooltip(ctx, "Phones on this computer's Wi-Fi open the web UI without Tailscale, with the studio's code (Health shows the address). No microphone there: browsers give it only to HTTPS pages, so the Record page still needs Tailscale. On Windows, Health asks once for the firewall rule (this network's addresses only).")
-  end
-end
-
 return nat

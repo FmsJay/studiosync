@@ -36,16 +36,10 @@ assert(saves == 1, "saved")
 
 -- (the hold question that blocked the save: Hold my changes is gone, rt-nohold)
 
--- The finished box: a backup or a second tab offers no Quit and saves nothing on Close; otherwise Close saves and Quit is there
+-- The finished box (the web view's, lib/webnotes.lua, through leave.buttons and leave.press; the panel's box went with WP11): a backup or a
+-- second tab offers no Quit and saves nothing on Close; otherwise Close saves and Quit is there
 local offered, press = {}, nil
-local ImGui = setmetatable({
-  BeginPopupModal = function() return true end,
-  GetStyleVar = function() return 4, 4 end,
-  GetContentRegionAvail = function() return 10000 end,
-  CalcTextSize = function() return 10 end,
-  IsKeyPressed = function() return false end,
-  Button = function(_, l) offered[#offered + 1] = l; return l == press end,
-}, { __index = function() return function() end end })
+local function box() offered = leave.buttons(leave.job, "D"); leave.press(press, "D") end
 local function finished(problem)
   ext["live P0"] = nil
   copy = false
@@ -54,12 +48,12 @@ local function finished(problem)
 end
 saves, commands, offered, press = 0, {}, {}, "Close this project"
 finished("This is a backup or autosave, not your project for it: nothing of it syncs. Close it as you like.")
-leave.draw({}, ImGui, "D")
+box()
 assert(#offered == 2 and offered[1] == "Close this project" and offered[2] == "Stay", "a backup: Close or Stay, no Quit")
 assert(saves == 0 and commands[1] == 40860 and leave.job == nil, "a backup's Close closes without saving: REAPER asks its own question")
 saves, commands, offered = 0, {}, {}
 finished(nil)
-leave.draw({}, ImGui, "D")
+box()
 assert(#offered == 3 and offered[2] == "Quit REAPER" and saves == 1 and commands[1] == 40860, "all sent: Close saves first, and Quit is offered")
 
 -- Which tabs Quit saves: a group project's own file; not a second copy syncing in another tab, a backup, or anything not StudioSync's
@@ -82,7 +76,7 @@ copy = false
 finished(nil)
 ext["live P1"] = tostring(clock)
 saves, commands, offered, press = 0, {}, {}, "Quit REAPER"
-leave.draw({}, ImGui, "D")
+box()
 assert(saves == 1 and commands[1] == 40004, "Quit: only the syncing tab is saved, not its second copy")
 band.synced_elsewhere = function() return elsewhere end
 

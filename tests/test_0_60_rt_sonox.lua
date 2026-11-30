@@ -147,7 +147,6 @@ g1, g2 = livex.guest_ready(false, true, false)
 assert(not g1 and g2:find("owner or an admin", 1, true), "a member: told who can")
 g1, g2 = livex.guest_ready(true, false, true)
 assert(not g1 and g2:find("extension", 1, true), "no NAT in this extension")
-assert(livex.GUEST_TIP:find("never a hub", 1, true) and livex.GUEST_TIP:find("Browser guests", 1, true), "the guest limits are said")
 
 -- ---- the network probe ----
 assert(livex.net_parse("802.3\r\n") == "wired", "Windows Ethernet")
@@ -287,8 +286,7 @@ assert(ls:find('pcall(require("livex").status_part, proj)', 1, true) and ls:find
 local lsrc = src("lib/liveaudio.lua")
 assert(lsrc:find('pcall(require("livex").mix_host, cfg, b, hub, users, st, S)', 1, true) and lsrc:find('pcall(require("livex").their_tick, proj, st)', 1, true), "live audio's tick")
 local tools = src("lib/tools.lua")
-assert(tools:find("function tools.open_guest_invite(ctx, ImGui, root, no_ts)", 1, true) and tools:find("tools.guest_invite(root, my_id, ends, songs, guest_pick.no_ts, now)", 1, true)
-  and tools:find("if not no_ts and services.has_token_for", 1, true), -- (the window's body is tools.guest_invite since rt-people2)
-  "no Tailscale key in a guest-without-Tailscale invitation")
+assert(tools:find("function tools.guest_invite(root, my_id, ends, songs, no_ts, now)", 1, true) and tools:find("if not no_ts and services.has_token_for", 1, true),
+  "no Tailscale key in a guest-without-Tailscale invitation (tools.guest_invite: the web's Invite a collaborator; the panel's window went, WP11)")
 
 print("ok: rt-sonox (Solo, Their time, guest without Tailscale, Produce live, the live mix's host while shared CPU runs)")

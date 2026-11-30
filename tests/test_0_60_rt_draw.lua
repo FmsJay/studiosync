@@ -264,8 +264,7 @@ assert(dl:find("webdraw.save(cfg, b, s)", 1, true) and not dl:find("band.write_j
 assert(dl:find("webdraw.remove(cfg, b, { best.id }, cfg.user, false)", 1, true) and dl:find("webdraw.remove(cfg, b, { last.id }", 1, true)
   and dl:find("webdraw.remove(cfg, b, mine, cfg.user, false)", 1, true) and not dl:find("os.remove(", 1, true), "Eraser, Undo and Clear mine through webdraw")
 assert(dl:find('kind == "circle"', 1, true) and dl:find('{ "circle", "Circle" }', 1, true), "the panel draws and makes circles")
-local pc = read("lib/page_chat.lua")
-assert(pc:find('s.view == nil and tonumber(s.points[1][1]) or nil', 1, true), "the Chat page's All has no Go for a Mixer drawing")
+-- (the panel's Chat All, with its Go for drawings, went with WP11)
 
 -- ---- the anchoring math (anchor.js), through Node when it's here --------------------------------------------------------------------------
 local nh = io.popen and io.popen("node --version 2>&1")

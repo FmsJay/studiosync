@@ -159,28 +159,7 @@ function tools.render_guard()
     "if os.getenv(\"BANDSYNC_RENDER\") then return end\n" .. GUARD_Z .. "\n" .. text)
 end
 
--- A machine asking to join the band folder (the host's Syncthing has it waiting; one on the band's Tailscale is let in
--- by Live sync by itself). On every page of the panel, at the top.
--- What StudioSync just did, for a few seconds. Exactly one line is held for it: a toast that wrapped moved the page under the mouse and back (Mac, 0.51.9),
--- so a longer one lies over the page, on its own background, and what's under it stays put and clickable.
-function tools.toast_show(ctx, ImGui, line, place)
-  line = line and line:sub(1, 6) .. tools.toast_words(line:sub(7)) -- (an error from inside the sync, in words: UX review, 0.59.14. Matched after the log's "HH:MM ", which the patterns never saw past: rt-notes)
-  local x, y = ImGui.GetCursorScreenPos(ctx)
-  local w, lh = (ImGui.GetContentRegionAvail(ctx)), ImGui.GetTextLineHeight(ctx)
-  if place then x, y, w = place.x, place.y, place.w else ImGui.Dummy(ctx, 0, lh) end
-  if not line then return end
-  local theme, text = require("theme"), line:sub(7)
-  local dl = ImGui.GetForegroundDrawList(ctx)
-  -- (one line: wrapped, it painted over the first rows of the page, open lists too, for 6 s. Layout review, 0.59.14)
-  if ImGui.CalcTextSize(ctx, text) > w then
-    local lo, hi = 0, #text
-    while lo < hi do local mid = (lo + hi + 1) // 2; if ImGui.CalcTextSize(ctx, text:sub(1, mid) .. "...") <= w then lo = mid else hi = mid - 1 end end
-    text = text:sub(1, lo):gsub("[\128-\191]+$", ""):gsub("[\192-\255]$", "") .. "..."
-  end
-  ImGui.DrawList_AddText(dl, x, y, theme.TOAST, text)
-end
 
-local asked_at, asking = -math.huge, {}
 -- Who was just let in (at: Syncthing's own list says they're asking for up to 20 s more, and the row stayed) and whose first press covers the
 -- studio they were invited to (dev: true, or "guest"). In ExtState, not this script's memory: the press can be the panel's or the web view's
 -- (Live sync), and the auto-let-in that follows it is Autostart's (tools.join_tick), so the panel needn't be open. rt-notes
@@ -192,20 +171,7 @@ local function lets()
 end
 local function save_lets(t) band.set_ext_json(band.SECTION, "join lets", t, false) end
 local function just_let(d) return reaper.time_precise() - (tonumber(lets().at[d.id .. (d.folder or "")]) or -math.huge) <= 40 end
--- An invitation onto the clipboard: Home's and the Studios page's say the same now (they said "Let them in shows here" and "on Home", and it
--- shows at the top of the panel on any page. UX review, 0.58.52).
-tools.INVITE_TIP = "Copies a message to send them: one line for a Mac and one for Windows that installs everything, already paired with this computer " ..
-  "(and a join code if they already have StudioSync).\nWhen they've run it, their request appears at the top of this panel: press Let them in."
-function tools.invite(my_id, info, ctx, ImGui)
-  tools.show_invite(require("services").invite_text(my_id, info), info, ctx, ImGui, { id = my_id })
-  band.log("an invitation to " .. tostring(info.name) .. " is on your clipboard: paste it to your collaborator. When they've run it, their request appears at the top of this panel")
-end
--- The invitation, shown as well as copied: a toast was all there was, and someone who copied something else meanwhile had to make another
--- (and didn't know what it said). Beginner review, 0.58.62.
-local shown_invite
--- `parts` ({ id, key }): an invitation to a studio, which can be put for someone new, someone with StudioSync, or either (James, 0.58.98:
--- "have the share let you choose if the person you're inviting has it or not"). Without it (SonoBus's), the text as it is.
--- (and, where the link can hear it, a signed invitation instead of the plain join code: pasted, it lets them in by itself, with no Let them in.
+-- (where the link can hear it, a signed invitation instead of the plain join code: pasted, it lets them in by itself, with no Let them in.
 -- `parts.guest` or a Tailscale guest key: for a guest. lib/joins.lua, James, rt)
 -- The signed invitation into `parts` (once: parts.token, or false where this computer can't make one) and the text with it. -> the text.
 -- (the panel's window and the web's Invite a collaborator: rt-people2)
@@ -217,129 +183,9 @@ function tools.invite_token(text, info, parts)
   end
   return text
 end
-function tools.show_invite(text, info, ctx, ImGui, parts)
-  text = tools.invite_token(text, info, parts)
-  band.copy(text, ctx, ImGui)
-  shown_invite = { text = text, info = info, parts = parts, who = "both", name = tostring(info and info.name or "the studio"), open = true }
-end
--- (in this order: James, 0.58.98. "new" named for what it does, setting up REAPER too: James, 0.59.24)
-local WHO = { { "new", "New: sets up REAPER and everything" }, { "has", "Has StudioSync" }, { "both", "Not sure" } }
-function tools.invite_popup(ctx, ImGui)
-  local j = shown_invite
-  if not j then return end
-  if j.open then j.open = nil; ImGui.OpenPopup(ctx, "Invitation") end
-  -- (resizable, and the text wraps: it was a fixed 520 px box. James, 0.58.98)
-  ImGui.SetNextWindowSize(ctx, 560, 420, ImGui.Cond_Appearing)
-  ImGui.SetNextWindowSizeConstraints(ctx, 380, 260, 1600, 1200)
-  if ImGui.BeginPopupModal(ctx, "Invitation", nil) then
-    if j.parts then
-      ImGui.Text(ctx, "Who is it for?")
-      for _, w in ipairs(WHO) do
-        -- (beside the last while it fits, else on the next line: the third was cut off at the window's first width)
-        local need = ImGui.CalcTextSize(ctx, w[2]) + ImGui.GetFrameHeight(ctx) + 14
-        if select(1, ImGui.GetItemRectMax(ctx)) + need < select(1, ImGui.GetWindowPos(ctx)) + ImGui.GetWindowWidth(ctx) - 16 then ImGui.SameLine(ctx) end
-        if ImGui.RadioButton(ctx, w[2] .. "##who" .. w[1], j.who == w[1]) and j.who ~= w[1] then
-          j.who = w[1]
-          j.text = require("services").invite_text(j.parts.id, j.info, j.parts.key, w[1] ~= "both" and w[1] or nil, j.parts.token or nil)
-          band.copy(j.text, ctx, ImGui)
-        end
-      end
-    end
-    ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.Text(ctx, "It's on your clipboard: paste it into a message to each person you're inviting to " .. j.name .. "." ..
-      (j.who == "new" and " For someone new, with or without REAPER: it installs REAPER (if it isn't there), StudioSync and everything it uses." or j.who == "has" and " For someone who has StudioSync: a join code to paste in its panel." or " It works whether they have StudioSync or not."))
-    ImGui.PopTextWrapPos(ctx)
-    local foot = ImGui.GetFrameHeightWithSpacing(ctx) + ImGui.GetTextLineHeightWithSpacing(ctx) * 2.5
-    ImGui.InputTextMultiline(ctx, "##invitation", j.text, -1, math.max(ImGui.GetTextLineHeight(ctx) * 4, select(2, ImGui.GetContentRegionAvail(ctx)) - foot),
-      ImGui.InputTextFlags_ReadOnly)
-    ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.TextDisabled(ctx, j.parts and j.parts.token and "Its invitation line, pasted in their StudioSync within 2 days, lets them in by itself (once). From the install lines, their request shows at the top of this panel: press Let them in."
-      or "When they've run it, their request shows at the top of this panel: press Let them in.")
-    ImGui.PopTextWrapPos(ctx)
-    if ImGui.Button(ctx, "Copy again") then band.copy(j.text, ctx, ImGui); band.log("the invitation is on your clipboard again") end
-    ImGui.SameLine(ctx)
-    if ImGui.Button(ctx, "Done") or ImGui.IsKeyPressed(ctx, ImGui.Key_Escape) then shown_invite = nil; ImGui.CloseCurrentPopup(ctx) end
-    ImGui.EndPopup(ctx)
-  end
-end
-
--- Inviting a guest (James, 0.58.82): how long they stay is picked here, a choice or a date typed in, and the invitation leaves a note in the studio
--- (removal.add_invite) so whoever lets them in gives them that long. With a Tailscale token their computer also joins the Tailscale network till then.
-local guest_pick = { days = 7, date = "", all = true, songs = {} }
--- Opens the same window for a guest without Tailscale (lib/livex.lua guest_button, rt-sonox): no Tailscale key in their invitation, whatever
--- token this computer has; they're reached through the connection without Tailscale. Call it where the Invite a guest button is drawn.
-function tools.open_guest_invite(ctx, ImGui, root, no_ts)
-  if guest_pick.root ~= root then guest_pick.songs = {} end
-  guest_pick.root, guest_pick.name, guest_pick.no_ts = root, tostring(band.info(root).name), no_ts or nil
-  ImGui.OpenPopup(ctx, "Invite a guest###guestinvite" .. root)
-end
-function tools.guest_invite_button(ctx, ImGui, my_id, root, label)
-  local services, removal = require("services"), require("removal")
-  if ImGui.SmallButton(ctx, (label or "Invite a guest") .. "##guestinv" .. root) then
-    if guest_pick.root ~= root then guest_pick.songs = {} end -- (ticks from another studio's list went into this one's invitation. Review, 0.58.96)
-    guest_pick.root, guest_pick.name, guest_pick.no_ts = root, tostring(band.info(root).name), nil; ImGui.OpenPopup(ctx, "Invite a guest###guestinvite" .. root)
-  end
-  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, services.GUEST_TIP .. (services.has_token_for(services.studio_net(root)) and services.GUEST_TS_TIP or "")) end
-  -- (a window of its own you can resize, the words wrapped: a fixed popup cut its text off. James, 0.58.98)
-  ImGui.SetNextWindowSize(ctx, 440, 0, ImGui.Cond_Appearing)
-  ImGui.SetNextWindowSizeConstraints(ctx, 320, 180, 1400, 1200)
-  if not ImGui.BeginPopupModal(ctx, "Invite a guest###guestinvite" .. root, true) then return end
-  local now = os.time()
-  ImGui.PushTextWrapPos(ctx, 0)
-  ImGui.Text(ctx, "Invite a guest to " .. tostring(guest_pick.name or "the studio") .. ": they're let in until the day you pick, then every computer stops syncing with theirs (their copy stays with them).")
-  if guest_pick.no_ts then ImGui.TextDisabled(ctx, "Without Tailscale: nothing joins their computer to your Tailscale network; they hear and are heard through StudioSync's connection without Tailscale.") end
-  ImGui.PopTextWrapPos(ctx)
-  ImGui.Separator(ctx)
-  ImGui.Text(ctx, "Their access ends:")
-  for i, c in ipairs(removal.GUEST_FOR) do
-    if i > 1 then
-      -- (beside the last one while it fits the window's width, else on the next line)
-      local w = ImGui.CalcTextSize(ctx, c[1]) + ImGui.GetFrameHeight(ctx) + 12
-      local right = select(1, ImGui.GetWindowPos(ctx)) + ImGui.GetWindowWidth(ctx) - 16
-      if select(1, ImGui.GetItemRectMax(ctx)) + w < right then ImGui.SameLine(ctx) end
-    end
-    if ImGui.RadioButton(ctx, c[1] .. "##gfor", guest_pick.date == "" and guest_pick.days == c[2]) then guest_pick.days, guest_pick.date = c[2], "" end
-  end
-  ImGui.SetNextItemWidth(ctx, 120)
-  local _, v = ImGui.InputTextWithHint(ctx, "##gdate", "or a day: YYYY-MM-DD", guest_pick.date)
-  guest_pick.date = v
-  local ends = guest_pick.date ~= "" and removal.parse_day(guest_pick.date, now) or (guest_pick.date == "" and now + guest_pick.days * removal.DAY) or nil
-  ImGui.SameLine(ctx)
-  if ends then ImGui.TextDisabled(ctx, "until " .. removal.when(ends, now)) else ImGui.TextColored(ctx, require("theme").YELLOW, "Type a future date as YYYY-MM-DD") end
-  -- (which projects they see: all, or only those ticked. lib/access.lua, 0.58.89)
-  ImGui.Text(ctx, "They see:")
-  if ImGui.RadioButton(ctx, "Every project##gall", guest_pick.all) then guest_pick.all = true end
-  ImGui.SameLine(ctx)
-  if ImGui.RadioButton(ctx, "Only these##gsome", not guest_pick.all) then guest_pick.all = false end
-  ImGui.SetItemTooltip(ctx, "The others stay in the studio, out of their sight: StudioSync doesn't list them on their computer and doesn't download them there.\n" ..
-    "Hidden rather than locked: someone who knows Syncthing could undo that on their own computer.")
-  local some = 0
-  if not guest_pick.all then
-    local list = band.songs({ root = root, user = "" })
-    -- (a long list scrolls in its own box, the buttons stay in sight)
-    if ImGui.BeginChild(ctx, "##gsongs", 0, math.min(#list, 8) * ImGui.GetFrameHeightWithSpacing(ctx) + 8, ImGui.ChildFlags_Borders) then
-      for _, s in ipairs(list) do
-        local ch, v = ImGui.Checkbox(ctx, s .. "##gsong", guest_pick.songs[s] == true)
-        if ch then guest_pick.songs[s] = v or nil end
-        if guest_pick.songs[s] then some = some + 1 end
-      end
-      ImGui.EndChild(ctx)
-    end
-  end
-  ImGui.BeginDisabled(ctx, not ends or not my_id or (not guest_pick.all and some == 0))
-  if ImGui.Button(ctx, "Copy the invitation##guest") then
-    local songs
-    if not guest_pick.all then songs = {}; for s in pairs(guest_pick.songs) do songs[#songs + 1] = s end; table.sort(songs) end
-    local text, parts = tools.guest_invite(root, my_id, ends, songs, guest_pick.no_ts, now)
-    if text then tools.show_invite(text, band.info(root), ctx, ImGui, parts) end
-    ImGui.CloseCurrentPopup(ctx)
-  end
-  ImGui.EndDisabled(ctx)
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx, "Cancel##guest") then ImGui.CloseCurrentPopup(ctx) end
-  ImGui.EndPopup(ctx)
-end
--- The guest invitation's "Copy the invitation", without its window (the panel's and the web's: rt-people2): the note in the studio that whoever
+-- Inviting a guest (James, 0.58.82): the invitation leaves a note in the studio (removal.add_invite) so whoever lets them in gives them that long.
+-- With a Tailscale token their computer also joins the Tailscale network till then.
+-- The guest invitation's "Copy the invitation" (the web's Invite a collaborator: rt-people2): the note in the studio that whoever
 -- lets them in gives them until `ends` (and only `songs`, or every project), and the text: with a Tailscale guest key when this computer has a
 -- token for the studio's network (its policy asks first, in REAPER's own boxes) unless no_ts. -> the text and its parts (token in them), or nil.
 function tools.guest_invite(root, my_id, ends, songs, no_ts, now)
@@ -373,57 +219,6 @@ end
 function tools.guest_until(root, user)
   local removal = require("removal")
   for _, g in ipairs(tools.guests(root)) do if g.user == user then return removal.when(g.ends, os.time()) end end
-end
-function tools.guests_list(ctx, ImGui, root, may)
-  local removal = require("removal")
-  local now = os.time()
-  for _, g in ipairs(tools.guests(root)) do
-    ImGui.TextDisabled(ctx, string.format("Guest: %s, until %s", g.user, removal.when(g.ends, now)))
-    if may then
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "End now##gend" .. g.device) and reaper.MB(g.user .. "'s time as a guest ends now: every computer stops syncing with theirs within a minute, in every studio" ..
-          " of yours they're a guest in, and Tailscale lets them go too. Their copy stays with them.\n\nEnd it?", "StudioSync", 4) == 6 then
-        tools.guest_end(g.device, reaper.GetExtState(band.SECTION, "user"), now)
-        band.log(g.user .. "'s time as a guest is over: nothing syncs with their computer from a minute from now")
-      end
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "Projects##gproj" .. g.device) then ImGui.OpenPopup(ctx, "gprojects" .. g.device) end
-      ImGui.SetItemTooltip(ctx, "Which projects " .. g.user .. " sees (the others stay hidden on their computer): every one, or only those ticked.")
-      if ImGui.BeginPopup(ctx, "gprojects" .. g.device) then
-        local acc = require("access")
-        local set = acc.read(root, g.device) -- (as written: the checked reading showed nothing ticked while a check waited. 0.58.93)
-        if ImGui.RadioButton(ctx, "Every project##gpa" .. g.device, set == nil) and set then acc.clear(root, g.device); band.log(g.user .. " sees every project now") end
-        ImGui.SameLine(ctx)
-        if ImGui.RadioButton(ctx, "Only these##gps" .. g.device, set ~= nil) and not set then acc.set(root, g.device, {}, reaper.GetExtState(band.SECTION, "user")) end
-        if set then
-          for _, s in ipairs(band.songs({ root = root, user = "" })) do
-            local ch, v = ImGui.Checkbox(ctx, s .. "##gpsong" .. g.device, set[s] == true)
-            if ch then
-              set[s] = v or nil
-              local list = {}
-              for x in pairs(set) do list[#list + 1] = x end
-              acc.set(root, g.device, list, reaper.GetExtState(band.SECTION, "user"))
-              band.log(v and (g.user .. " can see " .. s .. " now") or (s .. " is hidden from " .. g.user .. " now"))
-            end
-          end
-        end
-        ImGui.EndPopup(ctx)
-      end
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "Longer##glong" .. g.device) then ImGui.OpenPopup(ctx, "glonger" .. g.device) end
-      if ImGui.BeginPopup(ctx, "glonger" .. g.device) then
-        for _, c in ipairs(removal.GUEST_FOR) do
-          if ImGui.Selectable(ctx, "+ " .. c[1]) then
-            local ends = math.max(g.ends, now) + c[2] * removal.DAY
-            removal.guest_ends(root, g.device, ends)
-            guests_at[root] = nil
-            band.log(g.user .. " is a guest until " .. removal.when(ends, now) .. " now")
-          end
-        end
-        ImGui.EndPopup(ctx)
-      end
-    end
-  end
 end
 
 local function let_in(d, me, ends)
@@ -474,7 +269,6 @@ local function let_in(d, me, ends)
   return ok, why
 end
 tools.let_in = let_in -- (lib/joins.lua: someone with a signed invitation is let in the same way, with no press)
-local invites_at, invites_of = {}, {} -- (a studio's guest invitations, read every 2 s)
 -- A guest's end, if let in as one: what the studio's guest invitation said, else a day (James, 0.58.82). invites: removal.invites(d.root) when
 -- the caller keeps it. -> ends, the invitation (or nil).
 function tools.join_guest_ends(d, invites)
@@ -550,76 +344,8 @@ function tools.join_answer(key, what)
     if d.key == key then return tools.join_press(d, what) and d or nil end
   end
 end
-function tools.join_requests(ctx, ImGui)
-  local me = reaper.GetExtState(band.SECTION, "user")
-  if reaper.time_precise() - asked_at > 2 then asked_at, asking = reaper.time_precise(), require("services").join_asks(me) end
-  if not asking[1] then return end
-  local skip = band.ext_json(band.SECTION, "join skipped") or {}
-  for _, d in ipairs(asking) do
-    if showing(d, skip) and not (d.folder and lets().dev[d.id]) then -- (one Autostart lets in by itself isn't asked about)
-      -- (buttons first: the words pushed them off a narrow panel)
-      ImGui.SetCursorPosX(ctx, math.max(ImGui.GetCursorPosX(ctx), 16)) -- (no project open, there is no margin here: Mac, 0.52.5)
-      if ImGui.SmallButton(ctx, "Let " .. tostring(d.name) .. " in##" .. d.id .. (d.folder or "")) then tools.join_press(d, "let") end
-      ImGui.SetItemTooltip(ctx, "Only if you know who this is: anyone with your invitation can ask.")
-      ImGui.SameLine(ctx)
-      local removal = require("removal")
-      if d.folder and (not invites_at[d.root] or reaper.time_precise() - invites_at[d.root] > 2) then invites_at[d.root], invites_of[d.root] = reaper.time_precise(), removal.invites(d.root) end
-      local ends, inv = tools.join_guest_ends(d, invites_of[d.root] or {})
-      if ImGui.SmallButton(ctx, "Guest until " .. removal.when(ends, os.time()) .. "##" .. d.id .. (d.folder or "")) then tools.join_press(d, "guest", invites_of[d.root] or {}) end
-      ImGui.SetItemTooltip(ctx, "A guest: let in now, and every computer stops syncing with theirs " .. removal.when(ends, os.time()) ..
-        (inv and " (as the guest invitation said)" or "") .. ". Their copy stays with them. Guests in Who's here can end it early or give them longer.")
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "Not my collaborator##" .. d.id .. (d.folder or "")) then tools.join_press(d, "skip") end
-      ImGui.SetItemTooltip(ctx, "Dismiss this request. Nothing is shared with it. It only comes back if that computer asks again.")
-      ImGui.SameLine(ctx)
-      ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-      ImGui.TextWrapped(ctx, tools.join_words(d))
-      ImGui.PopStyleColor(ctx)
-      ImGui.SetItemTooltip(ctx, string.format("Syncthing device %s, from %s.", d.id:sub(1, 7), tostring(d.address)))
-    end
-  end
-end
 
--- Your newest undone edit (sync.put_back), in a yellow bar under the top bar until you dismiss it: the six-second
--- message line was easy to miss, and the next log line replaced it (review, 2026-10-31).
--- A docker with nothing in it, to put in a new place: REAPER lists what's in each in its ini file ("name=size docker"), and says
--- bottom for one it has never placed. Beyond the first two, as those are the ones people use.
-function tools.free_docker()
-  local used, inside = {}, false
-  for line in (band.read(reaper.get_ini_file()) or ""):gmatch("[^\r\n]+") do
-    if line:sub(1, 1) == "[" then inside = line == "[REAPERdockpref]"
-    elseif inside then
-      local n = line:match("=[%-%d%.]+ (%d+)")
-      if n then used[tonumber(n)] = true end
-    end
-  end
-  -- (and one with no side saved: one left at the left from an earlier try took the panel there on Dock > Right: Mac, 0.42.30)
-  for i = 2, 14 do if not used[i] and reaper.DockGetPosition(i) == 0 then return i end end
-  return 1
-end
 
--- The docker action moves whichever docker REAPER counts as having the focus, and on a Mac that can be the Mixer's though the
--- panel's has the focus by every check. So look afterwards: anything else that moved goes straight back. -> true when `docker` is
--- on `side` (0 bottom, 1 left, 2 top, 3 right, the order of the actions).
-local DOCKER_SIDE = { [0] = 41598, [1] = 41599, [2] = 41600, [3] = 41601 }
-function tools.move_docker(docker, side)
-  local before = {}
-  for i = 0, 15 do before[i] = reaper.DockGetPosition(i) end
-  reaper.Main_OnCommand(DOCKER_SIDE[side], 0)
-  for i = 0, 15 do
-    if i ~= docker and reaper.DockGetPosition(i) ~= before[i] and DOCKER_SIDE[before[i]] then reaper.Main_OnCommand(DOCKER_SIDE[before[i]], 0) end
-  end
-  return reaper.DockGetPosition(docker) == side
-end
-
--- Said on the computer of someone taken out of a group, until they're let back in (lib/removal.lua).
-function tools.removed_bar(ctx, ImGui)
-  local text = reaper.GetExtState(band.SECTION, "removed from")
-  if text == "" then return end
-  ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-  ImGui.TextWrapped(ctx, text)
-  ImGui.PopStyleColor(ctx)
-end
 
 -- A print that didn't come out (lib/prints.lua prints.problem), until dismissed or half an hour old. -> what it says, or nil.
 function tools.print_problem_note()
@@ -631,22 +357,6 @@ end
 function tools.print_problem_answer(retry)
   if retry then reaper.SetExtState(band.SECTION, "prints retry", tostring(os.time()), false) end -- (Live sync clears what it gave up on, at its next pass: lib/prints.lua)
   reaper.DeleteExtState(band.SECTION, "print problem", false)
-end
-function tools.print_problem_bar(ctx, ImGui)
-  local said = tools.print_problem_note()
-  if not said then return end
-  if ImGui.SmallButton(ctx, "OK##printproblem") then tools.print_problem_answer(false) end
-  ImGui.SetItemTooltip(ctx, "Hide this. Every print problem is also in Settings > Console.")
-  ImGui.SameLine(ctx)
-  if ImGui.SmallButton(ctx, "Try again##printproblem") then tools.print_problem_answer(true) end
-  ImGui.SetItemTooltip(ctx, "Tries every print that failed again, now.")
-  ImGui.SameLine(ctx)
-  if ImGui.CalcTextSize(ctx, said) + 16 > ImGui.GetContentRegionAvail(ctx) then ImGui.NewLine(ctx) end
-  ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-  ImGui.PushTextWrapPos(ctx, ImGui.GetWindowWidth(ctx) - 16)
-  ImGui.Text(ctx, said)
-  ImGui.PopTextWrapPos(ctx)
-  ImGui.PopStyleColor(ctx)
 end
 -- What the toast shows for a line from the log: an error from inside the sync, in words, the details left in Settings > Console. Pure.
 function tools.toast_words(l)
@@ -703,36 +413,6 @@ function tools.put_back_press(pb, what, use_mine, may, claim)
     reaper.DeleteExtState(band.SECTION, "put back", false)
     return said
   end
-end
-function tools.put_back_bar(ctx, ImGui, song, use_mine, may, claim)
-  local pb = tools.put_back_note(song)
-  if not pb then return end
-  if ImGui.SmallButton(ctx, "OK##putback") then tools.put_back_press(pb, "ok") end -- (first: a panel docked short showed the text, and no way to dismiss it)
-  ImGui.SetItemTooltip(ctx, "Hide this. Every edit that wasn't sent is also in Settings > Console.")
-  if claim and type(pb.claim) == "string" then -- (the way out, right here: it was on another card. UX review, 0.58.47)
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Claim " .. pb.claim .. "##putback") then band.log(tools.put_back_press(pb, "claim", nil, nil, claim)) end
-    ImGui.SetItemTooltip(ctx, "Makes " .. pb.claim .. " yours: only you can change it, whoever's driving. Then make your edit again.")
-  end
-  local said, mine = tools.put_back_words(pb)
-  if mine and use_mine then -- (a clash yours lost: straight back from here, not by way of the Restore page: James)
-    ImGui.SameLine(ctx)
-    local yours = true
-    for _, m in ipairs(mine) do yours = yours and may(m.name or "") end
-    ImGui.BeginDisabled(ctx, not yours)
-    if ImGui.SmallButton(ctx, #mine > 1 and string.format("Use mine (%d)##putback", #mine) or "Use mine##putback") then tools.put_back_press(pb, "mine", use_mine, may) end
-    ImGui.EndDisabled(ctx)
-    ImGui.SetItemTooltip(ctx, yours and "Puts yours back, for everyone, as a new change. Theirs stays on the Restore page."
-      or "It's theirs to change: they've claimed it, or it's the driver's. Ask them, or use the suggestion they'll see if you change it again.")
-  end
-  -- (beside the buttons when it fits, as in a short docker that's all the room there is. Wrapped beside them it ran under its own OK: Mac, 0.57.6)
-  ImGui.SameLine(ctx)
-  if ImGui.CalcTextSize(ctx, said) + 16 > ImGui.GetContentRegionAvail(ctx) then ImGui.NewLine(ctx) end
-  ImGui.PushStyleColor(ctx, ImGui.Col_Text, require("theme").YELLOW)
-  ImGui.PushTextWrapPos(ctx, ImGui.GetWindowWidth(ctx) - 16)
-  ImGui.Text(ctx, said)
-  ImGui.PopTextWrapPos(ctx)
-  ImGui.PopStyleColor(ctx)
 end
 
 -- Update REAPER (James, 2026-11-15): FeedTheCat's REAPER Update Utility (MIT, the FTC Tools ReaPack repository) finds the newest REAPER

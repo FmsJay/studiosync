@@ -389,16 +389,5 @@ function controllers.set(root, on)
   require("groups").edit(root, function(j) if on then j.shared_controllers = nil else j.shared_controllers = false end end)
   return on and "shared controllers are on for the studio" or "shared controllers are off for the studio: faders and knobs reach the others with the normal sync"
 end
-function controllers.studio_ui(ctx, ImGui, cfg, may_set)
-  local on = controllers.on(cfg.root)
-  if may_set then
-    local ch, v = ImGui.Checkbox(ctx, "Shared controllers##studioctl", on)
-    if ch then band.log(controllers.set(cfg.root, v)) end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. A fader, pan, mute or plug-in knob moved on any computer (mouse, control surface, MIDI controller) " ..
-      "moves on everyone's within ~50 ms; the normal sync still records it. Only what that person may change.")
-  else
-    ImGui.TextDisabled(ctx, "Shared controllers: " .. (on and "on" or "off") .. " (owner and admins)")
-  end
-end
 
 return controllers

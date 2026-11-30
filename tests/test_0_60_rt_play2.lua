@@ -184,7 +184,7 @@ assert(st.mic and #st.mic.choices == 2 and st.mic.choices[2][2] == "In 2" and st
 local function src(p) local f = assert(io.open(p, "rb")); local t = f:read("a"); f:close(); return t end
 local la_src = src("lib/liveaudio.lua")
 assert(src("lib/rtmode.lua"):find("rt.KINDS = {", 1, true) and not io.open("lib/page_hear.lua", "rb"), "the ways are rtmode's; the panel's Produce went with it (WP11)")
-assert(la_src:find("liveaudio.set_joined(not joined)", 1, true) and la_src:find('not liveaudio.joined() then S.why, S.code = ', 1, true), "the panel's Leave / Join, and the tick stops a computer that left")
+assert(la_src:find('not liveaudio.joined() then S.why, S.code = ', 1, true), "the tick stops a computer that left (the panel's Leave / Join went, WP11)")
 local pj, cj = src("lib/webui/play.js"), src("lib/webui/call.js")
 for _, w in ipairs({ "send({ rt: rtBox.checked })", "send({ rt_kind: k.id })", "send({ nudge:", "ssTabs.act('rtc', Object.assign({ t: 'la' }, o))", "la({ k: 'join', on: !!laNow.left })",
     "la({ k: 'solo', name: a.solo === n ? false : n })", "holdButton('Talk', { kind: 'talkback', name: n })", "{ set: { id: 'talk_input', value: v } }",

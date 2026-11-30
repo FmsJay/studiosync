@@ -496,55 +496,6 @@ function invite.web_tick(proj, cfg, b, publish, now)
   publish("invite", ok and m or { me = cfg.user, error = tostring(m) })
 end
 
--- ---- the panel ---------------------------------------------------------------------------------------------------------------------
--- Join requests for you, on the panel's Home: who, which project, Join and Decline. Nothing drawn when there are none.
-function invite.panel_ui(ctx, ImGui, cfg)
-  if not cfg then return end
-  local list = invite.pending(cfg, os.time())
-  if #list == 0 then return end
-  local b = band.binding(0)
-  for _, x in ipairs(list) do
-    ImGui.Text(ctx, string.format("%s asks you to join %s%s", x.user, x.song, x.room ~= "main" and (" (" .. x.room .. ")") or ""))
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Join##ask" .. x.id) then band.log(tostring(invite.answer(cfg, b, x.scope, x.id, true))) end
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Decline##ask" .. x.id) then band.log(tostring(invite.answer(cfg, b, x.scope, x.id, false))) end
-  end
-  ImGui.Separator(ctx)
-end
 function invite.count(cfg) return cfg and #invite.pending(cfg, os.time()) or 0 end
-
--- ---- Settings (under Invitations: lib/joins.lua studio_ui) ---------------------------------------------------------------------------
-local shown_link, handler_note
-local function scripts_dir() return debug.getinfo(1, "S").source:match("^@?(.*)[/\\]lib[/\\][^/\\]+$") or "." end
-function invite.studio_ui(ctx, ImGui, cfg, may)
-  if may then
-    for _, role in ipairs({ "member", "guest" }) do
-      if role == "guest" then ImGui.SameLine(ctx) end
-      if ImGui.SmallButton(ctx, "Copy invite link (" .. role .. ")##invlink" .. role) then
-        local link, why = invite.make_code(cfg.root, role)
-        shown_link = link or why
-        if link then ImGui.SetClipboardText(ctx, link); band.log("an invite link to " .. band.info(cfg.root).name .. " was copied: it works once, within a day") end
-      end
-    end
-    ImGui.SetItemTooltip(ctx, "A studiosync:// link that lets one computer in, once, within a day. It works for someone already on the studio's Tailscale " ..
-      "network with StudioSync's link handler; anyone else needs Invite a collaborator's message. The link holds no key: it asks this computer for the invitation.")
-    if shown_link then ImGui.TextWrapped(ctx, shown_link) end
-  end
-  local uh = require("urlhandler")
-  local o, rio = uh.here(scripts_dir()), uh.real_io()
-  local on = reaper.GetExtState(band.SECTION, "link handler") == "1"
-  local ch, v = ImGui.Checkbox(ctx, "Open StudioSync links on this computer##linkhandler", on)
-  ImGui.SetItemTooltip(ctx, "Lets a studiosync:// link in a browser or chat app start REAPER and open the project (or ask to join). Installs a small " ..
-    "handler for your user only; untick to take it away.")
-  if ch then
-    local ok, why
-    if v then ok, why = uh.install(o, rio) else ok, why = uh.uninstall(o, rio) end
-    if ok then reaper.SetExtState(band.SECTION, "link handler", v and "1" or "", true) end
-    handler_note = ok and (v and "StudioSync links open here now." or "The link handler is gone.") or ("Not done: " .. tostring(why))
-    band.log(handler_note)
-  end
-  if handler_note then ImGui.TextDisabled(ctx, handler_note) end
-end
 
 return invite

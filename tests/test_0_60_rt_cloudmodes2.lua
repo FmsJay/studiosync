@@ -182,42 +182,8 @@ check(w and w:find("About 2 files (3 MB)", 1, true) and w:find("2026-10-01 and b
 w = cm.limit_words(sum, 3, "Google Drive")
 check(w and w:find("About 3 files (5 MB)", 1, true) and w:find("essentials alone are over", 1, true), "under the essentials: every other file, and it's said: " .. tostring(w))
 check(cm.limit_words(sum, 20, "Google Drive") == nil and cm.limit_words(nil, 1, "x") == nil, "nothing goes, or no sweep yet: nothing to list")
--- the panel: picking a lower limit sets nothing until confirmed; a higher one at once
-ext["drive_root"] = "/C"
-ext["cloud storage"] = { ages = { { "2026-10-01", 40, 3000 * MB } }, kept = 4000 * MB, ess = 900 * MB, stored = { 50, 4000 * MB }, would = {}, mode = "standard", days = 14 }
-setting = { mode = "standard", days = 14 }
-local opened, pick, press, said = {}, nil, nil, {}
-local ImGui = setmetatable({
-  BeginCombo = function(_, id) return id == "##cloudlimit" and pick ~= nil end,
-  Selectable = function(_, label) return label == pick end,
-  OpenPopup = function(_, id) opened[id] = true end,
-  BeginPopupModal = function(_, id) return opened[id] == true end,
-  CloseCurrentPopup = function() opened = {} end,
-  Button = function(_, label) return label == press end,
-  Text = function(_, t) said[#said + 1] = t end,
-}, { __index = function() return function() return false end end })
+-- (picking a lower limit asks first, a higher one sets at once: the web Settings row, tests/test_0_60_rt_settings2.lua; the panel's went with WP11)
 local cfg = { root = "/S", user = "James" }
-pick = "1 GB limit"
-cm.studio_ui({}, ImGui, cfg, true)
-check(edits == 0 and opened["Lower size limit?"], "a lower limit opens its confirmation and sets nothing yet")
-pick, said = nil, {}
-cm.studio_ui({}, ImGui, cfg, true)
-check(edits == 0 and table.concat(said, "\n"):find("About 40 files", 1, true), "the confirmation lists what goes: " .. table.concat(said, " | "))
-press = "Cancel##limit"
-cm.studio_ui({}, ImGui, cfg, true)
-check(edits == 0 and not opened["Lower size limit?"] and setting.limit_mb == nil, "Cancel: no limit set")
-pick, press = "1 GB limit", nil
-cm.studio_ui({}, ImGui, cfg, true)
-pick, press = nil, "Limit to 1 GB"
-cm.studio_ui({}, ImGui, cfg, true)
-check(edits == 1 and setting.limit_mb == 1024, "confirmed: the limit is set")
-pick, press = "2 GB limit", nil
-cm.studio_ui({}, ImGui, cfg, true)
-check(edits == 2 and setting.limit_mb == 2048 and not opened["Lower size limit?"], "a higher limit: set at once, nothing asked")
-pick = "No size limit"
-cm.studio_ui({}, ImGui, cfg, true)
-check(edits == 3 and setting.limit_mb == nil, "and no limit: at once")
-pick = nil
 
 -- ---- 5. Standard's last mixes: carried by the copy, the window's and the newest; each by its maker ----
 check(cm.mix_user("Song 2026-11-20 101500 James.wav") == "James" and cm.mix_user("Song 2026-11-20 101500 Bo James.flac") == "Bo James"

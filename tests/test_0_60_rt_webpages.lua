@@ -132,7 +132,7 @@ pubs = {}
 webpages.action(P, cfg, b, { topic = "health", want = true })
 webpages.tick(P, cfg, b, publish, nil, clock)
 assert(#pubs == 1 and pubs[1][1] == "health" and pubs[1][2].rows[1].ok and pubs[1][2].rows[1].text == "it sees the song", "Health: page_health's rows, with the song in front")
-assert(#inits == 1 and inits[1].wide() == false and inits[1].ui.play_shown() == false, "set up once, as the panel does")
+assert(#inits == 1 and inits[1].ui == nil and inits[1].wide == nil, "set up once (no panel-only settings since WP11)")
 clock = clock + 1
 webpages.tick(P, cfg, b, publish, nil, clock)
 assert(#pubs == 1, "built again only every HEALTH_EVERY s")

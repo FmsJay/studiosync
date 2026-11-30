@@ -178,22 +178,5 @@ function content.health_rows(cfg)
   if ok and row then rows[#rows + 1] = row end
   return rows
 end
--- Settings > Studio: the switch (owner and admins).
-function content.studio_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Presets and small content")
-  local on = content.on(cfg.root)
-  ImGui.TextDisabled(ctx, on and ("On: a preset, impulse response, amp capture or model a project's plug-in loads goes to the bandmates who lack it, " ..
-    "into their own preset folder, or where the plug-in looks when that folder can exist on their computer. Small files only; never a program " ..
-    "or anything from a paid library.") or "Off: files plug-ins load stay on each computer. A sampler's part someone lacks the sounds for still prints.")
-  if may then
-    local ch, v = ImGui.Checkbox(ctx, "Send presets and small content##studiocontent", on)
-    if ch then
-      content.set(cfg.root, v)
-      band.log(v and "presets and small content go to bandmates who need them again (Settings > Studio)" or "presets and small content stay on each computer from now on (Settings > Studio)")
-    end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. Kinds: presets (.vstpreset, .aupreset, .fxp, .fxb), IRs and samples, NAM and AIDA-X captures, SFZ and SoundFonts.\n" ..
-      "Up to " .. math.floor(content.MAX / 1048576) .. " MB each. Never .dll, .vst3, .component, .so, .exe or other programs, nor anything in a sample vendor's or Program Files folder.")
-  end
-end
 
 return content

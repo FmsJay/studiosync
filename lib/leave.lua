@@ -251,22 +251,7 @@ function leave.tick()
   end
 end
 
--- Buttons in a row that wrap to the next line when the next one won't fit (the panel's next_to): at a larger text size the box's last
--- buttons ran off its right edge. -> the label pressed, or nil.
-local function buttons(ctx, ImGui, labels)
-  local hit
-  local pad = select(1, ImGui.GetStyleVar(ctx, ImGui.StyleVar_FramePadding)) * 2 + 8
-  for i, l in ipairs(labels) do
-    if i > 1 then
-      ImGui.SameLine(ctx)
-      if ImGui.GetContentRegionAvail(ctx) < ImGui.CalcTextSize(ctx, l) + pad then ImGui.NewLine(ctx) end
-    end
-    if ImGui.Button(ctx, l) then hit = l end
-  end
-  return hit
-end
-
--- The box's buttons now, the panel's and the web view's (lib/webnotes.lua). Pure. (dir: the scripts' folder; without it no Start sync)
+-- The box's buttons now (the web view's, lib/webnotes.lua; the panel's box went with WP11). Pure. (dir: the scripts' folder; without it no Start sync)
 function leave.buttons(j, dir)
   if not j then return {} end
   if not j.finished then return j.sync_off and dir and { "Start sync", "Stop waiting", "Cancel" } or { "Stop waiting", "Cancel" } end
@@ -310,51 +295,6 @@ function leave.model(dir)
   return { words = j.words, secs = secs, sync_off = j.sync_off or nil, finished = j.finished or nil, lines = j.lines, shut = j.shut,
     late = not j.finished and secs > 60 and (j.step == "send" and "Your changes are still going out: keep this project open." or "If you go now, whoever's online gets the rest next time you're both on.") or nil,
     buttons = leave.buttons(j, dir) }
-end
-
-function leave.draw(ctx, ImGui, dir)
-  local j = leave.job
-  if not j then return end
-  leave.tick()
-  j = leave.job
-  if not j then return end
-  -- (opened again whenever the job is live and it isn't: undrawn for a while (the panel shrunk to its box, a tab that isn't a studio's in
-  -- front), the box went and never came back, so "Safe to shut down" was never seen. Round 4 review, 0.59.49)
-  if j.open or not ImGui.IsPopupOpen(ctx, "Sync and exit") then j.open = nil; ImGui.OpenPopup(ctx, "Sync and exit") end
-  -- (as wide as the text size makes the words, so the buttons fit: a fixed 440 clipped Cancel at 130%. Round 1 review, 0.59.45)
-  local scale = math.max(0.8, math.min(1.6, tonumber(reaper.GetExtState(band.SECTION, "text size")) or 1))
-  ImGui.SetNextWindowSize(ctx, math.floor(440 * scale), 0)
-  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, 16, 12)
-  local shown = ImGui.BeginPopupModal(ctx, "Sync and exit", nil, ImGui.WindowFlags_NoResize)
-  ImGui.PopStyleVar(ctx)
-  if shown then
-    ImGui.PushTextWrapPos(ctx, 0)
-    local esc = ImGui.IsKeyPressed(ctx, ImGui.Key_Escape) -- (Esc: Cancel, or Stay once it's done)
-    if not j.finished then
-      if j.sync_off then
-        ImGui.TextColored(ctx, require("theme").YELLOW, "Live sync isn't running in this tab, so what you changed since it stopped hasn't gone out.")
-        ImGui.TextDisabled(ctx, "Not safe to shut down yet: Start sync sends it.")
-      else
-        ImGui.Text(ctx, j.words .. "...")
-        ImGui.TextDisabled(ctx, string.format("%d s", math.floor(reaper.time_precise() - j.since)))
-        if reaper.time_precise() - j.since > 60 then
-          ImGui.TextDisabled(ctx, j.step == "send" and "Your changes are still going out: keep this project open." or "If you go now, whoever's online gets the rest next time you're both on.")
-        end
-      end
-      local hit = buttons(ctx, ImGui, leave.buttons(j, dir))
-      if leave.press(hit or (esc and "Cancel"), dir) then ImGui.CloseCurrentPopup(ctx) end
-    else
-      for _, l in ipairs(j.lines or {}) do ImGui.Text(ctx, l) end
-      ImGui.Spacing(ctx)
-      if j.shut then ImGui.TextDisabled(ctx, j.shut) end
-      -- (a backup or a second tab: nothing saved, and no Quit. Close saved it first, so a backup popped Save As right after "Close it as you
-      -- like", and a second tab went over the syncing tab's file. REAPER asks its own question about unsaved changes. Round 3 review, 0.59.48)
-      local hit = buttons(ctx, ImGui, leave.buttons(j, dir))
-      if leave.press(hit or (esc and "Stay"), dir) then ImGui.CloseCurrentPopup(ctx) end
-    end
-    ImGui.PopTextWrapPos(ctx)
-    ImGui.EndPopup(ctx)
-  end
 end
 
 return leave

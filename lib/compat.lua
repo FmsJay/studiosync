@@ -33,7 +33,7 @@ local compat = {
 -- Undo points StudioSync makes without its name in front (lib/colours.lua): its own, not another script's.
 compat.OWN = { ["Colour tracks"] = true, ["Colour regions"] = true, ["Colour items"] = true, ["Colours put back"] = true }
 -- The extensions StudioSync uses: two loadable copies of one in UserPlugins and REAPER loads one of them, perhaps the older.
-compat.FAMILIES = { "reaper_studiosync", "reaper_imgui", "reaper_js_reascriptapi", "reaper_sws", "reaper_reablink" }
+compat.FAMILIES = { "reaper_studiosync", "reaper_js_reascriptapi", "reaper_sws", "reaper_reablink" }
 
 local function now() return reaper.time_precise() end
 local function top_of(proj) return reaper.Undo_CanUndo2 and reaper.Undo_CanUndo2(proj) or "" end
@@ -436,11 +436,6 @@ local function run_check(proj, cfg, b, dir, full)
   guard("detect", function()
     local seen_ok = compat.scratch_detect(require("mirror"))
     item("detect", seen_ok, "red", seen_ok and "Change detection sees a scratch edit" or "Change detection didn't see a scratch edit: StudioSync's files may be half updated. Update StudioSync again.")
-  end)
-  guard("imgui", function() -- ReaImGui for the panel
-    if not reaper.ImGui_GetVersion then return end
-    local _, _, rv = reaper.ImGui_GetVersion()
-    if rv and band.compare_versions(tostring(rv), "0.10") < 0 then item("imgui", false, "yellow", "ReaImGui " .. tostring(rv) .. " is older than the 0.10 StudioSync's panel needs: Extensions > ReaPack > Synchronize packages.") end
   end)
   guard("openmode", function() -- REAPER's "open projects on startup", held while the studio's tabs are planned to reopen (lib/startup.lua)
     local was = require("startup").keep_open_mode()

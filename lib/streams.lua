@@ -265,10 +265,6 @@ function streams.health_text(s, sizes)
 end
 
 -- ---- settings (this computer's: Settings > Options, "Parts play", beside the MIDI view)--------------------------------------------------------------
-local MODES = { { "as_it_comes", "As it comes", "Bandmates' takes play as soon as they reach you: for watching a take, or producing." },
-  { "in_time", "In time (NINJAM style)", "While you follow a bandmate's transport and they record, your playback runs one interval behind theirs, so\n" ..
-    "what they play lands on your grid in time. Play along: your part streams back the same way." },
-  { "show", "Show only (muted)", "Their takes show as they grow but stay muted: when you hear them live already (SonoBus, the call)." } }
 function streams.mode()
   local m = reaper.GetExtState(band.SECTION, "stream listen")
   return (m == "in_time" or m == "show") and m or "as_it_comes"
@@ -342,42 +338,6 @@ function streams.format_row(proj)
   if not text then return nil end
   return { "stream format", false, "yellow", "", text, action = { "Record WAV here", function() streams.use_wav(p, true) end,
     "This computer records 24-bit WAV from now on (Settings > Options, Parts play, puts FLAC back)." } }
-end
-function streams.options(ctx, ImGui)
-  ImGui.Text(ctx, "Bandmates' takes while they record:")
-  for _, m in ipairs(MODES) do
-    if ImGui.RadioButton(ctx, m[2] .. "##streamlisten", streams.mode() == m[1]) then reaper.SetExtState(band.SECTION, "stream listen", m[1], true) end
-    ImGui.SetItemTooltip(ctx, m[3] .. "\nNeeds the direct link (Health). Only on this computer.")
-  end
-  if streams.mode() == "in_time" then
-    ImGui.SetNextItemWidth(ctx, 118)
-    local ch, v = ImGui.InputInt(ctx, "bars behind (the interval)##streambars", streams.bars())
-    if ch then reaper.SetExtState(band.SECTION, "stream bars", tostring(math.max(1, math.min(16, v))), true) end
-    ImGui.SetItemTooltip(ctx, "How far behind the one recording your playback runs. One bar is plenty for WAV takes over Tailscale; FLAC takes need more.")
-    local proj, kind, bar = format_state()
-    local hint = proj and streams.format_hint(kind, "in_time", streams.bars(), bar)
-    if hint then
-      ImGui.TextWrapped(ctx, hint)
-      if ImGui.SmallButton(ctx, "Use " .. streams.flac_bars(bar) .. " bars##streamflacbars") then reaper.SetExtState(band.SECTION, "stream bars", tostring(streams.flac_bars(bar)), true) end
-      ImGui.SameLine(ctx)
-      if ImGui.SmallButton(ctx, "Record WAV here##streamwav") then streams.use_wav(proj, true) end
-      ImGui.SetItemTooltip(ctx, "This computer records 24-bit WAV from now on, in every studio project (the studio's way is FLAC).")
-    end
-  end
-  if streams.mode() ~= "show" then
-    ImGui.SetNextItemWidth(ctx, 160)
-    local db = streams.listen_db()
-    local ch, v = ImGui.SliderDouble(ctx, "their takes' level here##streamdb", db, -60, 6, db <= -60 and "off" or "%.1f dB")
-    if ch then reaper.SetExtState(band.SECTION, "stream listen db", string.format("%.1f", v), true) end
-    ImGui.SetItemTooltip(ctx, "How loud a bandmate's take plays here while they record (producing them, say): only on this computer, the track's\n" ..
-      "fader and everyone else's mix stay as they are. The real take, once it lands, plays as the track has it.")
-  end
-  if streams.record_wav() then
-    ImGui.TextDisabled(ctx, "This computer records 24-bit WAV (for in-time listening).")
-    ImGui.SameLine(ctx)
-    local proj = reaper.EnumProjects(-1)
-    if proj and ImGui.SmallButton(ctx, "Back to FLAC##streamflac") then streams.use_wav(proj, false) end
-  end
 end
 
 -- ---- the recorder's side ---------------------------------------------------------------------------------------------------------------

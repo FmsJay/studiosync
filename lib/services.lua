@@ -1168,15 +1168,9 @@ function services.studio_net(root)
   local want = root and require("groups").tailnet(root)
   return want and want.suffix or select(2, services.tailnet_now())
 end
-function services.copy_guest_invite(my_id, info, ctx, ImGui, root, ends)
-  local text, parts = services.guest_invite(my_id, info, root, ends)
-  if not text then return end
-  require("tools").show_invite(text, info, ctx, ImGui, parts)
-  return true
-end
 -- A guest's invitation text with a Tailscale guest key for the studio's network (its policy checked first, in REAPER's own boxes), or without
 -- Tailscale when this computer has no token for it. -> the text and its parts for tools.invite_token, or nil (cancelled or failed: said in the
--- log). The panel's window and the web's Invite a collaborator (rt-people2).
+-- log). The web's Invite a collaborator (rt-people2).
 function services.guest_invite(my_id, info, root, ends)
   local net = services.studio_net(root)
   if services.tailscale_token(net) == "" then -- (it refused any invitation: one without Tailscale now, and said. Review, 0.58.95)

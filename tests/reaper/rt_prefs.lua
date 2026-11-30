@@ -5,14 +5,13 @@
 --      reverted, then or later; Live sync stopping puts yours back; after a simulated crash and restart (the module's memory gone, the
 --      non-persisted "shared prefs session" ExtState gone, the persisted state kept) yours come back, and a value changed meanwhile (as
 --      ReaPersona's restart write does) is yours and stays;
---   9. prints.lanes_ui and sharedprefs.studio_ui draw for one frame in a ReaImGui window of their own (as tests/reaper/page_modules.lua
---      does), as owner/admin and as a member, with the studio's set listed; the panel names both cards.
+--   9. the studio's set is described in words (the panel's two cards that drew it went with WP11: the web Settings rows show them).
 -- Live sync's decision (which studio's set, if any, for the tab in front) is in StudioSync - Live sync.lua's tick and atexit, which can't be
 -- called from here: live_tick and live_exit below are copies of those few lines, so this tests lib/sharedprefs.lua under them.
 -- Every preference on sharedprefs.PREFS is read before and written back after (error or not), as are the ExtState keys it keeps
 -- ("shared prefs state" / "held" / "session") and the Activity lines. (The recording-over-items choice left this list: it's per project, so
 -- it's tests/reaper/rt_settings.lua's now.) Best run with no Live sync running (a running one would see the studio's set in reaper.ini for the moment this runs). Scratch tabs
--- and a scratch studio folder; Syncthing isn't asked (lib/trust.lua stood in for). Needs SWS. Any OS (the cards need ReaImGui).
+-- and a scratch studio folder; Syncthing isn't asked (lib/trust.lua stood in for). Needs SWS. Any OS.
 local D = reaper.GetResourcePath() .. "/StudioSync/tests"
 local lib = debug.getinfo(1, "S").source:match("^@?(.*)[/\\]tests[/\\]reaper[/\\]") .. "/lib/"
 package.path = lib .. "?.lua;" .. package.path
@@ -178,35 +177,7 @@ local ok, err = pcall(function()
   all(after, "and out again to what's yours now")
   if w then reaper.SNM_SetDoubleConfigVar("defsplitxfadelen", mine.defsplitxfadelen) end
 
-  -- ---- 9. the two Settings > Studio cards ------------------------------------------------------------------------------------------
-  local panel = band.read(lib:gsub("lib/$", "") .. "StudioSync - Panel.lua") or ""
-  check(panel:find('require("prints").lanes_ui(ctx, ImGui, cfg, studio_admin())', 1, true) and panel:find('require("sharedprefs").studio_ui(ctx, ImGui, cfg, studio_admin())', 1, true),
-    "9. the panel's Settings > Studio has both cards")
-  if not reaper.ImGui_GetBuiltinPath then return say("SKIP 9: ReaImGui isn't installed") end
-  package.path = reaper.ImGui_GetBuiltinPath() .. "/?.lua;" .. package.path
-  local ImGui = require "imgui" "0.10"
-  local ctx = ImGui.CreateContext("StudioSync rt cards test")
-  local cfg = { root = R, user = "James" }
-  local broken = false
-  local function draw(name, fn) -- (as page_modules.lua: one part in a child of its own, anything left open closed again)
-    if broken then return check(false, name .. ": not drawn, an earlier part broke the frame") end
-    ImGui.SetNextWindowSize(ctx, 600, 400)
-    if not ImGui.Begin(ctx, "StudioSync rt cards test: " .. name, true) then return check(true, name .. " (window hidden)") end
-    local open = ImGui.BeginChild(ctx, "part", 0, 0)
-    local okd, e = true, nil
-    if open then okd, e = pcall(fn) end
-    if open then pcall(ImGui.EndChild, ctx) end
-    if not okd then for _ = 1, 20 do if not pcall(ImGui.EndChild, ctx) then break end end end
-    broken = not pcall(ImGui.End, ctx)
-    check(okd and not broken, name .. " draws" .. (okd and "" or (": " .. tostring(e))) .. (broken and " (left something open: the frame broke)" or ""))
-  end
-  local prints = require("prints")
-  local before = band.read(R .. "/_band/band.json")
-  draw("lanes card, owner", function() prints.lanes_ui(ctx, ImGui, cfg, true) end)
-  draw("lanes card, member", function() prints.lanes_ui(ctx, ImGui, cfg, false) end)
-  draw("prefs card, owner", function() sp.studio_ui(ctx, ImGui, cfg, true) end)
-  draw("prefs card, member", function() sp.studio_ui(ctx, ImGui, cfg, false) end)
-  check(band.read(R .. "/_band/band.json") == before, "drawing them changed nothing in band.json")
+  -- ---- 9. the card's words (WP11: the panel's ImGui cards are gone) ---------------------------------------------------------------
   check(sp.words("deffadelen", 0.01) == "0.01 s" and sp.words("deffadeshape", 1) == "Shape 2", "the card's words: '" .. sp.words("deffadelen", 0.01) .. "', '" .. sp.words("deffadeshape", 1) .. "'")
 end)
 if not ok then check(false, "ERROR " .. tostring(err)) end

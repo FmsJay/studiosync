@@ -248,33 +248,5 @@ function sp.use_mine(root, group)
   require("groups").set_shared_prefs(root, set)
   return "the studio's shared preferences are this computer's own now"
 end
--- The ticks for one group of the list (nil: recording and editing; "colour": Colour parity's card, lib/colours.lua parity_ui).
-function sp.rows_ui(ctx, ImGui, cfg, may, group)
-  local set = sp.chosen(cfg.root)
-  for _, x in ipairs(sp.PREFS) do
-    local k, on = x[1], set[x[1]] ~= nil
-    if x.group == group then
-      if may then
-        local ch, v = ImGui.Checkbox(ctx, x[3] .. "##sp" .. k, on)
-        if ch then
-          local w, why = sp.share(cfg.root, k, v)
-          if w then band.log(w) else band.msg(why:sub(1, 1):upper() .. why:sub(2) .. ".") end
-        end
-      elseif on then ImGui.Text(ctx, x[3]) end
-      if on then ImGui.SameLine(ctx); ImGui.TextDisabled(ctx, sp.words(k, set[k])) end
-    end
-  end
-  if may then
-    if ImGui.SmallButton(ctx, "Use mine as the studio's##spmine" .. (group or "")) then band.log(sp.use_mine(cfg.root, group)) end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. The ticked preferences take this computer's own values (not the studio's that may be in force here).")
-  end
-end
-function sp.studio_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Shared preferences")
-  ImGui.TextDisabled(ctx, "REAPER preferences that shape recording and editing, the same on every computer while a project of this studio is in front; " ..
-    "each computer's own come back after, and when REAPER quits. Never shared: audio device, buffer, latency, paths, theme, layout, zoom. " ..
-    "Colour settings: under Colour parity.")
-  sp.rows_ui(ctx, ImGui, cfg, may, nil)
-end
 
 return sp

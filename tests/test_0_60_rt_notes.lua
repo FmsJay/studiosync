@@ -269,14 +269,9 @@ T = T + 7
 webnotes.tick(P, J, B, publish, clock + 1, true)
 assert(pubs[#pubs].toast == nil, "after 6 s the topic has no toast")
 
--- ---- the panel's toast: an error from the sync in words, past the log line's "HH:MM " (its patterns never matched before) -------------------------
-local drawn
-local ImGui = setmetatable({ GetContentRegionAvail = function() return 10000 end, CalcTextSize = function(_, s) return #s end, DrawList_AddText = function(_, _, _, _, s) drawn = s end },
-  { __index = function() return function() return 0 end end })
-package.loaded.theme = { TOAST = 0 }
-tools.toast_show({}, ImGui, "10:02 mirror sync: boom")
-assert(drawn and drawn:find("^Something went wrong while syncing"), "the panel's toast says it in words: " .. tostring(drawn))
-tools.toast_show({}, ImGui, "10:03 claimed Bass")
-assert(drawn == "claimed Bass", "an ordinary line as it was: " .. tostring(drawn))
+-- ---- a toast's words: an error from the sync in words, past the log line's "HH:MM " (tools.toast_words; the panel's toast went with WP11) ---
+local drawn = tools.toast_words("mirror sync: boom")
+assert(drawn and drawn:find("^Something went wrong while syncing"), "an error in words: " .. tostring(drawn))
+assert(tools.toast_words("claimed Bass") == "claimed Bass", "an ordinary line as it was")
 
 print("ok rt-notes: every note kind built from the bars' state, each answer through the panel's own call, another device refused, join's second step in Autostart")

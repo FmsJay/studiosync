@@ -97,7 +97,6 @@ step("shared folder writable", probe ~= nil, root)
 local user = (req.user or ""):gsub("[^%w%-_ ]", "")
 step("name", user ~= "", user)
 -- (the studio registered here counted as one from before 0.58.47, and a first-day bandmate saw every advanced control. Onboarding review, 0.59.9)
-if reaper.GetExtState("BandSync", "show advanced") == "" then reaper.SetExtState("BandSync", "show advanced", "0", true) end
 if probe and user ~= "" then
   -- joining another band: the band this computer was in stays one of its bands (Setup > Options > Bands)
   local was, bands = reaper.GetExtState("BandSync", "sync_root"), reaper.GetExtState("BandSync", "bands")
@@ -329,14 +328,11 @@ local function persona_keys(core)
   else
     reaper.ExecProcess(core.py .. ' "' .. here_p .. '/install_shortcuts.py" --after-reaper-quits --relaunch "' .. exe .. '" --cfgfile "' .. cfg .. '"', -1) -- (-1: don't wait)
   end
-  reaper.SetExtState("BandSync", "open panel at start", "1", true) -- (StudioSync - Autostart opens the panel when REAPER is back)
+  reaper.SetExtState("BandSync", "open panel at start", "1", true) -- (StudioSync - Autostart opens StudioSync's window when REAPER is back)
   reaper.Main_OnCommand(40004, 0) -- File: Quit (REAPER's own save prompt for anything unsaved); install_shortcuts.py starts it again
 end
 
 local function conclude()
-  -- optional: the control panel needs ReaImGui (ReaTeam Extensions repository, which ReaPack has by default)
-  out.reaimgui = reaper.APIExists("ImGui_GetBuiltinPath")
-
   -- verify: which StudioSync actions does REAPER have registered right now?
   local kb = io.open(reaper.GetResourcePath() .. "/reaper-kb.ini", "r")
   local count, text = 0, kb and kb:read("a") or ""
@@ -395,10 +391,10 @@ local function conclude()
   finish()
   if persona and (out.persona_keys == "restart" or out.persona_keys == "staged") then return reaper.defer(function() persona_keys(persona) end) end -- (the panel opens after the restart, from autostart)
 
-  -- open_panel: land the musician in the panel, whose first screen offers to publish or open a session
-  if (req.open_panel or waiting) and count >= 5 and out.reaimgui then
-    local id = text:match('SCR %d+ %d+ (%S+) "[^"]*StudioSync %- Panel%.lua"')
-    local cmd = id and reaper.NamedCommandLookup("_" .. id) or 0
+  -- open_panel: land the musician in StudioSync's window (the extension's own action, the toolbar button's: the panel went with WP11), whose
+  -- Studio page offers to publish or open a session
+  if (req.open_panel or waiting) and count >= 5 then
+    local cmd = reaper.NamedCommandLookup("_STUDIOSYNC_OPEN")
     -- (not while ReaPack's Transaction report is up: a panel opened under it never finished a frame and grew REAPER to 7.4 GB, till Linux
     -- killed it. Linux stress test, 0.58.77)
     local function open_panel()

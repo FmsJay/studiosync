@@ -73,7 +73,6 @@ assert(added == 1 and notes[1]:find("SonoBus added"), "live audio off: added, as
 local health = src("lib/page_health.lua")
 assert(not health:find('    { "sonobus", s.sonobus', 1, true), "not in the fixed rows")
 assert(health:find('if not require("live").builtin_audio(cfg.root) then -- (SonoBus: only for studios whose own live audio is off. rt-audit §1)\n    rows[#rows + 1] = { "sonobus"', 1, true), "Health's SonoBus row only without live audio")
-assert(health:find('builtin_audio(cfg.root) and "Starts Syncthing and Live sync. The rest needs you."', 1, true), "Set up everything doesn't promise SonoBus")
 assert(src("lib/prep.lua"):find('b.role ~= "solo" and not live.builtin_audio(cfg and cfg.root) and not live.fx(proj, false, live.SONOBUS)', 1, true), "Prepare: no SonoBus with live audio")
 
 -- ---- 2. In time, built in ----
@@ -105,19 +104,6 @@ assert(webpages.play_model({ side = "", cursor = "1", liveaudio = true }).liveau
 assert(webpages.play_model({ side = "", cursor = "1" }).liveaudio == nil, "and not when off")
 local sync_src = src("StudioSync - Live sync.lua")
 assert(not sync_src:find("live audio starts off when a project opens", 1, true) and sync_src:find("SonoBus and ReaNINJAM start off when a project opens", 1, true), "project-open log line")
-package.loaded.services = { background = function() return "" end }
-local callapps = require("callapps")
-local shown
-local ImGui = setmetatable({ TextWrapped = function(_, s) shown[#shown + 1] = s end, SmallButton = function(_, s) shown[#shown + 1] = "[" .. s .. "]"; return false end },
-  { __index = function() return function() end end })
-shown = {}
-callapps.card({}, ImGui, function() end, function() end)
-local all = table.concat(shown, "\n")
-assert(all:find("Chat > Call", 1, true) and all:find("[Go to Chat > Call]", 1, true) and not all:find("Real time mode", 1, true), "call apps, live audio on: built-in Talk")
-shown = {}
-callapps.card({}, ImGui, function() end, nil)
-all = table.concat(shown, "\n")
-assert(all:find("Real time mode's Talk", 1, true) and all:find("[Go to Real time mode]", 1, true), "call apps, live audio off: as before")
 
 -- ---- 4. takes counted from item events ----
 local recap = require("recap")

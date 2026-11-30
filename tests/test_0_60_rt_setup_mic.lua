@@ -1,6 +1,6 @@
 -- rt-setup (findings 2026-11-27, small change: "Set the talk mic to the correct input (possibly another device), which could avoid switching
 -- when armed"). Live audio's Talk is the input picked as the talk mic; in Auto, when it's an armed track's input, the mic goes once, as part of
--- that track's Play, so talk "switches" into the track as you arm it. The picker (Settings > Studio "Talk mic", Chat > Call) now names the
+-- that track's Play, so talk "switches" into the track as you arm it. The picker (Settings > This computer "Talk mic") names the
 -- tracks recording from each input, warns when the talk mic is an armed track's, and offers the first input no track records from.
 -- (A second audio device needs the extension: docs/rt/rt-setup.md.)
 package.path = "lib/?.lua;" .. package.path
@@ -35,20 +35,5 @@ assert(clash == nil and users[2] == "Vox", "Vox isn't armed: no fold")
 -- a stereo talk mic with no free pair left
 users, clash, free = la.talk_advice(6, 2, 8, list)
 assert(clash == nil and free == nil, "no free stereo pair outside the talk mic")
--- the picker: the warning, and the button that moves talk to the free input
-local seen, click = {}, nil
-local ImGui = setmetatable({
-  BeginCombo = function() return true end, Selectable = function(_, s) seen[#seen + 1] = s; return false end,
-  SmallButton = function(_, s) seen[#seen + 1] = s; return s:gsub("##.*$", "") == click end,
-  TextColored = function(_, _, s) seen[#seen + 1] = s end, TextDisabled = function(_, s) seen[#seen + 1] = s end,
-}, { __index = function() return function() end end })
-la.input_picker({}, ImGui, "Talk mic##t", 200)
-local text = table.concat(seen, "\n")
-assert(text:find("Input 1  ·  Guitar (armed)##lai0", 1, true) and text:find("Input 3  ·  Vox##lai2", 1, true), "each input names its tracks")
-assert(text:find("Your talk mic is what Guitar records from", 1, true), "the fold is said")
-seen, click = {}, "Talk on Input 2 instead"
-assert(la.input_picker({}, ImGui, "Talk mic##t", 200) and ext["BandSync/live audio input"] == "1", "one click: talk on the free input")
-seen, click = {}, nil
-la.input_picker({}, ImGui, "Talk mic##t", 200)
-assert(not table.concat(seen, "\n"):find("Your talk mic is what", 1, true), "and the warning goes")
+-- (the panel's picker, liveaudio.input_picker, went with WP11: Settings' talk_input row shows the same advice, tests/test_0_60_rt_play2.lua)
 print("ok")

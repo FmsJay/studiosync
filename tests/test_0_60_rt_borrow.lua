@@ -327,13 +327,9 @@ assert(type(bar) == "table" and bar[1].user == "James" and bar[1].key == "serum"
 local published = {}
 hoptry.web_tick("P2", cfg_bo, b, function(t, v) published[t] = v end, clock + 1000)
 assert(published.tryask and published.tryask.asks[1].user == "James" and published.tryfx == nil, "every page gets the ask (no Try tab open)")
-local drawn = {}
-local fake_imgui = { AlignTextToFramePadding = function() end, TextColored = function(_, _, t) drawn[#drawn + 1] = t end, SameLine = function() end,
-  SmallButton = function(_, label) drawn[#drawn + 1] = label; return label:find("^Allow") ~= nil end, SetItemTooltip = function() end }
-hoptry.bar({}, fake_imgui)
-assert(drawn[1]:find("James asks to try your serum", 1, true) and drawn[2]:find("^Allow##tryask") and drawn[3]:find("^Deny##tryask"), "the bar: the ask, Allow, Deny")
-tick("P2", cfg_bo) -- (the bar's Allow, taken by Live sync)
-assert(next(hoptry.asks()) == nil and reaper.GetExtState(band.SECTION, "try answer") == "" and reaper.GetExtState(band.SECTION, "try asks") == "", "allowed from the bar; the bar clears")
+reaper.SetExtState(band.SECTION, "try answer", band.json_encode({ token = ask.d.token, yes = true }), false) -- (a local Allow: the panel's bar wrote this until WP11)
+tick("P2", cfg_bo) -- (the Allow, taken by Live sync)
+assert(next(hoptry.asks()) == nil and reaper.GetExtState(band.SECTION, "try answer") == "" and reaper.GetExtState(band.SECTION, "try asks") == "", "allowed; the list clears")
 hops.on_msg("P2", cfg_bo, ask.d, "Song", "main")
 local hidden = projs.P2.tracks[#projs.P2.tracks]
 assert(hidden.ext.band_local == "hop" and hidden.fx[2].name == "VST3i: Serum (Xfer)", "hosted after the yes")

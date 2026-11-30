@@ -202,11 +202,11 @@ function webcall.local_msg(a, clock)
 end
 function webcall.viewing(clock) return clock < view_until end
 
--- ---- asks for control on the panel's bar (rt-share; the page has its own Allow / Deny, lib/webui/call.js) -----------------------------------
+-- ---- asks for control (rt-share; the page has its own Allow / Deny, lib/webui/call.js; the panel's bar went with WP11) -------------------
 -- The sharer's page says each ask it shows ({t = "ctlask", call, user, on}: on = false when it's answered or gone; renewed every few s, so
--- one from a closed page goes by itself); Live sync puts them in ExtState "share asks" for the panel's bar (webcall.bar) and takes the bar's
+-- one from a closed page goes by itself); Live sync puts them in ExtState "share asks" for any script on this computer and takes an
 -- answer from "share answer" ({call, yes}) into the model's answers, which the page acts on. Control itself is the extension's
--- (extension/remotectl.cpp): the bar also says who controls now, with Stop (StudioSync_RemoteControlStop).
+-- (extension/remotectl.cpp).
 webcall.ASK_FOR = 8
 local bar_s = nil
 function webcall.ctl_ask(a, clock)
@@ -238,34 +238,6 @@ function webcall.asks_tick(clock, now)
   local list = webcall.ctl_asks(clock)
   local s = #list > 0 and band.json_encode(list) or ""
   if s ~= bar_s then bar_s = s; reaper.SetExtState(band.SECTION, "share asks", s, false) end
-end
--- The panel's bar (StudioSync - Panel.lua, through hoptry.bar): each ask with Allow / Deny, and who controls your shared window now, with Stop.
-function webcall.bar(ctx, ImGui)
-  local raw = reaper.GetExtState(band.SECTION, "share asks")
-  local list = raw ~= "" and band.json_decode(raw)
-  for _, a in ipairs(type(list) == "table" and list or {}) do
-    if type(a) == "table" and call_ok(a.call) and name_ok(a.user) then
-      ImGui.AlignTextToFramePadding(ctx)
-      ImGui.TextColored(ctx, 0xFFD040FF, a.user .. " asks to control the window you're sharing")
-      for _, yes in ipairs({ true, false }) do
-        ImGui.SameLine(ctx)
-        if ImGui.SmallButton(ctx, (yes and "Allow##ctlask" or "Deny##ctlask") .. a.call) then
-          reaper.SetExtState(band.SECTION, "share answer", band.json_encode({ call = a.call, yes = yes }), false)
-        end
-        ImGui.SetItemTooltip(ctx, yes and "Their mouse and keys work inside that window only, until you move your own mouse, press Ctrl+Alt+Esc or Stop."
-          or "They keep watching; nothing of theirs reaches your computer.")
-      end
-    end
-  end
-  if not reaper.StudioSync_RemoteControlStatus then return end
-  local ok, st = pcall(function() return band.json_decode(reaper.StudioSync_RemoteControlStatus()) end)
-  if ok and type(st) == "table" and st.on == true and type(st.who) == "string" then
-    ImGui.AlignTextToFramePadding(ctx)
-    ImGui.TextColored(ctx, 0xFF6040FF, require("hoptry").clip(st.who, 64) .. " is controlling the window you're sharing")
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Stop##ctlstop") then reaper.StudioSync_RemoteControlStop() end
-    ImGui.SetItemTooltip(ctx, "Takes control back at once (so does moving your own mouse, or Ctrl+Alt+Esc).")
-  end
 end
 
 -- A window's rect, y downward on every system (macOS counts up from the bottom: flipped, as only differences are used). JS_ReaScriptAPI, else

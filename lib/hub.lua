@@ -810,38 +810,5 @@ function hub.set_pref(root, user)
   require("groups").set_hub(root, user or nil)
   return user and ("the studio's preferred hub is " .. user .. "'s computer: it takes the role whenever it's online") or "no preferred hub: the computer online longest is the studio's hub"
 end
-local function pick(ctx, ImGui, id, label, cur, names, none)
-  local chosen
-  if ImGui.BeginCombo(ctx, id, label) then
-    if none and ImGui.Selectable(ctx, none, cur == nil) then chosen = false end
-    for _, n in ipairs(names) do if ImGui.Selectable(ctx, n, n == cur) then chosen = n end end
-    ImGui.EndCombo(ctx)
-  end
-  return chosen
-end
-function hub.studio_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Hub")
-  ImGui.TextDisabled(ctx, "One online computer is the studio's hub and each project has one (whoever shared it, unless it's handed on). A project's hub keeps its " ..
-    "restore points while that REAPER isn't playing or recording. Nothing depends on a hub: with none online, everyone still syncs directly and the cloud copy stands in. " ..
-    "A hub that drops is replaced within seconds over the direct link (within a minute or two without it). Guests are never a hub, and a handover counts only from its hander's own computer.")
-  local pref = hub.pref(cfg.root)
-  if may then
-    local ch = pick(ctx, ImGui, "Preferred studio hub##hubpref", pref or "None: the computer online longest", pref, members(cfg.root), "None: the computer online longest")
-    if ch ~= nil then band.log(hub.set_pref(cfg.root, ch or nil)) end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. Usually the computer that's on most, with the best connection.")
-  else ImGui.Text(ctx, "Preferred studio hub: " .. (pref or "none (the computer online longest)")) end
-  local front = band.binding(reaper.EnumProjects(-1))
-  if front and front.song and band.same_studio(front.root, cfg.root) then
-    local home, _, refused = hub.home(cfg, front.song)
-    if refused and #refused > 0 then
-      ImGui.TextColored(ctx, require("theme").YELLOW,"A handover in " .. table.concat(refused, ", ") .. "'s name came from another computer, so it doesn't count.")
-    end
-    if hub.may_hand(cfg, front.song, cfg.user) then
-      local ch = pick(ctx, ImGui, "'" .. front.song .. "' hub##hubsong", tostring(home or "?"), home, members(cfg.root))
-      if ch and ch ~= home then local _, why = hub.hand_song(cfg, front.song, ch); if why then band.log(why) end end
-      ImGui.SetItemTooltip(ctx, "Whoever shared the project, its hub now, the owner or an admin. Hands the project's hub on for good; with that computer offline, the studio hub stands in.")
-    else ImGui.Text(ctx, "'" .. front.song .. "' hub: " .. tostring(home or "?")) end
-  end
-end
 
 return hub

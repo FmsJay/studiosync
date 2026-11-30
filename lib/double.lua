@@ -625,7 +625,6 @@ function double.running() return run ~= nil end
 
 -- ---- what the panel shows (its own script: what Live sync says, through ExtState) ----------------------------------------------------------
 local function told() local t = band.ext_json(band.SECTION, double.STATE); return type(t) == "table" and t or {} end
-local RED, BLUE = 0x8A2B2BFF, 0x2D5D8AFF
 -- What the bar shows, the panel's and the web view's (lib/webnotes.lua): while it records, and the summary for a minute after.
 -- -> { state = "recording" | "done", label, text } or nil.
 function double.note()
@@ -640,29 +639,6 @@ function double.press()
   local t = told()
   if t.state == "recording" then reaper.SetExtState(band.SECTION, double.CMD, "1", false)
   elseif t.state == "done" then t.till = 0; reaper.SetExtState(band.SECTION, double.STATE, band.json_encode(t), false) end
-end
--- The top bar (StudioSync - Panel.lua F.top_bar, after live audio's).
-function double.bar_ui(ctx, ImGui, at_row)
-  local n = double.note()
-  if not n then return end
-  local rec = n.state == "recording"
-  at_row(n.label)
-  ImGui.PushStyleColor(ctx, ImGui.Col_Button, rec and RED or BLUE)
-  local clicked = ImGui.SmallButton(ctx, n.label .. (rec and "##dblrec" or "##dbldone"))
-  ImGui.PopStyleColor(ctx)
-  ImGui.SetItemTooltip(ctx, n.text .. (rec and "\nOn this computer, lossless; it goes into the song, lined up, when the jam stops. Click: add it now." or "\nClick: hide."))
-  if clicked then double.press() end
-end
--- Settings > Options, under Jam (StudioSync - Panel.lua).
-function double.options(ctx, ImGui)
-  local ch, v = ImGui.Checkbox(ctx, "Keep a full-quality copy of my part while we jam or play live##dblon", double.on())
-  if ch then double.set(v) end
-  ImGui.SetItemTooltip(ctx, "Each of you records your own armed tracks on your own computer, lossless (32-bit float, the raw input), while\n" ..
-    "you jam or play live and hear each other as live audio or Jam's intervals. When the jam stops, each part goes into the song on its\n" ..
-    "track, lined up as it was played (by the song's bars when the transport ran, else by the studio's shared clock, each computer's input\n" ..
-    "latency taken off), and reaches everyone as any new recording does. MIDI tracks keep the MIDI you play; a track\n" ..
-    "recording its own sound isn't copied (use Record).")
-  for _, l in ipairs(double.status_lines()) do ImGui.TextDisabled(ctx, l) end
 end
 -- What the switch's lines under it say (the panel and the web view's Settings: rt-settings2): {} while it's off.
 function double.status_lines()

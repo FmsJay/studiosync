@@ -189,17 +189,6 @@ livex.THEIR_TIP = "Your backing plays later by how late the others reach you, so
   "whoever plays an armed track, else the latest. For playing along to them: they hear you a round trip late, as the network makes it, so " ..
   "lead/follow works, everyone-at-once doesn't (In time does that). What you record lands this much late on your grid (move it earlier by " ..
   "the delay, or record in My time). The metronome isn't delayed."
--- Home, under Their time while it's on.
-function livex.their_ui(ctx, ImGui, proj)
-  local line = livex.their_line(band.ext_json(band.SECTION, "their measured " .. tostring(proj)), require("hear").delay(proj), livex.nudge(proj))
-  ImGui.TextDisabled(ctx, line)
-  ImGui.SetItemTooltip(ctx, livex.THEIR_TIP)
-  ImGui.SameLine(ctx)
-  ImGui.SetNextItemWidth(ctx, 90)
-  local ch, v = ImGui.DragInt(ctx, "##theirnudge", livex.nudge(proj), 1, -livex.NUDGE, livex.NUDGE, "%+d ms")
-  if ch then livex.set_nudge(proj, v) end
-  ImGui.SetItemTooltip(ctx, "A nudge on top of the measurement, for what it can't see (their interface's own latency, say). Drag, or double-click to type.")
-end
 
 -- ---- Real time ways on Home ------------------------------------------------------------------------------------------------------------
 -- The ways Home offers: SonoBus's only without the studio's own live audio (or while one is still on and has no built-in twin); the built-in
@@ -222,32 +211,6 @@ function livex.guest_ready(nat_on, nat_here, may)
   if not nat_here then return false, "this computer's StudioSync extension doesn't have the connection without Tailscale yet (Extensions > ReaPack > Synchronize packages)" end
   if not nat_on then return false, may and "off" or "the studio's Connect without Tailscale is off: the owner or an admin turns it on (Settings > Studio)" end
   return true
-end
-livex.GUEST_TIP = "For a guest who won't install Tailscale: the invitation installs REAPER and StudioSync, and once you've let them in they " ..
-  "hear and are heard through the studio's own live audio over StudioSync's connection without Tailscale (straight through both home networks, " ..
-  "or relayed by the studio hub). Guest limits as ever: in until the day you pick, only the projects you tick, never a hub or the live mix, " ..
-  "never anyone's shared CPU, and the room's rules for what they may change. (Browser guests, from the web UI, still need the studio's Tailscale.)"
--- Who's here, in place of SonoBus's guest invitation while the studio's own live audio runs: the guest invitation (lib/tools.lua) without a
--- Tailscale key, after "Connect without Tailscale" is on (asked once, owner and admins).
-function livex.guest_button(ctx, ImGui, cfg, my_id)
-  ImGui.BeginDisabled(ctx, not my_id)
-  if ImGui.SmallButton(ctx, "Invite a guest without Tailscale") then
-    local groups, nat = require("groups"), require("nat")
-    local may = groups.may_manage(cfg.root, cfg.user)
-    local ok, why = livex.guest_ready(nat.enabled(cfg.root), nat.available(), may)
-    if not ok and why == "off" then
-      if reaper.MB("A guest without Tailscale needs the studio's \"Connect without Tailscale\" (Settings > Studio). Turn it on for the studio now?\n\n" ..
-          "Live audio, changes and chat then reach bandmates who aren't on the studio's Tailscale through StudioSync's own sealed connection.",
-          "StudioSync: guest without Tailscale", 4) == 6 then
-        groups.set_nat(cfg.root, true)
-        band.log("connect without Tailscale is on for the studio: a guest without Tailscale can hear and be heard")
-        ok = true
-      end
-    elseif not ok then band.msg("A guest without Tailscale can't be reached yet: " .. why .. ".") end
-    if ok then require("tools").open_guest_invite(ctx, ImGui, cfg.root, true) end
-  end
-  ImGui.EndDisabled(ctx)
-  ImGui.SetItemTooltip(ctx, my_id and livex.GUEST_TIP or "Waiting for Syncthing (it has to be running).")
 end
 
 -- ---- The live mix's host while shared CPU runs ------------------------------------------------------------------------------------------

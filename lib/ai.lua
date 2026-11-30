@@ -668,51 +668,5 @@ function ai.tick(proj, cfg, b, publish, now)
   if panel_was == "[]" and not next(S.asks) then panel_was = nil end -- (nothing left for the panel: the tick goes quiet again)
 end
 
--- ---- the panel: Settings > Studio > AI ---------------------------------------------------------------------------------------------------
--- may: owner or admin (the studio's switch). This computer's settings and the asks waiting for a yes are everyone's own.
-function ai.studio_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "AI (optional)")
-  local on = ai.studio_on(cfg.root)
-  ImGui.TextDisabled(ctx, on and "On: people in the studio can ask for AI tools from the web UI's AI page. Every run asks first and says what goes where."
-    or "Off: no AI tools. On, people can ask for stems and MIDI from audio; every run still asks first.")
-  if may then
-    local ch, v = ImGui.Checkbox(ctx, "AI tools for this studio##studioai", on)
-    if ch then
-      require("groups").set_ai(cfg.root, v)
-      band.log(v and "AI tools are on for this studio; each run still asks first (Settings > Studio)" or "AI tools are off for this studio (Settings > Studio)")
-    end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. Off by default. Each computer chooses its own tools and model below.")
-  end
-  if not on then return end
-  ImGui.TextDisabled(ctx, "This computer (only here, never from a page):")
-  local c = ai.conf()
-  for _, fd in ipairs(ai.FIELDS) do if ai.key_shown(fd[1]) then -- (only the tools the AI tab offers: ai.SHOWN)
-    ImGui.SetNextItemWidth(ctx, -1)
-    local ch, v = ImGui.InputTextWithHint(ctx, "##ai" .. fd[1], fd[2], c[fd[1]])
-    if ch then ai.set_conf(fd[1], (v:gsub("^%s+", ""):gsub("%s+$", ""))) end
-  end end
-  if c.url ~= "" and ai.key_shown("url") then
-    ImGui.TextDisabled(ctx, not ai.url_ok(c.url) and "That address isn't a plain http(s) address." or ai.is_local(c.url) and "Local: the text stays on this computer."
-      or "Sent away: that address is another computer, so what's asked leaves this one.")
-  end
-  local ch, v = ImGui.Checkbox(ctx, "A yes from a phone counts here##aiphoneyes", c.phone_yes)
-  if ch then ai.set_conf("phone_yes", v) end
-  ImGui.SetItemTooltip(ctx, "Off: a run that starts on this computer needs a yes here (this panel, or the web UI on this computer).\nOn: a phone or another device in the studio can say yes too.")
-  local list = band.ext_json(band.SECTION, "ai asks")
-  for _, a in ipairs(type(list) == "table" and list or {}) do
-    if type(a) == "table" and type(a.id) == "string" then
-      ImGui.Separator(ctx)
-      ImGui.TextWrapped(ctx, tostring(a.label) .. (a.running and " is running." or "?"))
-      if not a.running then
-        ImGui.TextWrapped(ctx, tostring(a.sends))
-        ImGui.TextDisabled(ctx, tostring(a.result))
-        if ImGui.Button(ctx, "Yes, run it##aiyes" .. a.id) then reaper.SetExtState(band.SECTION, "ai answer", a.id .. " yes", false) end
-        ImGui.SameLine(ctx)
-        if ImGui.Button(ctx, "No##aino" .. a.id) then reaper.SetExtState(band.SECTION, "ai answer", a.id .. " no", false) end
-      elseif ImGui.Button(ctx, "Cancel##aicancel" .. a.id) then reaper.SetExtState(band.SECTION, "ai answer", a.id .. " cancel", false) end
-    end
-  end
-end
-
 function ai._state() return S end
 return ai

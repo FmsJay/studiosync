@@ -412,8 +412,8 @@ function hoptry.health_rows(proj, cfg)
 end
 
 -- ---- an ask for your plug-ins, wherever you are (findings 2026-11-27: "a notification when someone asks to try your VST") ----------------
--- Live sync puts the asks in ExtState "try asks" ([{token, user, key}], "" for none) for the panel's bar (hoptry.bar), and takes the bar's
--- answer from "try answer" ({token, yes}). Every web page gets them as the "tryask" topic (hoptry.web_tick; the toast in tryfx.js).
+-- Live sync puts the asks in ExtState "try asks" ([{token, user, key}], "" for none) for any script on this computer (the panel's bar read
+-- it until WP11), and takes an answer from "try answer" ({token, yes}). Every web page gets them as the "tryask" topic (hoptry.web_tick; the toast in tryfx.js).
 local bar_s = nil
 function hoptry.asks_tick(cfg)
   local raw = reaper.GetExtState(band.SECTION, "try answer") -- (the bar's answer first: the asks it shows then leave it at once)
@@ -428,28 +428,6 @@ function hoptry.asks_tick(cfg)
   if s ~= bar_s then bar_s = s; reaper.SetExtState(band.SECTION, "try asks", s, false) end
 end
 function hoptry.asks_clear() bar_s = ""; reaper.SetExtState(band.SECTION, "try asks", "", false) end
--- The panel's bar (StudioSync - Panel.lua, beside the claim asks): each ask with Allow and Deny.
-function hoptry.bar(ctx, ImGui)
-  require("webcall").bar(ctx, ImGui) -- (beside these: a watcher asks to control your shared window, and who controls it now. rt-share)
-  local raw = reaper.GetExtState(band.SECTION, "try asks")
-  local list = raw ~= "" and band.json_decode(raw)
-  if type(list) ~= "table" then return end
-  for _, a in ipairs(list) do
-    local token = type(a) == "table" and math.tointeger(tonumber(a.token))
-    if token then
-      ImGui.AlignTextToFramePadding(ctx)
-      ImGui.TextColored(ctx, 0xFFD040FF, string.format("%s asks to try your %s on this computer", hoptry.clip(a.user, 64), hoptry.clip(a.key, 80)))
-      for _, yes in ipairs({ true, false }) do
-        ImGui.SameLine(ctx)
-        if ImGui.SmallButton(ctx, (yes and "Allow##tryask" or "Deny##tryask") .. token) then
-          reaper.SetExtState(band.SECTION, "try answer", band.json_encode({ token = token, yes = yes }), false)
-        end
-        ImGui.SetItemTooltip(ctx, yes and "Your computer and your licence: they hear it live until Live sync stops. Only audio, MIDI and its settings travel."
-          or "Nothing loads here, and they're told no.")
-      end
-    end
-  end
-end
 
 -- ---- "Show its window" (rt-share, findings item 4: "screen share + control of that VST's window") -------------------------------------------
 -- The borrower asks to see the plug-in's own window (the Try tab's Show its window -> lib/webcall.lua "ask"); the owner says yes in their

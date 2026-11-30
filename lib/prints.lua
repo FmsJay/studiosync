@@ -1144,30 +1144,10 @@ function prints.mine_printing(cfg, b)
   local c = require("sync").my_claims(cfg, b.song, b.room)
   return type(c) == "table" and type(c.prints) == "table" and c.prints or {}
 end
-function prints.printing_ui(ctx, ImGui, cfg, b, proj, who)
-  if ImGui.Button(ctx, "Print selected tracks here") then
-    local w, why = prints.print_here(cfg, b, proj)
-    if not w then return band.msg(why:sub(1, 1):upper() .. why:sub(2) .. ".") end
-  end
-  ImGui.SetItemTooltip(ctx, "Their prints are rendered here, with your plug-ins, whoever changes them: while you're in the project\n" ..
-    "and have every plug-in they play through. Otherwise whoever changed them prints, or someone here who has the plug-ins.")
-  local mine, others = {}, {}
-  for _, p in pairs(who and who.printers or {}) do
-    if p.user == cfg.user then mine[#mine + 1] = p.name else others[#others + 1] = p.name .. " (" .. p.user .. ")" end
-  end
-  table.sort(mine); table.sort(others)
-  if #mine > 0 then
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Stop printing them") then prints.stop_printing(cfg, b) end
-    ImGui.TextDisabled(ctx, "You print: " .. table.concat(mine, ", "))
-  end
-  if #others > 0 then ImGui.TextDisabled(ctx, "Printed by: " .. table.concat(others, ", ")) end
-end
-
 -- Settings > Options: how background rendering is going here. Whether it's used is this computer's own (bgrender.default_on): the
 -- "Render prints in the background" checkbox is gone, as nobody needed the choice (rt-audit §5).
--- How background rendering is going, in words (nil: nothing to say), and whether it gave up (Try in the background again then). (The panel and
--- Settings in the web view: rt-settings2)
+-- How background rendering is going, in words (nil: nothing to say), and whether it gave up (Try in the background again then). (Settings
+-- in the web view: rt-settings2)
 function prints.bg_words()
   -- (how it's going, from Live sync: lib/bgrender.lua. Given up, prints render here in front: James, 0.58.86, "it should show")
   local st = require("bgrender").default_on() and prints.bg_state()
@@ -1177,54 +1157,8 @@ function prints.bg_words()
     return string.format("Background renders: %d done, %d failed (%s). It keeps trying until %d fail with none done.", tonumber(st.done) or 0, tonumber(st.failed), tostring(st.why or "?"), require("bgrender").GIVE_UP)
   end
 end
-function prints.options(ctx, ImGui)
-  local text, gave_up = prints.bg_words()
-  if gave_up then
-    ImGui.TextColored(ctx, require("theme").YELLOW, text)
-    if ImGui.SmallButton(ctx, "Try in the background again##bgretry") then prints.bg_retry() end
-    ImGui.SetItemTooltip(ctx, "Starts the hidden second REAPER again for the next print. Each failure is in the log (Console > Log files).")
-  elseif text then
-    ImGui.TextDisabled(ctx, text)
-  end
-end
--- Settings > Studio: "Plug-in hand-overs for prints" (chained prints, James 0.59.49). `may`: the owner or an admin, who change it.
+-- "Plug-in hand-overs for prints" (chained prints, James 0.59.49): the choices (Settings > Studio, lib/websettings.lua).
 prints.HOPS = { { 0, "Off" }, { 1, "1" }, { 2, "2" }, { 3, "3" }, { "any", "No cap" } }
-function prints.hops_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Plug-in hand-overs for prints")
-  local cap = prints.hops_cap(require("groups").trusted(cfg.root).print_hops)
-  ImGui.TextDisabled(ctx, "When no computer has every plug-in on a track, its parts print in steps: each computer renders the plug-ins it has and " ..
-    "hands the sound on through the shared folder. This many hand-overs at most (each is one more render and a few seconds); a part that needs " ..
-    "more, or Off, isn't printed, and each computer plays it with the plug-ins it has. Health says which.")
-  for i, o in ipairs(prints.HOPS) do
-    if i > 1 then ImGui.SameLine(ctx) end
-    local on = cap == prints.hops_cap(o[1])
-    if may then
-      if ImGui.RadioButton(ctx, o[2] .. "##printhops", on) and not on then
-        require("groups").set_print_hops(cfg.root, o[1] ~= 2 and o[1] or nil)
-        band.log("plug-in hand-overs for prints: " .. o[2] .. " for everyone in the studio")
-      end
-    elseif on then ImGui.Text(ctx, "Now: " .. o[2]) end
-  end
-  if may then ImGui.SetItemTooltip(ctx, "Owner and admins. 2 covers two computers that each lack something the other has.") end
-end
--- Settings > Studio: "Takes become lanes" (band.json "takes_to_lanes", on unless it's false: lib/groups.lua). `may`: owner or admin. (James, rt)
-function prints.lanes_ui(ctx, ImGui, cfg, may)
-  ImGui.SeparatorText(ctx, "Takes become lanes")
-  local on = require("groups").takes_to_lanes(cfg.root)
-  ImGui.TextDisabled(ctx, on and ("On: keeps everyone's projects alike across REAPER setups. A part recorded with several takes becomes fixed lanes " ..
-    "(the takes you picked stay the comp), whoever's REAPER recorded it, so every computer plays and edits it the same way.") or
-    ("Off: takes stay takes, as each REAPER recorded them; the picked take is still the studio's, and it gets a print where someone lacks a plug-in. " ..
-    "On keeps everyone's projects alike across REAPER setups."))
-  if may then
-    local ch, v = ImGui.Checkbox(ctx, "Takes become lanes##studiolanes", on)
-    if ch then
-      require("groups").set_takes_to_lanes(cfg.root, v)
-      band.log(v and "takes become lanes again for the studio" or "takes stay takes for the studio from now on (Settings > Studio)")
-    end
-    ImGui.SetItemTooltip(ctx, "Owner and admins. \"Set up this project\" and its lane setup stay as they are either way.")
-  end
-end
-
 -- What Live sync's background renderer says (ExtState "bg render state"), or nil.
 function prints.bg_state() return band.ext_json(band.SECTION, "bg render state") end
 function prints.bg_retry()

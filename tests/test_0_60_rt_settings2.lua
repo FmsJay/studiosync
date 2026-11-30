@@ -352,11 +352,11 @@ assert(ext["BandSync/" .. band.LOG_KEY] == nil, "Clear from this computer's page
 
 -- ---- 7. the module functions the rows call; the pages' hooks (the panel that called them too went with WP11) ------------------------------------
 local function src(f) return io.open(f, "rb"):read("a") end
-assert(src("lib/controllers.lua"):find("band.log(controllers.set(", 1, true) and src("lib/sharedprefs.lua"):find("sp.share(cfg.root, k, v)", 1, true) and
-  src("lib/colours.lua"):find("colours.set_parity(cfg.root, v)", 1, true) and src("lib/hub.lua"):find("hub.set_pref(cfg.root", 1, true) and
-  src("lib/calibrate.lua"):find("local m = cal.model()", 1, true) and src("lib/people.lua"):find("people.set_mode(m[1])", 1, true) and
-  src("lib/prints.lua"):find("prints.print_here(cfg, b, proj)", 1, true) and src("lib/midiview.lua"):find("midiview.set(v)", 1, true) and
-  src("lib/double.lua"):find("double.status_lines()", 1, true), "each module's own ImGui calls its model/set")
+local wsrc = src("lib/websettings.lua")
+for _, call in ipairs({ 'require("controllers").set(', 'require("sharedprefs").share(', 'require("colours").set_parity(', 'require("hub").set_pref(',
+    'require("calibrate").model(', 'require("people").set_mode(', 'require("prints").print_here(', 'require("midiview").set(', 'require("double").status_lines(' }) do
+  assert(wsrc:find(call, 1, true), "a Settings row calls the module's own model/set: " .. call)
+end
 local sjs, hjs = src("lib/webui/settings.js"), src("lib/webui/health.js")
 assert(not sjs:find("innerHTML", 1, true) and not hjs:find("innerHTML", 1, true), "Live sync's words go in as text only")
 assert(sjs:find("t.type = 'password'", 1, true) and sjs:find("t.value = '';", 1, true), "the token box: a password field, emptied once sent")

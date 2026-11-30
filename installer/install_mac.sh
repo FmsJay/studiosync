@@ -3,7 +3,7 @@
 # Run it with "Install StudioSync (Mac).command" (if macOS blocks it: System Settings > Privacy & Security > Open Anyway), or in Terminal:
 #   curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/main/installer/install_mac.sh?$(date +%s)" | bash
 # (the ?<time>: GitHub's cache handed out the previous installer for minutes after a release, 2026-10-31)
-# REAPER, ReaPack, ReaImGui, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), SonoBus + Tailscale
+# REAPER, ReaPack, js_ReaScriptAPI, SWS, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), SonoBus + Tailscale
 # (hearing each other) and Google Drive for desktop (the band's copy). Every app comes from its official source.
 # Uses only tools a stock Mac has (curl, hdiutil, ditto, installer): nothing here triggers the Xcode tools prompt.
 # Answers can be given up front as environment variables: BS_USER, BS_HOSTING (yes: the first one set up), BS_HOST_ID (a set-up bandmate's Syncthing ID), BS_ROOT,
@@ -26,7 +26,6 @@ if [ -n "$MACOS" ] && [ "${MACOS%%.*}" -lt 12 ] 2>/dev/null; then
 fi
 REPO="FmsJay/studiosync"
 TAG="${BS_TAG:-main}"
-REAIMGUI="0.10.0.5"   # shortcut: pinned, like the Windows installer
 REAPACK="v1.2.6"
 # arm64 or x86_64, which is also how the extensions name their builds. (Not uname -m: a Terminal running under
 # Rosetta says x86_64 on an Apple Silicon Mac, and those builds don't load in REAPER there.)
@@ -561,11 +560,10 @@ REAPER_APP="$(find_reaper_app)" || { warn "REAPER isn't installed: get it from r
 [ -f "$(dirname "$REAPER_APP")/reaper.ini" ] && RES="$(dirname "$REAPER_APP")"
 ok "REAPER: $REAPER_APP (settings in $RES)"
 
-# ---------- 2. REAPER extensions: ReaPack and ReaImGui ----------
+# ---------- 2. REAPER extensions: ReaPack, js_ReaScriptAPI and SWS (ReaImGui isn't needed since WP11) ----------
 PLUG="$RES/UserPlugins"
 need=""
 [ -f "$PLUG/reaper_reapack-$ARCH.dylib" ] || need="$need reaper_reapack-$ARCH.dylib=https://github.com/cfillion/reapack/releases/download/$REAPACK/reaper_reapack-$ARCH.dylib"
-[ -f "$PLUG/reaper_imgui-$ARCH.dylib" ] || need="$need reaper_imgui-$ARCH.dylib=https://github.com/cfillion/reaimgui/releases/download/v$REAIMGUI/reaper_imgui-$ARCH.dylib"
 # js_ReaScriptAPI (drawing on the tracks, window placement, ReaNINJAM's mode) and SWS (links, a few actions), from the
 # files ReaPack's ReaTeam Extensions index points at (both MIT); skipped when any copy of them is there already
 JSF="reaper_js_ReaScriptAPI64.dylib"; [ "$ARCH" = arm64 ] && JSF="reaper_js_ReaScriptAPI64ARM.dylib"
@@ -589,12 +587,8 @@ if [ -n "$need" ]; then
     if curl -fsSL "${n#*=}" -o "$f.part" && [ -s "$f.part" ] && mv -f "$f.part" "$f"; then ok "${n%%=*} installed"
     else rm -f "$f.part"; warn "${n%%=*} didn't download"; fi
   done
-else ok "ReaPack, ReaImGui, js_ReaScriptAPI and SWS are already installed"; fi
+else ok "ReaPack, js_ReaScriptAPI and SWS are already installed"; fi
 xattr -d com.apple.quarantine "$PLUG"/reaper_*.dylib 2>/dev/null # (one copied in from a Safari download is refused by REAPER; curl's never are)
-API="$RES/Scripts/ReaTeam Extensions/API"
-if [ ! -f "$API/imgui.lua" ]; then
-  mkdir -p "$API" && curl -fsSL "https://codeberg.org/cfillion/reaimgui/raw/v$REAIMGUI/shims/imgui.lua" -o "$API/imgui.lua" && ok "ReaImGui shim installed"
-fi
 
 # ---------- 3. Syncthing: the shared folder ----------
 [ -n "$ST" ] && [ -x "$ST" ] || ST="/Applications/Syncthing.app/Contents/Resources/syncthing/syncthing"

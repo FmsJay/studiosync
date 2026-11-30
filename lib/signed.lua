@@ -290,7 +290,7 @@ local forget
 
 -- ---- one computer, several scripts -----------------------------------------------------------------------------------------------------
 -- band.overlay is one script's. The copy Live sync took from the link is put where the other scripts on this computer can read it (the
--- ImGui panel, another tab's Live sync, this one after it reloads): its bytes and signature file under <home>/direct/<studio>/.linked
+-- Autostart, another tab's Live sync, this one after it reloads): its bytes and signature file under <home>/direct/<studio>/.linked
 -- (this computer's own folder, never the synced one), and a line in a non-persisted ExtState, "linked files":
 --   root \t rel \t gen \t what the folder's file was when the copy came (its length and a hash, "-": none) \t till \t 1 (a tombstone)
 -- band.read looks at that ExtState; when it has changed, signed.import takes each new line's copy into this script's own band.overlay

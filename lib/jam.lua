@@ -492,25 +492,5 @@ function jam.beat_info()
   for _, h in ipairs(jam.heard()) do if h.live then who[#who + 1] = h.user end end
   return { bars = require("streams").bars(), who = who }
 end
--- Settings > Options, under Parts play (StudioSync - Panel.lua): Jam or In time for takes, and who's heard.
-function jam.options(ctx, ImGui)
-  local proj = reaper.EnumProjects(-1)
-  if not proj then return end
-  local on = jam.on()
-  local ch, v = ImGui.Checkbox(ctx, "Jam: everyone plays at once, nothing recorded##jamon", on)
-  if ch then jam.set(proj, v) end
-  ImGui.SetItemTooltip(ctx, "Classic NINJAM, built in: what each of you plays on your armed tracks reaches the others one interval (the bars\n" ..
-    "behind, above) late, each interval starting on its bar, so you play along to each other. Nothing is recorded unless someone records.\n" ..
-    "Turns In time on and Play and stop together at 0 bars, so play and stop start and stop everyone. Their live Play is silent while they jam,\n" ..
-    "so you hear each part once. Each person's level is their Play level in Chat > Call. Needs live audio and the direct link.")
-  if not on then
-    if require("streams").mode() == "in_time" then ImGui.TextDisabled(ctx, "In time follows a take as it's recorded.") end
-    return
-  end
-  local heard = jam.heard()
-  local names = {}
-  for _, h in ipairs(heard) do if h.live then names[#names + 1] = h.user end end
-  ImGui.TextDisabled(ctx, S.why and ("You send nothing: " .. S.why) or (#names > 0 and ("Hearing " .. table.concat(names, ", ") .. ", an interval late") or "Nobody else is jamming yet"))
-end
 
 return jam

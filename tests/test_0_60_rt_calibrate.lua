@@ -312,7 +312,8 @@ do
   assert(row[1] == "latency" and row[2] == false and row[3] == "grey" and row.action and row.action[1] == "Measure my latency" and row[5]:match("checked on UR22mkII"),
     "never measured here: grey, with Measure")
   row.action[2]()
-  assert(ext["BandSync/setup tab"] == "Advanced", "Measure opens Settings > Advanced")
+  assert(tostring(ext["BandSync/web nav"]):find('"settings"', 1, true) and tostring(ext["BandSync/web nav"]):find('"advanced"', 1, true),
+    "Measure opens StudioSync's window on Settings > Advanced (the panel's Settings tab went with WP11)")
   keep(ur22(-8))
   cfgvars.adjrecmanlatin = -8
   row = cal.health_row()

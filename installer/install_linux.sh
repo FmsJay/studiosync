@@ -3,7 +3,7 @@
 # Run it in a terminal on the computer's own desktop (not over SSH: REAPER has to open):
 #   curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/main/installer/install_linux.sh?$(date +%s)" | bash
 # (the ?<time>: GitHub's cache handed out the previous installer for minutes after a release, 2026-10-31)
-# The Linux twin of install_mac.sh: same questions, same answers up front, same steps. REAPER, ReaPack, ReaImGui, js_ReaScriptAPI, SWS,
+# The Linux twin of install_mac.sh: same questions, same answers up front, same steps. REAPER, ReaPack, js_ReaScriptAPI, SWS,
 # Syncthing (the shared folder), StudioSync's scripts (through ReaPack), SonoBus + Tailscale (hearing each other). Every app comes
 # from its official source, and goes in for you only (your home folder): no sudo, except Tailscale, which is system-wide by
 # nature (asked first; say no and it's a note at the end). Google Drive has no Linux app: skipped, with a note.
@@ -18,7 +18,6 @@ set -u
 REPO="FmsJay/studiosync"
 TAG="${BS_TAG:-main}"
 REAPER_VERSION="7.86" # as the other installers; the tarball is reaper786_linux_<arch>.tar.xz
-REAIMGUI="0.10.0.5"   # shortcut: pinned, like the Windows and Mac installers
 REAPACK="v1.2.6"
 SWS="v2.14.0.7"
 JSAPI="v1.310"
@@ -567,11 +566,10 @@ elif [ -f "$HOME/.REAPER/reaper.ini" ]; then RES="$HOME/.REAPER"
 else RES="$CFG/REAPER"; fi
 ok "REAPER: $REAPER_BIN (settings in $RES)"
 
-# ---------- 2. REAPER extensions: ReaPack, ReaImGui, js_ReaScriptAPI and SWS ----------
+# ---------- 2. REAPER extensions: ReaPack, js_ReaScriptAPI and SWS (ReaImGui isn't needed since WP11) ----------
 PLUG="$RES/UserPlugins"
 need=""
 [ -f "$PLUG/reaper_reapack-$ARCH.so" ] || need="$need reaper_reapack-$ARCH.so=https://github.com/cfillion/reapack/releases/download/$REAPACK/reaper_reapack-$ARCH.so"
-[ -f "$PLUG/reaper_imgui-$ARCH.so" ] || need="$need reaper_imgui-$ARCH.so=https://github.com/cfillion/reaimgui/releases/download/v$REAIMGUI/reaper_imgui-$ARCH.so"
 # js_ReaScriptAPI (drawing on the tracks, window placement, ReaNINJAM's mode) and SWS (links, a few actions), from the
 # files ReaPack's ReaTeam Extensions index points at (both MIT); skipped when any copy of them is there already.
 # (js_ReaScriptAPI's only Linux build is x86_64)
@@ -599,11 +597,7 @@ if [ -n "$need" ]; then
     if curl -fsSL "${n#*=}" -o "$f.part" && [ -s "$f.part" ] && mv -f "$f.part" "$f"; then ok "${n%%=*} installed"
     else rm -f "$f.part"; warn "${n%%=*} didn't download"; fi
   done
-else ok "ReaPack, ReaImGui, js_ReaScriptAPI and SWS are already installed"; fi
-API="$RES/Scripts/ReaTeam Extensions/API"
-if [ ! -f "$API/imgui.lua" ]; then # ReaImGui's version shim, which scripts load with require "imgui"
-  mkdir -p "$API" && curl -fsSL "https://codeberg.org/cfillion/reaimgui/raw/v$REAIMGUI/shims/imgui.lua" -o "$API/imgui.lua" && ok "ReaImGui shim installed"
-fi
+else ok "ReaPack, js_ReaScriptAPI and SWS are already installed"; fi
 
 # ---------- 3. Syncthing: the shared folder ----------
 [ -n "$ST" ] && [ -x "$ST" ] || { warn "Syncthing wasn't found: install it from syncthing.net and run this again."; exit 1; }

@@ -1,6 +1,6 @@
 # StudioSync setup for Windows: installs and sets up everything StudioSync needs, skipping whatever is already there.
 # Run it with "Install StudioSync (Windows).cmd" (double-click). Windows PowerShell 5.1 compatible.
-#   REAPER, ReaPack, ReaImGui, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), and optionally
+#   REAPER, ReaPack, js_ReaScriptAPI, SWS, Syncthing (the shared folder), StudioSync's scripts (through ReaPack), and optionally
 #   SonoBus + Tailscale (hearing each other) and Google Drive for desktop (the group's copy): -Live no / -Solo no leave them out.
 # A bandmate's panel (Invite a collaborator) hands out a one-line command that runs this with -HostId already in it.
 # Each app comes from its official source (winget, or the extension's own release); each installer may show a
@@ -27,7 +27,6 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue" # Invoke-WebRequest is 10x slower with the progress bar
 $Repo = "FmsJay/studiosync"
-$ReaImGuiVer = "0.10.0.5" # shortcut: pinned; ReaPack keeps it updated only if later reinstalled through ReaPack
 $ReaPackVer = "v1.2.6"
 
 # Programs started from some sandboxed apps (seen: the Claude desktop app) get a private copy of AppData, so what
@@ -498,11 +497,10 @@ if ($wantPlugins) {
   Ok "plug-in pack done: restart REAPER so it finds them (a re-scan in Preferences shows them, but the studio's 'everyone has' list only takes them after a restart)"
 }
 
-# ---------- 2. REAPER extensions: ReaPack and ReaImGui ----------
+# ---------- 2. REAPER extensions: ReaPack, js_ReaScriptAPI and SWS (ReaImGui isn't needed since WP11) ----------
 $userPlugins = Join-Path $res "UserPlugins"
 $need = @()
 if (-not (Test-Path (Join-Path $userPlugins "reaper_reapack-x64.dll"))) { $need += @{ file = "reaper_reapack-x64.dll"; url = "https://github.com/cfillion/reapack/releases/download/$ReaPackVer/reaper_reapack-x64.dll" } }
-if (-not (Test-Path (Join-Path $userPlugins "reaper_imgui-x64.dll"))) { $need += @{ file = "reaper_imgui-x64.dll"; url = "https://github.com/cfillion/reaimgui/releases/download/v$ReaImGuiVer/reaper_imgui-x64.dll" } }
 # js_ReaScriptAPI (drawing on the tracks, window placement, ReaNINJAM's mode) and SWS (links, a few actions), from the
 # files ReaPack's ReaTeam Extensions index points at (both MIT); skipped when any copy of them is there already
 if (-not (Get-ChildItem $userPlugins -Filter "reaper_js_ReaScriptAPI*" -ErrorAction SilentlyContinue)) { $need += @{ file = "reaper_js_ReaScriptAPI64.dll"; url = "https://github.com/juliansader/ReaExtensions/raw/master/js_ReaScriptAPI/v1.310/reaper_js_ReaScriptAPI64.dll" } }
@@ -531,13 +529,7 @@ if ($need.Count -gt 0) {
     if ((Get-Item "$dest.part").Length -gt 0) { Move-Item -Force "$dest.part" $dest; Ok "$($n.file) installed" }
     else { Remove-Item -Force "$dest.part"; Warn "$($n.file) didn't download" }
   }
-} else { Ok "ReaPack, ReaImGui, js_ReaScriptAPI and SWS are already installed" }
-$api = Join-Path $res "Scripts\ReaTeam Extensions\API"
-if (-not (Test-Path (Join-Path $api "imgui.lua"))) { # ReaImGui's version shim, which scripts load with require "imgui"
-  New-Item -ItemType Directory -Force $api | Out-Null
-  Invoke-WebRequest -UseBasicParsing "https://codeberg.org/cfillion/reaimgui/raw/v$ReaImGuiVer/shims/imgui.lua" -OutFile (Join-Path $api "imgui.lua")
-  Ok "ReaImGui shim installed"
-}
+} else { Ok "ReaPack, js_ReaScriptAPI and SWS are already installed" }
 
 # ---------- 3. Syncthing: the shared folder ----------
 $st = if ($stFound) { $stFound.exe } else { Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\syncthing.exe" } # (the one already there: Find-Syncthing)

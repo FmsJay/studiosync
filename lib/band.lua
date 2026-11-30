@@ -102,13 +102,6 @@ function band.name_problem(raw)
   return band.reserved(s)
 end
 
--- ReaImGui's 0.10 interface, or nil after saying what to do: an older ReaImGui threw from inside require, and REAPER's own error box was
--- all anyone saw (review, 0.58.91).
-function band.imgui()
-  local ok, ImGui = pcall(function() return require "imgui" "0.10" end)
-  if ok then return ImGui end
-  band.msg("StudioSync needs ReaImGui 0.10 or newer. Update it in ReaPack (Extensions > ReaPack > Synchronize packages), then run this again.")
-end
 function band.msg(text) reaper.MB(text, "StudioSync", 0) end
 -- A request ("panel do": the radial menu's slices, the bindable actions) that Live sync's tab in front carries out, panel open or not, asking
 -- first exactly as the control does (lib/paneldo.lua, rt-onepanel1). This tab's Live sync is started when it isn't running. `dir`: the scripts' folder.
@@ -1522,10 +1515,12 @@ function band.open_url(url)
   else os.execute("open '" .. url:gsub("'", "") .. "'") end
 end
 
--- Text onto the clipboard, saying so. SWS's when it's there: ReaImGui's left a Mac's clipboard as it was (Health's Copy the line, 0.58.20).
-function band.copy(text, ctx, ImGui)
-  if reaper.CF_SetClipboard then reaper.CF_SetClipboard(text) else ImGui.SetClipboardText(ctx, text) end
+-- Text onto the clipboard, saying so: SWS's (the installers put it in). -> true when copied.
+function band.copy(text)
+  if not reaper.CF_SetClipboard then band.log("couldn't copy to the clipboard: that needs SWS"); return false end
+  reaper.CF_SetClipboard(text)
   band.log("copied to the clipboard") -- (not the text: it can be the alerts channel or the SonoBus link, and the log goes into debug reports. Round 1 review, 0.59.45)
+  return true
 end
 
 function band.autosync_key(path) return "autosync " .. (path or ""):gsub("\\", "/"):lower() end

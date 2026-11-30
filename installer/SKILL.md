@@ -1,6 +1,6 @@
 ---
 name: bandsync-setup
-description: Set up StudioSync (remote band recording in REAPER) on this computer from zero, or repair/update an existing setup. Installs and configures Syncthing, REAPER, ReaPack, ReaImGui and the StudioSync scripts, pairs this machine with the band's host, and the studio's Google Drive folder. Use when someone says "set up StudioSync", "join my band's StudioSync", "install StudioSync", or "StudioSync isn't working on this machine".
+description: Set up StudioSync (remote band recording in REAPER) on this computer from zero, or repair/update an existing setup. Installs and configures Syncthing, REAPER, ReaPack, js_ReaScriptAPI and the StudioSync scripts, pairs this machine with the band's host, and the studio's Google Drive folder. Use when someone says "set up StudioSync", "join my band's StudioSync", "install StudioSync", or "StudioSync isn't working on this machine".
 ---
 
 # StudioSync setup
@@ -125,10 +125,8 @@ It checks the REAPER version, checks the folder is writable, stores the name and
 mistakes), installs in the chosen mode, and counts registered StudioSync actions. ReaPack's sync is
 asynchronous: re-run with `"mode": "verify"` after a minute and expect `registered_actions` ≥ 12.
 
-**Install ReaImGui too.** `"reaimgui": false` in the result means **StudioSync - Panel** won't open, and the Live,
-Solo edit (versions) and History & restore tabs only exist there. ReaPack's API can't install a package by itself, so
-walk them through *Extensions > ReaPack > Browse packages*, search **ReaImGui**, right-click > Install, Apply, then
-restart REAPER. Re-run the helper with `"mode": "verify"` and expect `"reaimgui": true`.
+ReaImGui isn't needed any more: StudioSync's window is the web view its extension shows (WP11). js_ReaScriptAPI stays
+(drawing on the tracks); the installers put it in.
 
 ## 4. SonoBus and Tailscale
 

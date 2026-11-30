@@ -1,17 +1,11 @@
--- Settings > Health and Updates (moved out of StudioSync - Panel.lua, 0.58.48: the panel was at Lua's 200 locals). What's set up and working,
--- red or yellow, and the upkeep. The panel hands over what it shares (H.init) and reads these each frame; what changes as you work (the tab in
--- front, your settings, the layout) is asked for at every call, never kept.
+-- Health's rows (the web Health page's, lib/webpages.lua; the panel's Settings > Health went with WP11): what's set up and working, red or
+-- yellow, and their buttons. The caller hands over what it shares (H.init: b(), cfg(), proj(), view(), dir); what changes as you work
+-- (the tab in front, your settings) is asked for at every call, never kept.
 local band = require("band")
 local sync, setup, services = require("sync"), require("setup"), require("services")
-local theme = require("theme")
-local GREEN, YELLOW, GREY, RED = theme.GREEN, theme.YELLOW, theme.GREY, theme.RED
 local H = {}
-local E, ctx, ImGui, ui, card, card_end, heading, next_to, action, logo, wordmark, section_activity, dir
-function H.init(env)
-  E, ctx, ImGui, ui, dir = env, env.ctx, env.ImGui, env.ui, env.dir
-  card, card_end, heading, next_to, action = env.card, env.card_end, env.heading, env.next_to, env.action
-  logo, wordmark, section_activity = env.logo, env.wordmark, env.section_activity
-end
+local E, dir
+function H.init(env) E, dir = env, env.dir end
 
 -- Maintenance: what's set up and working. Red: the band can't sync until it's fixed. Yellow: an extra, or worth a
 -- look (dismissable). The sidebar shows the worst one still open.
@@ -33,7 +27,7 @@ function H.maint_rows()
   return rows
 end
 function H.build_rows()
-  local b, cfg, proj, view, wide = E.b(), E.cfg(), E.proj(), E.view(), E.wide()
+  local b, cfg, proj, view = E.b(), E.cfg(), E.proj(), E.view()
   if not maint_st or maint_st.for_proj ~= proj or reaper.time_precise() - H.maint_at > 10 then -- (another tab's said "Live sync is off" here: laptop, 0.34.9)
     H.maint_at, maint_st = reaper.time_precise(), setup.check(cfg, b, proj)
     maint_st.for_proj = proj
@@ -214,13 +208,6 @@ function H.build_rows()
         action = { "Switch back to " .. away.from_tailnet, function() services.tailscale_switch(away.from_id) end, "Tailscale's own account switch. Takes a few seconds." } }
     end
   end
-  if ui.play_shown() then -- (Time-sync, the name Home and the Play/Jam page give it: this said "Play along". Round 3 review, 0.59.48)
-    rows[#rows + 1] = { "server", s.server, "yellow", "Time-sync server address is set", "No Time-sync server yet: Connect on the Play/Jam page (Settings > Advanced > Show the Play/Jam tab) starts one on this computer." }
-    if s.hosting then
-      rows[#rows + 1] = { "ninjam", s.ninjam, "yellow", "NINJAM server is running here", "NINJAM server isn't running here: Connect on the Play/Jam page (Settings > Advanced > Show the Play/Jam tab) starts it." }
-      rows[#rows + 1] = { "ninjam firewall", services.firewall_knows_ninjam(), "yellow", "Windows lets the NINJAM server accept connections", "Nobody can reach the NINJAM server on this computer until Windows allows it: answer Windows' box when it asks. If it was answered No: Windows Security > Firewall > Allow an app, ninjamsrv." }
-    end
-  end
   -- (a Mac showed its items OFFLINE while another app was in front, and nothing said why: 0.45.0)
   if reaper.SNM_GetIntConfigVar and reaper.SNM_GetIntConfigVar("offlineinact", 0) ~= 0 then
     rows[#rows + 1] = { "offline when inactive", false, "yellow", "", "REAPER takes your media offline whenever another app is in front, so parts show OFFLINE then. StudioSync turned this off once and it's back on: turn off 'Set media items offline when application is not active' in Preferences > Media." }
@@ -368,129 +355,12 @@ function H.dismissed_set()
   for id in reaper.GetExtState(band.SECTION, "dismissed"):gmatch("[^|]+") do set[id] = true end
   return set
 end
-function H.maint_level()
-  local b, cfg, proj, view, wide = E.b(), E.cfg(), E.proj(), E.view(), E.wide()
-  local gone, worst = H.dismissed_set(), nil
-  for _, r in ipairs(H.maint_rows()) do
-    if not r[2] and r[3] ~= "grey" and not (r[3] == "yellow" and gone[r[1]]) then -- (grey: fine as it is, just said)
-      if r[3] == "red" then return "red" end
-      worst = "yellow"
-    end
-  end
-  return worst
-end
-function H.dot(col)
-  local x, y = ImGui.GetCursorScreenPos(ctx)
-  local h = ImGui.GetTextLineHeight(ctx)
-  ImGui.DrawList_AddCircleFilled(ImGui.GetWindowDrawList(ctx), x + 5, y + h / 2 + 1, 5, col)
-  ImGui.Dummy(ctx, 12, h)
-end
-function H.maint_health()
-  local b, cfg, proj, view, wide = E.b(), E.cfg(), E.proj(), E.view(), E.wide()
-  local gone = H.dismissed_set()
-  if card("health") then
-    if not ui.short then heading("Set up and health", 17) end -- (short: the tab above says it)
-    local rows, three = {}, wide and ImGui.BeginTable(ctx, "healthrows", 3, ImGui.TableFlags_SizingStretchSame)
-    local all = H.maint_rows() -- (once: each build reads files and asks Syncthing. Review)
-    for _, r in ipairs(all) do if not r[2] then rows[#rows + 1] = r end end -- (what needs you first: it was below the fold docked)
-    for _, r in ipairs(all) do if r[2] then rows[#rows + 1] = r end end
-    for _, r in ipairs(rows) do
-      local ok = r[2]
-      if ok or r[3] == "red" or not gone[r[1]] then
-        if three then ImGui.TableNextColumn(ctx) end
-        ImGui.PushID(ctx, r[1])
-        H.dot(ok and GREEN or (r[3] == "red" and RED or r[3] == "grey" and GREY or YELLOW))
-        ImGui.SameLine(ctx)
-        ImGui.TextWrapped(ctx, ok and r[4] or r[5])
-        if not ok and r.link then
-          if ImGui.SmallButton(ctx, r.link[1]) then band.open_url(r.link[2]) end
-          ImGui.SetItemTooltip(ctx, r.link[2])
-          ImGui.SameLine(ctx)
-        end
-        if not ok and r.copy then
-          if ImGui.SmallButton(ctx, "Copy the line") then band.copy(r.copy, ctx, ImGui) end
-          ImGui.SetItemTooltip(ctx, r.copy)
-          ImGui.SameLine(ctx)
-        end
-        if not ok and r.action then
-          if ImGui.SmallButton(ctx, r.action[1]) then r.action[2](); H.maint_at = 0 end
-          ImGui.SetItemTooltip(ctx, r.action[3])
-          ImGui.SameLine(ctx)
-        end
-        if ok and r.ok_action then -- (a green row's own button: lib/compat.lua's Check again)
-          if ImGui.SmallButton(ctx, r.ok_action[1]) then r.ok_action[2](); H.maint_at = 0 end
-          ImGui.SetItemTooltip(ctx, r.ok_action[3])
-        end
-        if not ok and r[1] == "keys" then
-          if ImGui.SmallButton(ctx, "Set " .. require("undo").key_name()) then require("undo").bind_keys(dir); H.maint_at = 0 end
-          ImGui.SetItemTooltip(ctx, "With your own edit on top of REAPER's undo list it undoes that, as ever. With a collaborator's change on top, it undoes your own last change, not theirs.")
-          ImGui.SameLine(ctx)
-        end
-        if not ok and r[3] == "yellow" then
-          if three then next_to("Dismiss") end -- (on a row of its own it pushed the button below a short docker's fold)
-          if ImGui.SmallButton(ctx, "Dismiss") then
-            gone[r[1]] = true
-            local list = {}
-            for id in pairs(gone) do list[#list + 1] = id end
-            reaper.SetExtState(band.SECTION, "dismissed", table.concat(list, "|"), true)
-          end
-          ImGui.SetItemTooltip(ctx, "Hide this one (it stops lighting up the sidebar). 'Show dismissed' brings it back.")
-        end
-        ImGui.PopID(ctx)
-      end
-    end
-    if three then ImGui.EndTable(ctx) end
-    if next(gone) then
-      if ImGui.SmallButton(ctx, "Show dismissed") then reaper.DeleteExtState(band.SECTION, "dismissed", true) end
-      ImGui.SetItemTooltip(ctx, "Bring back the yellow lines you dismissed.")
-    end
-    if ImGui.Button(ctx, "Set up everything I can") then
-      local notes = setup.all(cfg, b, proj, maint_st, function() band.start_live(dir) end, ui.play_shown())
-      H.maint_at = -math.huge; E.reset_live_server()
-      if #notes > 0 then band.log("Set up: " .. table.concat(notes, "; ")) end
-    end
-    ImGui.SetItemTooltip(ctx, require("live").builtin_audio(cfg.root) and "Starts Syncthing and Live sync. The rest needs you."
-      or "Starts Syncthing and Live sync, and adds SonoBus (off). The rest needs you.")
-    card_end()
-  end
-end
-function H.maint_upkeep()
-  local b, cfg, proj, view, wide = E.b(), E.cfg(), E.proj(), E.view(), E.wide()
-  if card("upkeep") then
-    heading("Upkeep and activity", 17)
-    section_activity()
-    if ImGui.Button(ctx, "Update StudioSync") then action("Update") end -- (beside Update REAPER: which one, said. James, 0.58.98)
-    ImGui.SetItemTooltip(ctx, "StudioSync itself, to the newest version.")
-    ImGui.SameLine(ctx)
-    if ImGui.Button(ctx, "Update REAPER") then band.log(require("tools").update_reaper()) end
-    ImGui.SetItemTooltip(ctx, "REAPER " .. reaper.GetAppVersion():gsub("/.*", "") .. " here. Opens the REAPER Update Utility (free, by FeedTheCat), which finds the newest\n" ..
-      "REAPER and installs it; it's fetched first if it isn't here. Everyone on the same REAPER is safest.")
-    card_end()
-  end
-end
-function H.about()
-  local b, cfg, proj, view, wide = E.b(), E.cfg(), E.proj(), E.view(), E.wide()
-  local s = ui.short and 110 or 140 -- (short: the whole logo, not its feet)
-  if not wide then ImGui.Dummy(ctx, 0, 12) end
-  local w = ImGui.GetContentRegionAvail(ctx)
-  ImGui.SetCursorPosX(ctx, ImGui.GetCursorPosX(ctx) + math.max(0, (w - s - 170) / 2))
-  logo(s)
-  ImGui.SameLine(ctx, 0, 16)
-  ImGui.SetCursorPosY(ctx, ImGui.GetCursorPosY(ctx) + (s - 52) / 2)
-  ImGui.BeginGroup(ctx)
-  wordmark(32)
-  ImGui.TextDisabled(ctx, "version " .. band.VERSION)
-  ImGui.EndGroup(ctx)
-end
-
--- Home: playing together, who's here and what they're doing, and the session's switches.
-
 -- ---- the web page's buttons (lib/webpages.lua, lib/webui/health.js; rt-ui4) --------------------------------------------------------------
--- The same functions maint_health and maint_upkeep run, by a row's id or one of the page's own ("@setup", "@update", "@update reaper": no row
+-- The functions the rows' buttons run, by a row's id or one of the page's own ("@setup", "@update", "@update reaper": no row
 -- id starts with "@"). A page on another device (a phone) may press only WEB_REMOTE's: they change StudioSync's own state here, never this
 -- computer's programs, network, keys or files. Everything else is this computer's page only.
 H.WEB_REMOTE = { skipped = true, colours = true, compat = true }
--- -> the label of a row's button on the page, as maint_health draws it, or nil.
+-- -> the label of a row's button on the page, or nil.
 function H.web_button(r)
   if not r[2] and r.action then return r.action[1] end
   if r[2] and r.ok_action then return r.ok_action[1] end
@@ -503,9 +373,9 @@ function H.web_act(id, here)
   local b, cfg, proj = E.b(), E.cfg(), E.proj()
   if id == "@setup" then
     H.maint_rows()
-    local notes = setup.all(cfg, b, proj, maint_st, function() band.start_live(dir) end, ui.play_shown())
+    local notes = setup.all(cfg, b, proj, maint_st, function() band.start_live(dir) end, false) -- (no Time-sync server set-up: the Play/Jam page went with WP11)
     H.maint_at = -math.huge
-    if E.reset_live_server then E.reset_live_server() end
+    require("timesync").reset_server() -- (Time-sync's next Connect looks for a server again: one may have started)
     return "Set up: " .. (#notes > 0 and table.concat(notes, "; ") or "nothing more to do here")
   end
   if id == "@update" then -- (the panel's action("Update"): the script as a REAPER action, so it has its own action context)

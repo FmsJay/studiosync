@@ -241,21 +241,4 @@ function ablink.health_row()
   return { "ablink", not st.puppet, "yellow", text, text }
 end
 
--- Settings > Advanced (only on this computer).
-function ablink.settings_ui(ctx, ImGui)
-  ImGui.SeparatorText(ctx, "Ableton Link")
-  local on, have = ablink.on(), ablink.available()
-  ImGui.TextDisabled(ctx, "Ableton Live, phone apps and drum machines on this computer's network keep REAPER's tempo and bar. Across the studio, " ..
-    "each computer with this on lines up its own Link apps with the others'.")
-  if not have then ImGui.TextDisabled(ctx, "Needs ReaBlink: Extensions > ReaPack > Browse packages: ReaBlink, then restart REAPER.") end
-  if not have and not on then return end
-  local ch, v = ImGui.Checkbox(ctx, "Join Ableton Link on this computer##ablink", on)
-  if ch then
-    reaper.SetExtState(band.SECTION, ablink.KEY, v and "1" or "", true)
-    band.log(v and "Ableton Link: on for this computer (it joins while Live sync runs)" or "Ableton Link: off for this computer")
-  end
-  ImGui.SetItemTooltip(ctx, "Only on this computer. REAPER's tempo and play/stop go to Link; while REAPER plays, Link's bar is REAPER's.\n" ..
-    "A Link app's tempo change becomes the project's only if you may change the tempo (driver, or Anyone) and nobody is recording; otherwise it's put back.")
-end
-
 return ablink

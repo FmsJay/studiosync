@@ -291,7 +291,7 @@ end
 function cal.running() return run ~= nil end
 
 -- ---- Health and Settings ---------------------------------------------------------------------------------------------------------------
-local function go_measure() reaper.SetExtState(band.SECTION, "setup tab", "Advanced", false) end
+local function go_measure() require("webenv").nav_request("settings", "advanced", true) end -- (StudioSync's window on Settings > Advanced)
 local function type_it(n) return string.format("type %d in Preferences > Audio > Recording, Input manual offset (with SWS, sws-extension.org, StudioSync sets it itself)", n) end
 -- Health's line for the interface in use: its kept offset and whether REAPER has it; grey (it's optional), Measure when never measured or
 -- measured at another buffer, yellow when kept but not in REAPER.
@@ -317,7 +317,7 @@ function cal.health_row()
   return row
 end
 
--- What Settings shows (the panel's card and the web view's rows, rt-settings2): { name (the interface in use, or nil), input (the input the
+-- What Settings shows (the web view's rows, rt-settings2): { name (the interface in use, or nil), input (the input the
 -- bursts come back on, 1-based), running, said (why the last start failed), last (the last check in words), list = { { key, text, fix } } (each
 -- interface kept here; fix: the number to type when SWS can't set it) }.
 function cal.model()
@@ -350,41 +350,6 @@ function cal.measure_now(ch)
   local ok, why = cal.start(ch)
   said = not ok and why or nil
   return ok, why
-end
-
-local confirm = false
-function cal.ui(ctx, ImGui)
-  ImGui.SeparatorText(ctx, "Recording latency")
-  ImGui.TextDisabled(ctx, "REAPER lines up what you record by the latency your audio interface reports, and StudioSync covers the internet. Some drivers " ..
-    "misreport by a few ms: this checks yours, so what you record against a bandmate lands on the grid. Loop an output to an input with a cable (or hold " ..
-    "a mic to a speaker); three short bursts play through the master's outputs. What it finds is kept for that interface and set in REAPER whenever you use it.")
-  local m = cal.model()
-  ImGui.Text(ctx, m.name and ("This interface: " .. m.name) or "REAPER's audio device isn't running.")
-  local ch = m.input
-  ImGui.SetNextItemWidth(ctx, 110)
-  local chg, v = ImGui.InputInt(ctx, "input it comes back on##latin", ch)
-  if chg then cal.set_input(v) end
-  if run then ImGui.Text(ctx, "Measuring...")
-  elseif confirm then
-    ImGui.TextWrapped(ctx, cal.LOUD)
-    if ImGui.Button(ctx, "Play the bursts##latgo") then
-      confirm = false
-      cal.measure_now(ch)
-    end
-    ImGui.SameLine(ctx)
-    if ImGui.Button(ctx, "Cancel##latno") then confirm = false end
-  elseif ImGui.Button(ctx, "Measure my latency##latm") then confirm = true end
-  if said then ImGui.TextWrapped(ctx, said) end
-  if m.last then ImGui.TextWrapped(ctx, m.last) end
-  -- every interface measured on this computer, with Forget; REAPER's Input manual offset (Preferences > Audio > Recording) is set to the one in use
-  for i, e in ipairs(m.list) do
-    ImGui.Text(ctx, e.text)
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, "Forget##latf" .. i) then cal.forget(e.key) end
-    ImGui.SetItemTooltip(ctx, "StudioSync stops setting REAPER's input offset for this interface." .. (e.from and
-      string.format("\nIt's the one in use: REAPER's goes back to %d, what it was before the first measurement.", e.from) or ""))
-    if e.fix then ImGui.TextWrapped(ctx, e.fix) end
-  end
 end
 
 return cal

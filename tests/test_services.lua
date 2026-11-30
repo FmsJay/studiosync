@@ -185,12 +185,11 @@ do
   services.tailscale_policy = function() return policy, why end
   services.tailscale_add_tags = function(ok) added[#added + 1] = ok(); policy = limited; return true, ok() and "limited" or nil end
   services.tailscale_guest_key = function() made = made + 1; return "tskey-auth-kTest-1" end
-  package.loaded.tools = { show_invite = function() end }
   package.loaded.groups = { set_tailnet = function() end, tailnet = function() return nil end }
   services.token_tailnet = function() return nil end
   services.tailscale_token = function() return "tskey-api-test" end -- (a token for the studio's network: 0.58.94 asks first)
   services.tailnet_now = function() return nil end
-  local function invite() boxes, added = {}, {}; services.copy_guest_invite(inv_id, { id = "bandsync", name = "Chilio" }, nil, nil, "/r") end
+  local function invite() boxes, added = {}, {}; services.guest_invite(inv_id, { id = "bandsync", name = "Chilio" }, "/r") end
   invite()
   assert(#boxes == 1 and boxes[1].kind == 3 and boxes[1].msg:find("every computer on it", 1, true), "open: says so plainly, Yes/No/Cancel")
   assert(added[1] == true and made == 1, "Yes: the tags and the guest rule first, then the invitation")

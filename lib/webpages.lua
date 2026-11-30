@@ -148,8 +148,7 @@ local function health_env(proj, cfg, b) -- (-> page_health, set up for the tab i
   if not cur then
     cur = {}
     H.init({ b = function() return cur.b end, cfg = function() return cur.cfg end, proj = function() return cur.proj end,
-      view = function() return cur.view end, wide = function() return false end, dir = scripts_dir(),
-      ui = { play_shown = function() return reaper.GetExtState(band.SECTION, "show play") == "1" end } }) -- (the panel's ui.play_shown: its setting)
+      view = function() return cur.view end, dir = scripts_dir() })
   end
   cur.b, cur.cfg, cur.proj, cur.view = b, cfg, proj, require("status").gather(cfg, b, proj)
   return H

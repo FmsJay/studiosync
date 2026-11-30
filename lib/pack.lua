@@ -125,46 +125,4 @@ function pack.get(extras)
   return false, "no terminal found: run " .. path .. " in one"
 end
 
--- The section: on Settings > Extras and the Plugins page.
-local said
-function pack.draw(ctx, ImGui, cfg)
-  local s = pack.status(cfg)
-  ImGui.PushTextWrapPos(ctx, 0)
-  ImGui.TextDisabled(ctx, "Free, open-source plug-ins, each from its maker's own release, so a part made with one plays and can be changed on every " ..
-    "computer in the studio. Get opens StudioSync's installer in a window of its own: only the plug-ins, nothing else.")
-  local function row(label, g, extras)
-    ImGui.AlignTextToFramePadding(ctx)
-    ImGui.Text(ctx, string.format("%s: %d of %d here", label, g.have, g.total))
-    if #g.missing > 0 then ImGui.SetItemTooltip(ctx, "Not here: " .. table.concat(g.missing, ", ")) end
-    ImGui.SameLine(ctx)
-    if #g.missing == 0 and (not extras or #s.pack.missing == 0) then ImGui.TextDisabled(ctx, "all here")
-    elseif ImGui.Button(ctx, extras and "Get the extras" or "Get the pack") then
-      local ok, why = pack.get(extras)
-      said = ok and ("The installer opened in its own window" .. (band.WIN and " (Windows asks for permission once)" or band.MAC and " (it may ask for your Mac password)" or "") ..
-        ". When it's done, restart REAPER.") or why
-      band.log(said)
-    end
-    if extras then ImGui.SetItemTooltip(ctx, "The extras, and whatever of the pack isn't here. About 1.3 GB, most of it a grand piano and a drum kit.") end
-  end
-  row("Plug-in pack", s.pack, false)
-  row("Extras", s.extras, true)
-  local lack, who = {}, {}
-  for _, it in ipairs(pack.ITEMS) do if s.others[it[1]] then lack[#lack + 1] = it[1]; who[#who + 1] = it[1] .. ": " .. table.concat(s.others[it[1]], ", ") end end
-  if #lack > 0 then -- (names only, who has each on hover: with ten of them the line filled the section)
-    ImGui.TextColored(ctx, require("theme").YELLOW, "Others in the studio have " .. (#lack > 4 and (#lack .. " you don't (" .. table.concat(lack, ", ", 1, 4) .. "...)")
-      or table.concat(lack, ", ")) .. ". Without them you hear those parts, but can't play or change them.")
-    ImGui.SetItemTooltip(ctx, table.concat(who, "\n"))
-  end
-  if said then ImGui.TextDisabled(ctx, said) end
-  if ImGui.TreeNode(ctx, "What's in them") then
-    for _, it in ipairs(pack.ITEMS) do
-      local none = band.LINUX and it.linux == false
-      ImGui.Text(ctx, (s.here[it[1]] and "  here   " or "  -      ") .. it[1] .. (band.LINUX and it.linux and " (sfizz on Linux)" or ""))
-      ImGui.SameLine(ctx); ImGui.TextDisabled(ctx, none and "no Linux version" or (it[2] .. (it[4] and " (extras)" or "")))
-    end
-    ImGui.TreePop(ctx)
-  end
-  ImGui.PopTextWrapPos(ctx)
-end
-
 return pack
