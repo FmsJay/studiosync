@@ -119,6 +119,17 @@ python tools/live/live.py run wc7 --on d,l
 
 Delete my local copy is never pressed live.
 
+**Run on 0.66.10 (James's coordinator, then me, 2026-11-29):** c4 passed; c3 was skipped (the studio has no template); c1 wasn't run.
+- **c2 failed on its first try.** The room's tab opened, but the page never said "opening…".
+  - The cause is in the product. Once the opened tab comes to the front, that tab's own Live sync (or Autostart) answers the page.
+    `webhome.open` had kept the note in the old tab's script memory, so no build carried it.
+  - Fix: the note now lives in non-persistent ExtState `web opened` (`webhome.opened()`), so whichever script answers next shows it.
+- **The retries failed too:** each made a room with the same per-minute name, and the archived room from the first try still blocked it.
+  - c2 now names its room per try, and its cleanup is registered before the room is made.
+  - The leftover "WC7 170640" was already archived by try 1's cleanup (`rooms.bin`); I archived it again through the same call.
+- **Rerun of c2 on 0.66.10:** PASS. The page showed "in WC Checks / WC7 171129-607", and the room was archived afterwards. On 0.66.10 the
+  check accepts that; from the next build the page also says it's opening.
+
 ## Untested / left
 
 - **No live run** (James runs wc7). REAPER's question box for a delete started from the page is checked only offline (`reaper.MB` stubbed).

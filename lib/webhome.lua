@@ -371,11 +371,19 @@ function webhome.build(proj, cfg, b, now)
   return { me = cfg.user, studio = band.info(cfg.root).name, song = b.song, room = b.room ~= "main" and b.room or nil,
     projects = projects, online = online, takes = takes, bounces = bounces, recap = recap, computers = cok and computers or nil,
     folders = weblobby.folders(cfg.root, projects), stages = extras.STAGES,
-    opened = S.opened and os.time() - S.opened.at < 60 and S.opened or nil,
+    opened = webhome.opened(),
     unread = S.chat.unread, unread_at = S.chat.unread_at, unread_by = S.chat.unread_by, mentions = S.chat.mentions, todos = S.chat.todos, recent = S.chat.recent }
 end
 
 -- ---- what the page sends ---------------------------------------------------------------------------------------------------------------
+-- What the last Open from a page did, for a minute. In non-persistent ExtState, not this script's memory: once the opened tab is in front, its
+-- own Live sync (or Autostart) answers the page, not this one, and the page was never told (wc7 c2 on 0.66.10, rt-wp79).
+local function set_opened(t) reaper.SetExtState(band.SECTION, "web opened", band.json_encode(t), false) end
+function webhome.opened()
+  local t = band.json_decode(reaper.GetExtState(band.SECTION, "web opened"))
+  if type(t) ~= "table" or type(t.song) ~= "string" or not tonumber(t.at) or os.time() - t.at >= 60 or os.time() < t.at then return nil end
+  return { song = t.song, room = type(t.room) == "string" and t.room or nil, said = type(t.said) == "string" and t.said or nil, at = t.at }
+end
 -- Open a project of this studio here (o: { song, room }): only one band.songs lists (a guest's own list), a room it has. Its tab when it's
 -- open, else the panel's way (Open session, which asks as ever). -> words for the log.
 function webhome.open(cfg, o)
@@ -392,7 +400,7 @@ function webhome.open(cfg, o)
   local tab = require("rooms").tab(o.song, room)
   if tab then
     reaper.SelectProjectInstance(tab)
-    S.opened = { song = o.song, room = room ~= "main" and room or nil, said = "It's already open on that computer: switched to it.", at = os.time() }
+    set_opened({ song = o.song, room = room ~= "main" and room or nil, said = "It's already open on that computer: switched to it.", at = os.time() })
     return "switched to '" .. o.song .. "', from the web page"
   end
   local id = reaper.AddRemoveReaScript(true, 0, scripts_dir() .. "/StudioSync - Open session.lua", true)
@@ -408,7 +416,7 @@ function webhome.open(cfg, o)
   reaper.DeleteExtState(band.SECTION, "open quiet", false)
   local said = reaper.GetExtState(band.SECTION, "open said")
   reaper.DeleteExtState(band.SECTION, "open said", false)
-  S.opened = { song = o.song, room = room ~= "main" and room or nil, said = said ~= "" and said or nil, at = os.time() }
+  set_opened({ song = o.song, room = room ~= "main" and room or nil, said = said ~= "" and said or nil, at = os.time() })
   return "opening '" .. o.song .. "', from the web page" .. (said ~= "" and (": " .. said) or "")
 end
 -- a: { topic = "home", want, open = { song, room } } or { topic = "profile", ... } (lib/profile.lua). -> words for the log, or nil.

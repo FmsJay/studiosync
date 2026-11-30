@@ -188,6 +188,22 @@ for _, k in ipairs({ "template: t", "keep_all: keepC.checked", "rmfolder: key, s
   assert(hj:find(k, 1, true), "home.js sends " .. k)
 end
 
+-- ---- Open's note reaches the page from whichever script answers it next (wc7 c2 on 0.66.10: the opened tab's own Live sync took over) ----
+do
+  local webhome = require("webhome")
+  ext["BandSync/web opened"] = band.json_encode({ song = "Cross Test", room = "alt", said = "opening it", at = T - 5 })
+  local o = webhome.opened()
+  assert(o and o.song == "Cross Test" and o.room == "alt" and o.said == "opening it", "another script's Open: read from ExtState")
+  ext["BandSync/web opened"] = band.json_encode({ song = "Cross Test", at = T - 61 })
+  assert(webhome.opened() == nil, "gone after a minute")
+  ext["BandSync/web opened"] = "{not json"
+  assert(webhome.opened() == nil, "garbage: nothing")
+  ext["BandSync/web opened"] = nil
+  local whs = src("lib/webhome.lua")
+  assert(whs:find("opened = webhome.opened(),", 1, true) and select(2, whs:gsub("set_opened%(", "")) == 3 and not whs:find("S.opened", 1, true),
+    "Open writes the note to ExtState, and Home builds it from there")
+end
+
 -- ---- WP9: the SonoBus and NINJAM UI is gone, and old settings still load -------------------------------------------------------------------------
 local pp_src, ph_src, panel = src("lib/page_play.lua"), src("lib/page_hear.lua"), src("StudioSync - Panel.lua")
 for _, gone in ipairs({ "section_live", "LIVE_MODES", "Copy join link", "Host it here", "Stop server", "Send my audio", "NINJAM click on/off" }) do

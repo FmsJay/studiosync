@@ -61,7 +61,8 @@ def keep_all(ctx):
 @scenario("c2 Open a room from the project's menu", "rt-wp79 WP7 2", needs=())
 def open_room(ctx):
     w = solo(ctx)
-    name = "WC7 " + STAMP
+    # (a name of this try's own: a retry within the same minute found the last try's archived room and couldn't make one. 0.66.10 run)
+    name = "WC7 " + time.strftime("%H%M%S") + "-" + str(int(time.time() * 1000) % 1000)
 
     def close_tab():
         lv(ctx, w, f"""
@@ -76,7 +77,7 @@ return LV.out(true)""", timeout=60)
     def tidy():
         close_tab()
         lv(ctx, w, f'require("rooms").bin(cfg, b.song, {lua_str(name)}, cfg.user) return LV.out(true)')
-    ctx.cleanups.append(tidy)
+    ctx.cleanups.append(tidy)  # (before the room is made: whatever fails after, it's closed and archived)
     made = lv(ctx, w, f"""
 local p, why = require("rooms").create(P, cfg, b, {lua_str(name)})
 reaper.SelectProjectInstance(P)
@@ -90,8 +91,12 @@ return LV.out(p and true or tostring(why))""", timeout=90)
         r = menu_button(p, ctx.song, "Open room " + name)
         ctx.check(r is True, f"{NAMES[w]}: {r}")
         ctx.wait(f"{NAMES[w]}: the room's tab open in REAPER", lambda: lv(ctx, w, f'return LV.out(require("rooms").tab(b.song, {lua_str(name)}) ~= nil)'), timeout=60, every=2)
-        said = p.wait("the page says it's opening", "() => { const h = ssTabs.topics.home; return h && h.opened ? (h.opened.said || ('opening ' + h.opened.song + ' / ' + h.opened.room)) : null; }", timeout=30)
-        ctx.note(f"{NAMES[w]}: Open room {name} from the page: its tab opened; the page says {said[:160]!r}")
+        # (the opened tab's own Live sync answers the page from now on: 0.66.10 kept "opening..." in the old tab's script, so the page was never
+        # told. From 0.66.11 it's in ExtState and the new one says it too; either way the page must show the room it's in now)
+        said = p.wait("the page says it's opening, or shows the room", """(r) => { const h = ssTabs.topics.home; if (!h) return null;
+  if (h.opened && h.opened.room === r) return 'said: ' + (h.opened.said || 'opening ' + h.opened.song + ' / ' + h.opened.room);
+  return h.room === r ? 'shows: in ' + h.song + ' / ' + h.room : null; }""", name, timeout=45)
+        ctx.note(f"{NAMES[w]}: Open room {name} from the page: its tab opened; the page {said[:160]!r}")
         p.no_errors()
 
 
