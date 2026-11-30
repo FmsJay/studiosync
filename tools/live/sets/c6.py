@@ -4,7 +4,8 @@
       (Chromium keeps six connections to a host: a seventh page used to hang); every page has the state and a change published now; the page
       holding the stream closes and another takes over; a page opened later is told everything so far.
   e2  REAPER's own windows: the docked view plus six pop-outs (opened by a nav topic with pop, as a REAPER action would ask) load, each its
-      page's files, on one event stream between them. The view is closed and put back as it was after.
+      page's files, on one event stream between them; a seventh doesn't open inside REAPER (refused, or handed to the external browser:
+      accepted and noted). The view is closed and put back as it was after.
   e3  a screen-control ask on the strip and the bell: a page says it shows an ask (the sharer's page's own message), the "ctl" note shows on
       every page, Deny goes back to the sharer through "share answer" and the rtc model.
   e4  the pill reads "live" with the song in front; Chat and the pill with no studio project in front (the laptop, an empty tab of this
@@ -168,12 +169,23 @@ def reaper_windows(ctx):
     now = streams_now(ctx, w)
     ctx.note(f"connections: {before} with the view closed, {now} with the docked view and six pop-outs")
     ctx.check(now - before == 1, f"seven REAPER windows should hold one event stream, not {now - before}")
-    # (a seventh pop-out is refused by the page: REAPER's own limit is six, and past it REAPER hands the window to the browser. A route not
-    # popped yet: chat/chat again would name the first pop-out's window, which the page would load afresh if it were let through)
+    # A seventh pop-out must not open inside REAPER (it has six slots, extension/webui_dock.cpp POPS). Past them REAPER hands the window to the
+    # external browser, which James accepts (11-30): another browser, its own connections and its own stream. Told apart by the stream: a
+    # page inside REAPER shares REAPER's one stream, the external browser's page opens one of its own. A route not popped yet: chat/chat
+    # again would name the first pop-out's window, which would load afresh inside REAPER.
     s0 = status(ctx, w)[1]
     publish(ctx, "nav", {"page": "plugins", "sub": "find", "at": int(ctx.raw(w, "return LV.out(os.time())")), "id": f"lvc6{STAMP}x", "pop": True})
     time.sleep(6)
-    ctx.check(status(ctx, w)[1] - s0 < 10, "a seventh pop-out loaded a page (in REAPER, or in the browser REAPER handed it to): the page's limit should have refused it")
+    loaded = status(ctx, w)[1] - s0
+    if loaded < 10:
+        ctx.note("the seventh pop-out was refused by the page (nothing loaded)")
+    else:
+        after7 = streams_now(ctx, w)
+        ctx.check(after7 - before >= 2, f"a seventh pop-out loaded a page ({loaded} files) with no stream of its own ({after7 - before} in all): "
+                  "inside REAPER, an eighth window or one of the six loaded again (an external browser that already had a StudioSync page "
+                  "open would share that page's stream and read the same: look at its tabs)")
+        ctx.note(f"the seventh pop-out opened in the external browser (REAPER's six slots full): {loaded} files, its own stream; accepted. "
+                 "That browser tab stays open: close it by hand")
 
 
 @scenario("e3 a screen-control ask on the strip and the bell", "rt-c6 screen-control asks (rt-notes 'Untested / left')", needs=("d",), wants=("l",))
