@@ -61,7 +61,8 @@ return LV.out(o)""")
 
 
 def chain(ctx, w, short):
-    """[{name, offline, enabled}] of the track's FX on w, and its band_local_fx."""
+    """[{name, offline, enabled}] of the track's FX on w, and its band_local_fx; False while the track isn't found there (a poll reads it as
+    not yet: b5 on 0.67.0 met one while the band's chain change landed on the desktop)."""
     return ctx.do(w, f"""local band = LV.lib(); local t = LV.track(P, {lua_str(T(ctx, short))}); if not t then return LV.out(false) end
 local o = {{}}
 -- (offline: it doesn't load here, as StudioSync tells (prints.fx_here): a VST that isn't installed doesn't read as offline to REAPER)
@@ -221,7 +222,7 @@ def borrowed(ctx, D, O):
     before = chain(ctx, "d", "Try")
     ctx.check(not any("vowelmorph" in f["name"].lower() for f in before["fx"]), f"the plug-in went in while playing: {before['fx']}")
     ctx.do("d", "reaper.OnStopButtonEx(P) return LV.out(true)")
-    got = until(ctx, "the plug-in in the desktop's chain", lambda: (lambda c: c if any("vowelmorph" in f["name"].lower() for f in c["fx"]) else None)(chain(ctx, "d", "Try")), timeout=40, every=1)
+    got = until(ctx, "the plug-in in the desktop's chain", lambda: (lambda c: c if c and any("vowelmorph" in f["name"].lower() for f in c["fx"]) else None)(chain(ctx, "d", "Try")), timeout=40, every=1)
     names_ = [f["name"] for f in got["fx"]]
     ctx.note(f"desktop's chain once stopped: {[(f['name'], 'offline' if f['offline'] else 'online') for f in got['fx']]}")
     pi = next(i for i, n in enumerate(names_) if "vowelmorph" in n.lower())
@@ -312,7 +313,7 @@ def chain_replaced(ctx):
         borrowed(ctx, D, O)
         until(ctx, "the laptop's copy with the plug-in", lambda: (lambda c: c if c and any("vowelmorph" in f["name"].lower() for f in c["fx"]) else None)(chain(ctx, OWNER, "Try")), timeout=90, every=2)
         ctx.do(OWNER, f"local t = LV.track(P, {lua_str(T(ctx, 'Try'))}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaEQ', false, -1) end) return LV.out(true)")
-        got = until(ctx, "ReaEQ in the desktop's chain with the Hop back", lambda: (lambda c: c if any("ReaEQ" in f["name"] for f in c["fx"]) and any("StudioSync Hop" in f["name"] for f in c["fx"]) else None)(chain(ctx, "d", "Try")),
+        got = until(ctx, "ReaEQ in the desktop's chain with the Hop back", lambda: (lambda c: c if c and any("ReaEQ" in f["name"] for f in c["fx"]) and any("StudioSync Hop" in f["name"] for f in c["fx"]) else None)(chain(ctx, "d", "Try")),
                     timeout=90, every=2)
         ctx.note(f"desktop's chain after the band's change: {[f['name'] for f in got['fx']]}")
         sleep(5)
