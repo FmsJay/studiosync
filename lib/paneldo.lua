@@ -64,8 +64,8 @@ function paneldo.set_local_mix(proj, cfg, b, v)
 end
 
 -- A page to show: the web view docked in REAPER at page/sub; where it can't open here, why, and the page in the browser. -> "web", or nil.
-function paneldo.show(cfg, page, sub)
-  if require("webenv").open(cfg, page, sub) then return "web" end
+function paneldo.show(cfg, page, sub, version)
+  if require("webenv").open(cfg, page, sub, version) then return "web" end
 end
 
 -- Real time mode lives in lib/rtmode.lua, which asks its caller for the project, settings and binding.
@@ -90,7 +90,7 @@ function paneldo.run(proj, cfg, b, want, dir)
     rt.switch(not rt.kind())
   elseif want == "chat" then paneldo.show(cfg, "chat")
   elseif want:match("^history") then paneldo.show(cfg, "history", "changes")
-  elseif want:match("^restore ") then paneldo.show(cfg, "history", "versions") -- (the web Project page's Restore this…: its buttons ask as ever)
+  elseif want:match("^restore ") then paneldo.show(cfg, "history", "versions", want:sub(9)) -- (the web Project page's Restore this…: that version's row opens, its buttons ask as ever. rt-c7)
   elseif want == "hold" then -- (the API's old verb, or a key bound to the old action: rt-nohold)
     band.log("Hold my changes was removed: to try something without the others getting it, test in a side room (Rooms)")
   elseif want == "localmix" then paneldo.set_local_mix(proj, cfg, b, select(2, reaper.GetProjExtState(proj, band.SECTION, "local_mix")) ~= "1")

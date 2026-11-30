@@ -29,7 +29,7 @@ assert(#claimask.local_asks(P) == 0, "nothing asked: an empty list")
 -- ---- the big deletion's ask, and Undo's, in the list -------------------------------------------------------------------------------------
 assert(claimask.big_delete(P, 2, 3, "a,b") == nil, "the deletion asks and waits")
 local list = claimask.local_asks(P)
-assert(#list == 1 and list[1].kind == "delete" and list[1].text == "Delete 2 of the song's 3 tracks for everyone?" and list[1].till == T + claimask.BIG_WAIT
+assert(#list == 1 and list[1].kind == "delete" and list[1].text == "Delete 2 of the project's 3 tracks for everyone?" and list[1].till == T + claimask.BIG_WAIT
   and list[1].id:find("^big%-"), "the delete ask: kind, words, until when, an id")
 undo.ask(P, 77, false, "Undo: Bee's Keys? It goes to everyone.")
 list = claimask.local_asks(P)
@@ -53,7 +53,7 @@ ext[K("delete answer")] = nil
 
 -- ---- Yes to the deletion: the panel's ExtState answer, carried out by Live sync's tick; the first answer stands --------------------------------
 local said = claimask.web_action(J, B, { ask = "delete", id = did, yes = true }, P, true)
-assert(said:find("answered Yes", 1, true) and said:find("Delete 2 of the song's 3", 1, true), "Yes from this computer's page: " .. tostring(said))
+assert(said:find("answered Yes", 1, true) and said:find("Delete 2 of the project's 3", 1, true), "Yes from this computer's page: " .. tostring(said))
 local ans = band.json_decode(ext[K("delete answer")])
 assert(ans.id == did and ans.yes == true, "the same answer the bar writes")
 assert(claimask.web_action(J, B, { ask = "delete", id = did, yes = false }, P, true):find("already", 1, true) and band.json_decode(ext[K("delete answer")]).yes == true,

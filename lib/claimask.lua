@@ -412,7 +412,7 @@ function claimask.big_delete(proj, n, total, key)
   local q = big[pk]
   if not q or q.key ~= key then
     seq = seq + 1
-    q = { key = key, id = "big-" .. seq, text = string.format("Delete %d of the song's %d tracks for everyone?", n, total), at = now }
+    q = { key = key, id = "big-" .. seq, text = string.format("Delete %d of the project's %d tracks for everyone?", n, total), at = now }
     big[pk] = q
     band.set_ext_json(band.SECTION, "delete ask " .. pk, { id = q.id, text = q.text, till = os.time() + claimask.BIG_WAIT }, false)
     band.log(q.text .. " Yes or No in StudioSync's bar within " .. claimask.BIG_WAIT .. " s: until then nothing goes to the others, and no answer keeps them")

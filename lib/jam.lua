@@ -123,7 +123,7 @@ function jam.health_text(me, heard, bars, side)
   local parts, ok = {}, true
   local b = string.format("every %d bar%s", bars, bars == 1 and "" or "s")
   if me.why then parts[#parts + 1] = "you send nothing: " .. me.why; ok = false
-  else parts[#parts + 1] = me.sending and string.format("you send your armed tracks to %d", me.peers) or "you send when the song plays" end
+  else parts[#parts + 1] = me.sending and string.format("you send your armed tracks to %d", me.peers) or "you send when the project plays" end
   local each = {}
   for _, h in ipairs(heard) do
     local w = h.user .. (h.heard > 0 and string.format(" (%d interval%s", h.heard, h.heard == 1 and "" or "s") or " (waiting for their audio")

@@ -5028,7 +5028,7 @@ function mirror.judge_apart_note(proj, room_dir, list)
   if reaper.GetExtState(band.SECTION, k) ~= text then reaper.SetExtState(band.SECTION, k, text, false) end
   if not mirror.judge_apart_said[text] then
     mirror.judge_apart_said[text] = true
-    band.log(string.format("StudioSync put the same changes together into a different song here than on %s's computer (%s). That's a bug in " ..
+    band.log(string.format("StudioSync put the same changes together into a different project here than on %s's computer (%s). That's a bug in " ..
       "StudioSync: Health shows it. Restore > Restore whole project to here brings everyone in line", table.concat(who, ", "),
       #objs > 0 and ("merged: " .. table.concat(objs, ", ", 1, math.min(#objs, 20))) or "no merge here differs: look at the bucket lists"))
   end

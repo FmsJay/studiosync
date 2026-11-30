@@ -97,8 +97,8 @@ function H.build_rows()
       -- (a bandmate with every change, holding the very versions this computer holds, whose song is another: the judge put them together
       -- differently. Live sync's note: mirror.judge_apart_note, rt-sync2 5c, rt-sync2j)
       local who, objs = reaper.GetExtState(band.SECTION, "content apart " .. tostring(proj)):match("^([^|]*)|(.*)$")
-      return { "contents", not (s.sync and who), "red", "The same changes make the same song here",
-        string.format("Every change has arrived here and on %s's computer, but StudioSync put them together into another song%s. That's a bug in " ..
+      return { "contents", not (s.sync and who), "red", "The same changes make the same project here",
+        string.format("Every change has arrived here and on %s's computer, but StudioSync put them together into another project%s. That's a bug in " ..
           "StudioSync: please report it. Restore > Restore whole project to here brings everyone in line.", tostring(who), (objs or "") ~= "" and
           (" (merged: " .. objs .. ")") or "") }
     end)(),

@@ -439,7 +439,7 @@ plugins.Bo.reacomp = false
 bx.ask("P-James", "mix", false)
 step(1)
 R = bx._state()
-assert(R.active and R.shares[1].user == "James" and R.redone[1]:find("Rendered here: the song's hub (Bo) can't now", 1, true), "the hub can't: here, and said")
+assert(R.active and R.shares[1].user == "James" and R.redone[1]:find("Rendered here: the project's hub (Bo) can't now", 1, true), "the hub can't: here, and said")
 for _ = 1, 20 do if not R.active then break end; step(1) end
 assert(not R.active and R.shares[1].state == "done" and FS[JR .. "/Song/mixes/" .. R.name .. ".wav"], "rendered here")
 

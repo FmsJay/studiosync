@@ -241,7 +241,7 @@ do
   local note = reaper.GetExtState(band.SECTION, "content apart " .. tostring(B.F.proj))
   assert(note == "James|" .. oid:upper(), "noted for Health with the merged object: " .. note)
   mirror.heal_plan(B.F.proj, S.dir, stB.mirror, { stA }, 0, reaper.time_precise() + 1000)
-  assert(told("put the same changes together into a different song here than on James's") == 1, "logged once")
+  assert(told("put the same changes together into a different project here than on James's") == 1, "logged once")
   mirror.content_memo[S.dir .. "\0" .. kevB], mirror.contents_memo[tostring(B.F.proj)] = nil, nil
   local stA2 = S.status(A)
   S.as(B)

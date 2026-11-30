@@ -100,6 +100,7 @@
 .hcfilters input[type="text"], .hcfilters input[type="search"] { flex: 1 1 12em; }
 .hclist { list-style: none; margin: 0; padding: 0; }
 .hcrow { border-bottom: 1px solid var(--line); font-size: 13px; }
+.hcgroup { font-weight: 600; font-size: 13px; padding: 10px 4px 4px; border-bottom: 1px solid var(--line); } /* since I was last here, by person (rt-c7) */
 .hchead { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; padding: 6px 4px; overflow-wrap: anywhere; }
 .hchead[aria-expanded="true"] { background: var(--panel); }
 .hctime { color: var(--dim); font-variant-numeric: tabular-nums; margin-right: 8px; }

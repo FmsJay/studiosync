@@ -357,7 +357,7 @@ local function share_out(proj, cfg, b, guids)
   for _, g in ipairs(guids) do stems[#stems + 1] = R.stems[g] end
   local plan = R.mix and #list > 0 and can(list[1].u, stems[1]) and { [list[1].u] = guids } or bounces.split(stems, list, can, cfg.user)
   if R.mix and #R.shares == 0 and R.hub and R.hub ~= cfg.user and not plan[R.hub] then
-    R.redone[#R.redone + 1] = "Rendered here: the song's hub (" .. R.hub .. ") can't now" .. (#why > 0 and (" (" .. table.concat(why, "; ") .. ")") or "")
+    R.redone[#R.redone + 1] = "Rendered here: the project's hub (" .. R.hub .. ") can't now" .. (#why > 0 and (" (" .. table.concat(why, "; ") .. ")") or "")
   end
   local users, n = {}, 0
   for u in pairs(plan) do users[#users + 1] = u end
@@ -426,7 +426,7 @@ end
 -- In front, when this computer has no hidden REAPER (Linux by default, a Mac without the helpers): your own ask, so it holds REAPER a moment
 -- as Export stems does. The same settings, the share's tracks selected; your selection and render settings put back.
 local function render_front(proj, sh, dir)
-  if reaper.EnumProjects(-1) ~= proj then return "failed", "bring the song's tab to the front: it renders in front on this computer" end
+  if reaper.EnumProjects(-1) ~= proj then return "failed", "bring the project's tab to the front: it renders in front on this computer" end
   local extras, sel, was = require("extras"), {}, {}
   for _, g in ipairs(sh.guids) do sel[g] = true end
   reaper.RecursiveCreateDirectory(dir, 0)

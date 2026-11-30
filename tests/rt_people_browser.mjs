@@ -123,11 +123,11 @@ const noteSent = (kind, id, answer, extra) => sent((a) => a.topic === 'notes' &&
 
 
 const PEOPLE = { studio: 'Chilio', may: true, my_id: true, links: true,
-  guests: [{ user: 'Gus', device: 'GUSDEV', ends: 'in a week' }],
+  guests: [{ user: 'Gus', device: 'GUSDEV', ends: 'in a week', sees: ['Night Drive'] }],
   invites: [{ id: 'abc123', role: 'member', by: 'James', ends: 'tomorrow 10:00' }, { id: 'def456', role: 'guest', by: 'James', ends: 'today', used: 'Bo' }],
   guest_for: [{ label: '1 day', days: 1 }, { label: '1 week', days: 7 }], songs: ['Cross Test', 'Night Drive'] };
-const LOBBY = { me: 'James', current: 'chilio-1', studios: [{ id: 'chilio-1', name: 'Chilio', role: 'owner', current: true, projects: 2, people: ['James'] },
-  { id: 'other-2', name: 'Other', role: 'member', projects: 0, people: [] }],
+const LOBBY = { me: 'James', current: 'chilio-1', studios: [{ id: 'chilio-1', name: 'Chilio', role: 'owner', current: true, projects: 2, people: ['James'], folder: 'StudioSync Chilio', drive: 'StudioSync - Chilio' },
+  { id: 'other-2', name: 'Other', role: 'member', projects: 0, people: [], quiet: 9 }],
   old: [{ key: 'k0ld', name: 'Old Band', can: true }, { key: 'k1ve', name: 'Still Going', why: 'Syncthing is still letting it go: try again in a minute.' }],
   checklist: [{ text: 'Start a studio, or paste the join code someone sent you', done: true }, { text: 'Invite someone: Invite on the studio’s card, and send them what it copies' }],
   drive: { label: 'Google Drive', on: true }, people: PEOPLE };
@@ -207,9 +207,29 @@ ok(!lastLobby('guest_end'), 'End now: No to the question sends nothing');
 await ev('window.confirm = () => true; 1');
 await click('.people .pgst .pend');
 ok(await until(() => lastLobby('guest_end')) && lastLobby('guest_end').guest_end === 'GUSDEV' && lastLobby('guest_end').sure === true, 'Yes: the guest’s device, sure');
+// a guest's Longer and Projects (rt-c7)
+clear();
+await ev('(() => { const s = document.querySelector(".people .pgst .plonger"); s.value = "7"; s.dispatchEvent(new Event("change")); return 1; })()');
+ok(await until(() => lastLobby('guest_longer')) && JSON.stringify(lastLobby('guest_longer').guest_longer) === '{"device":"GUSDEV","days":7}', 'Longer: + 1 week for the guest’s device');
+ok(await ev('[...document.querySelectorAll(".people .pgst .plonger option")].map((o) => o.textContent).join("|")') === 'Longer…|+ 1 day|+ 1 week', 'Longer’s choices are the invitation’s');
+await click('.people .pgst .pgproj');
+ok(await visible('.people .pgsees') && await ev('document.querySelector(".people .pgsees input[value=some]").checked'), 'Projects…: Only these, as the guest has it');
+ok(await ev('document.querySelector(".people .pgsees .psongs input[value=\'Night Drive\']").checked && !document.querySelector(".people .pgsees .psongs input[value=\'Cross Test\']").checked'), 'their project ticked, the other not');
+await click('.people .pgsees .psongs input[value="Cross Test"]');
+await push({ topics: { lobby: Object.assign({}, LOBBY, { v: 2 }) } });
+ok(await ev('document.querySelector(".people .pgsees .psongs input[value=\'Cross Test\']").checked'), 'a tick kept while the list is drawn again');
+clear();
+await click('.people .pgsees .pgsave');
+ok(await until(() => lastLobby('guest_songs')) && JSON.stringify(lastLobby('guest_songs').guest_songs) === '{"device":"GUSDEV","songs":["Night Drive","Cross Test"]}', 'Save sends the ticked projects');
+await click('.people .pgst .pgproj');
+await click('.people .pgsees input[value=all]');
+clear();
+await click('.people .pgsees .pgsave');
+ok(await until(() => lastLobby('guest_songs')) && lastLobby('guest_songs').guest_songs.all === true, 'Every project: all');
 // a member: no Revoke, End now or links
 await push({ topics: { lobby: Object.assign({}, LOBBY, { people: Object.assign({}, PEOPLE, { may: undefined }) }) } });
 ok(await ev('!document.querySelector(".people .prevoke") && !document.querySelector(".people .pend")') && !(await visible('.people .plinks')), 'a member: no Revoke, End now or invite links');
+ok(await ev('!document.querySelector(".people .plonger, .people .pgproj")'), 'nor Longer or Projects');
 
 // ---- this computer: the Studio tab's own buttons --------------------------------------------------------------------------------------------
 state = JSON.parse(JSON.stringify(BASE));
@@ -244,6 +264,23 @@ ok(await until(() => lastLobby('delete')) && lastLobby('delete').delete === 'k0l
 clear();
 await click('.hold li[data-key=k0ld] .hkeep');
 ok(await until(() => lastLobby('keep')) && lastLobby('keep').keep === 'k0ld', 'Keep it, hide this');
+// folder names, nobody online for days (rt-c7)
+ok((await text('.hstudlist li:nth-child(2)')).includes('Nobody in it has been online for 9 days'), 'a quiet studio says so');
+ok(!(await visible('.hsfolder')) && await visible('.hsfolders') && !(await ev('document.querySelector(".hsfolders input").checked')), 'Show folder names: off at first');
+await click('.hsfolders input');
+ok((await text('.hstud.current .hsfolder')) === 'Folder: StudioSync Chilio  ·  Drive: StudioSync - Chilio', 'ticked: each studio’s folder and cloud folder');
+ok(await ev('localStorage.getItem("ss-show-folders")') === '1', 'kept for this browser');
+// a delete running, started from this browser: REAPER asks in its own window
+await push({ topics: { lobby: Object.assign({}, LOBBY, { copy: { words: 'Deleting Night Drive' } }) } });
+ok((await text('.hcopy')).includes('in its own window: look there'), 'a delete from a browser says where REAPER asks: ' + await text('.hcopy'));
+// History's Open this point in REAPER in front: Close it, never Share it
+await push({ topics: { home: { me: 'James', studio: 'Chilio', projects: [], online: [] }, env: { v: 1, studio: 'Chilio', front: { name: 'Cross Test (as it was 2026-11-29 1530, not synced).rpp', point: true } } } });
+ok(await visible('.hshare') && (await text('.hshare')).includes('is a point from History') && !(await text('.hshare')).includes('Share with'), 'the point’s tab: said, no Share');
+clear();
+await click('.hshare .hclosept');
+ok(await until(() => lastLobby('close_point')) && lastLobby('close_point').close_point === true, 'Close this tab');
+await push({ topics: { env: { v: 1, studio: 'Chilio', front: { name: 'Untitled.rpp' } } } });
+ok((await text('.hshare')).includes('Share with Chilio'), 'another unshared tab: Share as before');
 // Start with the cloud-copy box; Join with Tailscale's tick
 clear();
 await click('.hstudforms > button');
@@ -264,6 +301,10 @@ await open(REMOTE + '#studio/overview');
 const subs = await ev('(ssTabs.list().find((t) => t.name === "studio") || { subs: [] }).subs.map((s) => s.name + ":" + s.ok).join(",")');
 ok(subs.includes('people:false'), 'another device: Studio > People isn’t there (' + subs + ')');
 ok(await ev('!document.querySelector(".hrename, .hleave, .hpeople, .hold .hdel") && !document.querySelector(".hguidec .hcancel")'), 'and no Rename, Leave, Invite people, Delete or Hide this');
+await push({ topics: { home: { me: 'James', studio: 'Chilio', projects: [], online: [] }, env: { v: 1, studio: 'Chilio', computer: 'JAMES-MAIN', front: { name: 'X (as it was 2026-11-29 1530, not synced).rpp', point: true } },
+  lobby: Object.assign({}, LOBBY, { copy: { words: 'Deleting Night Drive' } }) } });
+ok((await text('.hshare')).includes('is a point from History') && !(await ev('!!document.querySelector(".hclosept")')), 'another device: the point said, no Close');
+ok((await text('.hcopy')).includes('in its own window on JAMES-MAIN'), 'a delete running: REAPER asks on that computer');
 
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 console.log(fails ? 'FAIL ' + fails : 'ok');

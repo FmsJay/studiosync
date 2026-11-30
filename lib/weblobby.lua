@@ -115,14 +115,18 @@ function weblobby.cfg(base, list)
   if base and base.root then return { root = base.root, user = user } end
   return list[1] and { root = list[1].root, user = user } or nil
 end
--- list: live studios ({ root, name, id, waiting }); cur: the root shown; info(root) -> { role, projects, people }; said: the last action's
--- words. -> the lobby topic: { me, current, studios = { { id, name, role, current, waiting, projects, people } }, said }. Pure.
+-- list: live studios ({ root, name, id, waiting, drive }); cur: the root shown; info(root) -> { role, projects, people, quiet }; said: the last
+-- action's words. -> the lobby topic: { me, current, studios = { { id, name, role, current, waiting, projects, people, folder, drive, quiet } },
+-- said }. folder: the last part of its folder's path only (Show folder names, the panel's; never the path), drive: its cloud folder's name,
+-- quiet: days nobody in it has been online, from groups.QUIET_DAYS on (the panel's note). Pure.
 function weblobby.model(list, cur, me, info, said)
   local out = { me = me, studios = {}, said = said }
   for _, g in ipairs(list or {}) do
     local i = info and info(g.root) or {}
+    local q = tonumber(i.quiet)
     local s = { id = tostring(g.id or g.name), name = tostring(g.name or "?"), role = i.role, current = g.root == cur or nil, waiting = g.waiting or nil,
-      projects = tonumber(i.projects), people = {} }
+      projects = tonumber(i.projects), people = {}, folder = str(tostring(g.root or ""):gsub("[/\\]+$", ""):match("([^/\\]+)$")),
+      drive = str(g.drive), quiet = q and q >= require("groups").QUIET_DAYS and math.floor(q) or nil }
     for k, u in ipairs(type(i.people) == "table" and i.people or {}) do if k <= 12 and type(u) == "string" then s.people[#s.people + 1] = u end end
     if s.current then out.current = s.id end
     out.studios[#out.studios + 1] = s
@@ -140,7 +144,8 @@ local function studio_info(root, user, now)
   end
   table.sort(names)
   local okr, role = pcall(require("groups").role, root, user)
-  c = { at = now, role = okr and role or nil, projects = #band.songs({ root = root }), people = names }
+  local okq, quiet = pcall(function() return require("services").days_quiet(band.info(root).id) end) -- (held 30 s, read in the background)
+  c = { at = now, role = okr and role or nil, projects = #band.songs({ root = root }), people = names, quiet = okq and quiet or nil }
   info_memo[root] = c
   return c
 end
@@ -189,15 +194,25 @@ function weblobby.box(text, pad)
 end
 
 -- ---- Studio > People: invite, invitations, guests (the panel's Invite a collaborator, Settings > Studio > Invitations, Guests) -----------------
--- cfg: the studio shown. -> { studio, may, my_id, links, guests = { { user, device, ends } }, invites = { { id, role, by, ends, used } },
--- guest_for = { { label, days } }, songs }: nothing secret (no code, no token, no key).
+-- cfg: the studio shown. -> { studio, may, my_id, links, guests = { { user, device, ends, sees } }, invites = { { id, role, by, ends, used } },
+-- guest_for = { { label, days } }, songs }: nothing secret (no code, no token, no key). sees: the projects a guest sees, or nil for every one
+-- (lib/access.lua's list as written: the panel's Projects popup, rt-c7).
 function weblobby.people(cfg, now)
   local groups, removal = require("groups"), require("removal")
   local okm, may = pcall(groups.may_manage, cfg.root, cfg.user)
   local okl, host = pcall(function() return require("joins").can_make(cfg.root) end)
   local out = { studio = band.info(cfg.root).name, may = okm and may or nil, my_id = require("services").my_device_id() ~= nil or nil,
     links = okl and host ~= nil or nil, guests = {}, invites = {}, guest_for = {}, songs = {} }
-  for _, g in ipairs(require("tools").guests(cfg.root)) do out.guests[#out.guests + 1] = { user = tostring(g.user), device = tostring(g.device), ends = removal.when(g.ends, now) } end
+  for _, g in ipairs(require("tools").guests(cfg.root)) do
+    local okr, set = pcall(require("access").read, cfg.root, g.device)
+    local sees
+    if okr and type(set) == "table" then
+      sees = {}
+      for s in pairs(set) do if type(s) == "string" and #sees < 200 then sees[#sees + 1] = s end end
+      table.sort(sees)
+    end
+    out.guests[#out.guests + 1] = { user = tostring(g.user), device = tostring(g.device), ends = removal.when(g.ends, now), sees = sees }
+  end
   for _, r in ipairs(require("joins").list(cfg.root, now)) do
     out.invites[#out.invites + 1] = { id = r.id, role = r.role, by = r.by, ends = removal.when(r.ends, now),
       used = r.used and (band.clean(tostring(r.used.name or "")) ~= "" and band.clean(tostring(r.used.name)) or "a collaborator") or nil }
@@ -279,7 +294,7 @@ local function run_script(name)
   return true
 end
 -- ---- People's and Your studios' own (rt-people2): each through the panel's call -----------------------------------------------------------
-local LOCAL_ONLY = { "invite", "link", "revoke", "guest_end", "rename", "leave", "delete", "keep", "checklist" }
+local LOCAL_ONLY = { "invite", "link", "revoke", "guest_end", "guest_longer", "guest_songs", "rename", "leave", "delete", "keep", "checklist" }
 local function find_studio(id)
   for _, g in ipairs(weblobby.live_studios()) do if tostring(g.id) == id then return g end end
 end
@@ -371,6 +386,27 @@ function weblobby.people_act(cfg, x)
     end
     return false, "that guest's time is over already"
   end
+  if x.guest_longer ~= nil or x.guest_songs ~= nil then -- (the panel's Longer and Projects on a guest: owner and admins, rt-c7)
+    if not groups.may_manage(cfg.root, cfg.user) then return false, "only the owner or an admin changes a guest's time or projects" end
+    local r = type(x.guest_longer or x.guest_songs) == "table" and (x.guest_longer or x.guest_songs) or {}
+    local g
+    for _, y in ipairs(require("tools").guests(cfg.root)) do if y.device == r.device then g = y end end
+    if not g then return false, "that guest's time is over already" end
+    if x.guest_longer ~= nil then
+      local days
+      for _, c in ipairs(require("removal").GUEST_FOR) do if c[2] == r.days then days = c[2] end end
+      if not days then return false, "Longer takes one of the choices: 1 day to 1 month" end
+      local ends = require("tools").guest_longer(cfg.root, g.device, days, now)
+      return true, g.user .. " is a guest until " .. require("removal").when(ends, now) .. " now"
+    end
+    local acc = require("access")
+    if r.all == true then acc.clear(cfg.root, g.device, cfg.user); return true, g.user .. " sees every project now" end
+    if type(r.songs) ~= "table" then return false, "the web page didn't say which projects" end
+    local songs = {}
+    for _, s in ipairs(r.songs) do if #songs < 200 and str(s) and known_song(cfg, s) then songs[#songs + 1] = s end end
+    acc.set(cfg.root, g.device, songs, cfg.user)
+    return true, #songs == 0 and (g.user .. " sees no project now") or (g.user .. " sees " .. table.concat(songs, ", ") .. " now")
+  end
   if x.rename ~= nil then
     local r = type(x.rename) == "table" and x.rename or {}
     local g = type(r.studio) == "string" and find_studio(r.studio)
@@ -402,8 +438,12 @@ function weblobby.people_act(cfg, x)
 end
 
 -- ---- Projects' own (rt-wp79, WP7): New from template, Keep every project, Remove this folder, Delete my local copy, each the panel's call ----
-local PROJ_LOCAL = { "template", "keep_all", "rmfolder", "local_delete", "local_stop" }
+local PROJ_LOCAL = { "template", "keep_all", "rmfolder", "local_delete", "local_stop", "close_point" }
 function weblobby.projects_act(cfg, x)
+  if x.close_point ~= nil then -- (the tab History's Open this point made, in front: closed, rt-c7)
+    local said, ok = require("histhear").close_point()
+    return ok, said
+  end
   if x.template ~= nil then -- (a new untitled tab from the studio's template: extras.open_template, as the panel's New from template)
     for _, t in ipairs(require("extras").templates(cfg)) do
       if t == x.template then
@@ -457,7 +497,7 @@ function weblobby.act(cfg, x, here)
   end
   for _, k in ipairs(PROJ_LOCAL) do -- (a new tab, this computer's downloads, a folder, this computer's files: the computer itself only. rt-wp79)
     if x[k] ~= nil then
-      if not here then return false, "templates, Keep every project, removing a folder and deleting a local copy are done on the computer itself, not from another device" end
+      if not here then return false, "templates, Keep every project, removing a folder, deleting a local copy and closing a tab are done on the computer itself, not from another device" end
       return weblobby.projects_act(cfg, x)
     end
   end
@@ -563,7 +603,8 @@ function weblobby.env(front)
   end
   return webenv.model({ ver = band.VERSION, ext = reaper.GetExtState(band.SECTION, "menu extension"), computer = user, user = user,
     health = reaper.GetExtState(band.SECTION, "sync problem") ~= "" and "red" or nil,
-    front = { name = reaper.GetProjectName(front), shared = band.binding(front) ~= nil, loading = require("loadguard").busy(), tracks = reaper.CountTracks(front) },
+    front = { name = reaper.GetProjectName(front), shared = band.binding(front) ~= nil, loading = require("loadguard").busy(), tracks = reaper.CountTracks(front),
+      point = front == reaper.EnumProjects(-1) and require("histhear").is_point(select(2, reaper.EnumProjects(-1))) }, -- (History's Open this point: Close it, rt-c7)
     tabs = tabs, transport = { playing = ps & 1 == 1, recording = ps & 4 == 4, paused = ps & 2 == 2 }, studios = studios })
 end
 local A = { last = nil, hold = -math.huge, on = false, at = -math.huge, published = {}, served = false, seen = -math.huge }

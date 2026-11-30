@@ -181,7 +181,7 @@ end
 function double.wanted(on, available, in_front, inputs, peers_ok, jam_on, playing, live_running)
   if not on then return false end
   if not available then return false, "needs a newer StudioSync extension (Extensions > ReaPack > Synchronize packages)" end
-  if not in_front then return false, "the song's tab isn't in front" end
+  if not in_front then return false, "the project's tab isn't in front" end
   if inputs == 0 then return false, "arm a track with an audio or MIDI input (a track recording its own sound: use Record)" end
   if not peers_ok then return false, "nobody is here on the direct link" end
   if jam_on then return playing == true, not playing and "starts when the jam plays" or nil end
@@ -244,7 +244,7 @@ end
 function double.on() return reaper.GetExtState(band.SECTION, double.KEY) == "1" end
 function double.set(on)
   reaper.SetExtState(band.SECTION, double.KEY, on and "1" or "", true)
-  band.log(on and "a full-quality copy of your armed tracks is kept while you jam or play live; it lands in the song when the jam stops" or "no full-quality copy from now on")
+  band.log(on and "a full-quality copy of your armed tracks is kept while you jam or play live; it lands in the project when the jam stops" or "no full-quality copy from now on")
 end
 function double.available() return reaper.StudioSync_KeepStart ~= nil and reaper.StudioSync_KeepStop ~= nil and reaper.StudioSync_KeepStatus ~= nil end
 local function armed(proj)

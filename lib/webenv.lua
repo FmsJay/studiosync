@@ -22,7 +22,7 @@ function webenv.model(raw)
   local f = type(raw.front) == "table" and raw.front or nil
   if f then
     out.front = { name = str(f.name), studio = str(f.studio), project = str(f.project), room = str(f.room, 64), shared = flag(f.shared),
-      loading = flag(f.loading), live = flag(f.live), tracks = tonumber(f.tracks) and math.floor(f.tracks) or nil }
+      loading = flag(f.loading), live = flag(f.live), tracks = tonumber(f.tracks) and math.floor(f.tracks) or nil, point = flag(f.point) }
   end
   out.tabs = {}
   for _, t in ipairs(type(raw.tabs) == "table" and raw.tabs or {}) do
@@ -96,17 +96,23 @@ function webenv.route(page, sub)
   if type(sub) ~= "string" or not sub:match("^%a+$") or #sub > 16 then return nil end
   return page .. "/" .. sub
 end
--- A REAPER action asks the web view to show a page (wake: and bring it back from the strip or button, Phase 8). -> true when asked.
-function webenv.nav_request(page, sub, wake)
+-- A saved version's file name as a nav names it (dawview.action's rule: a plain .json name, no folders). -> it, or nil. Pure.
+function webenv.version_ok(v)
+  return type(v) == "string" and #v <= 200 and v:match("^[%w][%w%-_ %.]*%.json$") ~= nil and not v:find("..", 1, true) and v or nil
+end
+-- A REAPER action asks the web view to show a page (wake: and bring it back from the strip or button, Phase 8; version: History > Versions
+-- opens that saved version's row, the Project page's Restore this…, rt-c7). -> true when asked.
+function webenv.nav_request(page, sub, wake, version)
   if not webenv.route(page, sub) then return false end
-  local t = { page = page, sub = sub ~= "" and sub or nil, at = os.time(), id = string.format("%x%04x", os.time(), math.random(0, 0xffff)), wake = flag(wake) }
+  local t = { page = page, sub = sub ~= "" and sub or nil, at = os.time(), id = string.format("%x%04x", os.time(), math.random(0, 0xffff)), wake = flag(wake),
+    version = webenv.version_ok(version) }
   reaper.SetExtState(band.SECTION, "web nav", band.json_encode(t), false)
   return true
 end
 -- StudioSync's window at page/sub: the nav, then the docked view (mode: StudioSync_WebUIDock's, 1 open or bring back, 2 open as the strip).
 -- -> true; or false, why (the dock's own words) and the server's port (nil while it isn't up) where it can't open here. (rt-ui11)
-function webenv.show(page, sub, wake, mode)
-  webenv.nav_request(page, sub, wake)
+function webenv.show(page, sub, wake, mode, version)
+  webenv.nav_request(page, sub, wake, version)
   if not reaper.StudioSync_WebUIDock then return false end
   if reaper.StudioSync_WebUIDock(mode or 1) >= 0 then return true end
   local why = reaper.GetExtState(band.SECTION, "web ui dock error")
@@ -121,14 +127,14 @@ function webenv.offer_browser(page, sub, why, port)
 end
 -- From a key, a menu or an old panel shortcut: StudioSync's window at page/sub, its server started with this studio. Where it can't open
 -- here: the extension's problem in a box, or why and the page in the browser. -> true when it opened. (Open page, the radial menu; WP11)
-function webenv.open(cfg, page, sub)
+function webenv.open(cfg, page, sub, version)
   if not reaper.StudioSync_WebUIDock then
     band.msg(require("compat").ext_box(reaper.StudioSync_WebUIStart ~= nil, reaper.GetExtState(band.SECTION, "menu extension"), require("tools").EXT_WANT, reaper.GetOS())
       or "StudioSync's extension here is too old to open StudioSync's window. Restart REAPER; if it's still too old, run StudioSync's installer again.")
     return false
   end
   require("webui").start(cfg) -- (the extension starts it by itself otherwise, for this computer only)
-  local ok, why, port = webenv.show(page, sub, true)
+  local ok, why, port = webenv.show(page, sub, true, nil, version)
   if not ok then webenv.offer_browser(page, sub, why, port) end -- (no WebView2 / WebKitGTK, StudioSync not started yet)
   return ok
 end
@@ -136,7 +142,7 @@ end
 function webenv.nav_model(s)
   local t = type(s) == "string" and s ~= "" and band.json_decode(s)
   if type(t) ~= "table" or not webenv.route(t.page, t.sub) or not tonumber(t.at) or type(t.id) ~= "string" or #t.id > 32 then return nil end
-  return { page = t.page, sub = t.sub, at = math.floor(t.at), id = t.id, wake = flag(t.wake) }
+  return { page = t.page, sub = t.sub, at = math.floor(t.at), id = t.id, wake = flag(t.wake), version = webenv.version_ok(t.version) }
 end
 function webenv.nav_topic() return webenv.nav_model(reaper.GetExtState(band.SECTION, "web nav")) end
 -- A page's { topic = "nav", to = "reaper" | "browser", page, sub }: Open in REAPER (the docked view, at that page) from this computer's

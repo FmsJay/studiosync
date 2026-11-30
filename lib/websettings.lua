@@ -243,7 +243,7 @@ local function persona_get_ok() return reaper.APIExists("ReaPack_AddSetRepositor
 local MORE = {
   -- This computer > Sync: full-quality copy, MIDI view
   { after = "live_set", id = "double_copy", sec = "computer", grp = "Sync", kind = "bool", label = "Keep a full-quality copy of my part while we jam or play live",
-    help = "Your armed tracks, lossless on this computer while you jam or play live; each part goes into the song, lined up, when the jam stops.",
+    help = "Your armed tracks, lossless on this computer while you jam or play live; each part goes into the project, lined up, when the jam stops.",
     get = function() return require("double").on() end,
     set = function(_, v) require("double").set(v); return v and "full-quality copy: on for this computer" or "full-quality copy: off for this computer" end,
     note = function() local l = require("double").status_lines(); return #l > 0 and table.concat(l, " · ") or nil end },

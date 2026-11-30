@@ -418,6 +418,22 @@ function chat.go(proj, e)
   local it = e.take and band.find_take(proj, e.take)
   reaper.SetEditCurPos2(proj, tonumber(e.pos) or (it and reaper.GetMediaItemInfo_Value(it, "D_POSITION")) or 0, true, false)
 end
+-- One of this room's drawings by its id (webdraw.read's: only what the room holds, never an id a page made up), or nil. (rt-c7)
+function chat.drawing_of(cfg, b, id)
+  local webdraw = require("webdraw")
+  if not (webdraw.id_ok(id) and b and b.song) then return nil end
+  for _, s in ipairs(webdraw.read(cfg, b)) do if s.id == id then return s end end
+end
+-- Go for a drawing on the arrange view (the panel's All): the edit cursor to where it starts, its track selected and scrolled into view. A
+-- Mixer drawing's first number is a place down a strip, not a time: no Go for it. -> true when it went.
+function chat.go_draw(proj, s)
+  local p = s.view == nil and type(s.points) == "table" and s.points[1]
+  if not (p and tonumber(p[1])) then return false end
+  reaper.SetEditCurPos2(proj, p[1], true, false)
+  local tr = type(p[2]) == "string" and require("mirror").find(proj, "track", p[2])
+  if tr then reaper.SetOnlyTrackSelected(tr); reaper.Main_OnCommand(40913, 0) end -- (Track: Vertical scroll selected tracks into view)
+  return true
+end
 -- One of this room's notes or likes by its id (from recall.notes: only what's in the room's history, never an id a page made up), or nil.
 function chat.note_of(cfg, b, id)
   if type(id) ~= "string" or not id:match("^[%w_%-]+$") or #id > 200 or not (b and b.song) then return nil end
@@ -443,7 +459,7 @@ local notes_want = -math.huge -- (a page shows All for This room or This project
 -- or change what everyone sees.
 function chat.web_action(cfg, b, a, here)
   local clean = require("webui").clean_text
-  if a.mark ~= nil or a.resolve ~= nil or a.go ~= nil or a.only ~= nil then
+  if a.mark ~= nil or a.resolve ~= nil or a.go ~= nil or a.only ~= nil or a.go_draw ~= nil then
     if here == nil then here = reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1 end
     if not here then return "the web page's note, like, resolve, Go or Everyone filter was refused: only from this computer's own page" end
     web_dirty = true
@@ -455,6 +471,12 @@ function chat.web_action(cfg, b, a, here)
       return nil
     end
     if not (b and b.song) then return "the web page's note or like: no studio project open" end
+    if a.go_draw ~= nil then -- (a drawing's Go in All: rt-c7)
+      local s = chat.drawing_of(cfg, b, a.go_draw)
+      if not s then return "the web page named a drawing that isn't in this room" end
+      if not chat.go_draw(proj, s) then return "that drawing is on the Mixer: it has no place on the timeline to go to" end
+      return nil
+    end
     if type(a.mark) == "table" then
       local kind = (a.mark.kind == "note" or a.mark.kind == "like") and a.mark.kind or nil
       local text = kind == "note" and clean(a.mark.text) or nil
@@ -734,7 +756,8 @@ local web_at = -math.huge
 -- what a page needs (rt-ui9, docs/rt/ui-web-plan.md 1.3 "Notes and Likes join Chat's All"). notes: recall.notes's. Pure.
 chat.NOTES_MAX, chat.NOTE_TEXT_MAX = 100, 2000
 -- resolved: chat.resolved's (each note says so, rt-chathist); sel: the selected take for Note on / Like ({ track, bar }), or nil.
-function chat.notes_model(song, room, notes, resolved, sel)
+-- draws: the room's drawings (webdraw.read's), listed as the panel's All did: who, when, what kind, and where on the timeline (rt-c7).
+function chat.notes_model(song, room, notes, resolved, sel, draws)
   local out = {}
   for _, e in ipairs(type(notes) == "table" and notes or {}) do
     if #out >= chat.NOTES_MAX then break end
@@ -745,7 +768,18 @@ function chat.notes_model(song, room, notes, resolved, sel)
         resolved = e.type == "note" and type(resolved) == "table" and resolved[e.id] == true or nil }
     end
   end
-  return { song = song, room = room or "main", notes = out, sel = sel }
+  local dr = {}
+  for i = #(type(draws) == "table" and draws or {}), 1, -1 do -- (webdraw.read's are oldest first: the newest NOTES_MAX)
+    if #dr >= chat.NOTES_MAX then break end
+    local s = draws[i]
+    if type(s) == "table" and type(s.id) == "string" then
+      local p = s.view == nil and type(s.points) == "table" and s.points[1]
+      dr[#dr + 1] = { id = s.id, user = tostring(s.user or "?"):sub(1, 64), time = type(s.time) == "string" and s.time or nil,
+        kind = type(s.kind) == "string" and s.kind:sub(1, 16) or "pen", text = s.kind == "text" and type(s.text) == "string" and s.text:sub(1, 200) or nil,
+        mixer = s.view == "mixer" or nil, pos = p and tonumber(p[1]) or nil }
+    end
+  end
+  return { song = song, room = room or "main", notes = out, sel = sel, draws = dr }
 end
 -- The selected take as the web's Note on / Like shows it: { track, bar }, or nil.
 function chat.sel_model(proj)
@@ -765,7 +799,8 @@ function chat.web_tick(cfg, b, publish, now, look)
   if noting then
     local okr, resolved = pcall(chat.resolved, cfg, b) -- (each its own: the notes still go if one of these fails)
     local oks, sel = pcall(chat.sel_model, reaper.EnumProjects(-1))
-    local okn, m = pcall(function() return chat.notes_model(b.song, b.room, require("recall").notes(cfg, b.song, b.room), okr and resolved or nil, oks and sel or nil) end)
+    local okd, draws = pcall(require("webdraw").read, cfg, b)
+    local okn, m = pcall(function() return chat.notes_model(b.song, b.room, require("recall").notes(cfg, b.song, b.room), okr and resolved or nil, oks and sel or nil, okd and draws or nil) end)
     if okn then publish("chat_notes", m) end
   end
   local webui = require("webui")

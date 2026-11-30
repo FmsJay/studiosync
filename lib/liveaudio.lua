@@ -592,14 +592,14 @@ function liveaudio.hub_plan(o)
   if from <= 0 or (tonumber(o.n) or 1) < from then return "", false, nil end
   if o.senders and o.senders < 2 then return "", false, nil end
   if not o.can then return "", false, "needs a newer StudioSync extension here" end
-  if not o.hub then return "", false, "this song has no hub here" end
+  if not o.hub then return "", false, "this project has no hub here" end
   if o.hub == o.me and o.running == false then return "", false, "live audio isn't running on this computer, so it can't mix it for the room" end
   if o.hub ~= o.me and o.hub_la and require("hub").NO_LA[o.hub_la] then return "", false, o.hub .. "'s live audio isn't running, so its computer can't mix it for the room" end
   if o.hub ~= o.me and o.hub_fit == false then return "", false, o.hub .. "'s StudioSync extension is too old to mix it (REAPER there needs a restart after the update)" end
   local peer
   for p, name in pairs(o.users or {}) do if name == o.hub then peer = p end end
   if o.hub == o.me then return "", o.budget ~= false, o.budget == false and o.budget_why or nil end
-  if not peer then return "", false, o.hub .. " (this song's hub) isn't on the direct link here" end
+  if not peer then return "", false, o.hub .. " (this project's hub) isn't on the direct link here" end
   return peer, false, nil
 end
 -- The hub is someone's working REAPER, so its mixing keeps to a budget: -> ok, why. h: the extension's status "hub"; recording: this REAPER

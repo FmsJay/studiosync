@@ -215,6 +215,19 @@ function tools.guest_end(device, me, now)
   guests_at = {}
   return n
 end
+-- Longer: `device`'s time as a guest of this studio goes on `days` more (from now if it's up already), as the panel's Longer did. -> the new end.
+function tools.guest_longer(root, device, days, now)
+  local removal = require("removal")
+  now = now or os.time()
+  for _, g in ipairs(tools.guests(root)) do
+    if g.device == device then
+      local ends = math.max(g.ends, now) + days * removal.DAY
+      removal.guest_ends(root, device, ends)
+      guests_at[root] = nil
+      return ends
+    end
+  end
+end
 -- When `user`'s time as a guest of this studio is up, in words, or nil: they aren't one. (Who's here's clock icon, 0.59.32)
 function tools.guest_until(root, user)
   local removal = require("removal")

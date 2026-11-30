@@ -149,12 +149,12 @@ end
 -- What a script's text does that's known to clash with StudioSync. background: it runs in a defer loop (or starts with REAPER), so it
 -- keeps doing it. -> { kind = { why, fix } }. Pure.
 compat.KINDS = {
-  extstate = { "writes StudioSync's own settings (its BandSync ExtState)", "Ask its author to use its own ExtState section; until then don't run it while a studio song is open." },
-  pext = { "writes StudioSync's ids on tracks or items (P_EXT:band_...)", "Don't run it on a studio song: a changed id makes the studio see a new track or item and lose the old one's history." },
-  grid = { "changes the project grid as it runs", "A studio song shares its grid, so StudioSync keeps the grid this computer's own while this runs: snapping here follows your grid, the others keep theirs." },
-  tempo = { "changes the tempo map as it runs", "In a studio song a tempo change goes to everyone (driver) or is put back: turn it off while a studio song is open." },
+  extstate = { "writes StudioSync's own settings (its BandSync ExtState)", "Ask its author to use its own ExtState section; until then don't run it while a studio project is open." },
+  pext = { "writes StudioSync's ids on tracks or items (P_EXT:band_...)", "Don't run it on a studio project: a changed id makes the studio see a new track or item and lose the old one's history." },
+  grid = { "changes the project grid as it runs", "A studio project shares its grid, so StudioSync keeps the grid this computer's own while this runs: snapping here follows your grid, the others keep theirs." },
+  tempo = { "changes the tempo map as it runs", "In a studio project a tempo change goes to everyone (driver) or is put back: turn it off while a studio project is open." },
   uirefresh = { "stops REAPER's screen redrawing (PreventUIRefresh(1) with no matching -1 in the script)", "A script that stops between the two leaves the tracks frozen on screen while StudioSync still syncs behind it: ask its author to wrap the work in pcall so the -1 always runs. If tracks stop redrawing, restart REAPER (nothing can read the count)." },
-  colour = { "recolours tracks as it runs", "Track colours are shared in a studio song: each recolour goes to everyone. Turn it off for studio songs, or let StudioSync colour them (Settings > Colours)." },
+  colour = { "recolours tracks as it runs", "Track colours are shared in a studio project: each recolour goes to everyone. Turn it off for studio projects, or let StudioSync colour them (Settings > Colours)." },
 }
 function compat.scan_text(text, background)
   local found = {}
@@ -295,9 +295,9 @@ function compat.timeline_veto(proj, seen, sig)
   if d == "grid presence" then return "quiet" end
   poll_persona()
   if (d == "settings" or d == "grid") and now() - persona.at < compat.PERSONA_SECS then
-    note(proj, "persona", "the song's " .. (d == "grid" and "grid" or "settings"), persona.name)
-    return "Not sent: switching ReaPersona's persona changed this studio song's own settings (snap, auto-crossfade, grid): the studio's are back. " ..
-      "A persona doesn't change a shared song."
+    note(proj, "persona", "the project's " .. (d == "grid" and "grid" or "settings"), persona.name)
+    return "Not sent: switching ReaPersona's persona changed this studio project's own settings (snap, auto-crossfade, grid): the studio's are back. " ..
+      "A persona doesn't change a shared project."
   end
   if d == "grid" then
     local t = now()
@@ -440,8 +440,8 @@ local function run_check(proj, cfg, b, dir, full)
   guard("openmode", function() -- REAPER's "open projects on startup", held while the studio's tabs are planned to reopen (lib/startup.lua)
     local was = require("startup").keep_open_mode()
     if not was then return end
-    item("openmode", true, "yellow", "Something set REAPER's 'Open projects on startup' to " .. tostring(was) .. " while StudioSync holds it: StudioSync keeps your choice for after, and opens the studio's songs itself without REAPER's boxes")
-    band.log("REAPER's 'Open projects on startup' was changed by something else while StudioSync held it: set again (your choice is kept for when no studio song is open)")
+    item("openmode", true, "yellow", "Something set REAPER's 'Open projects on startup' to " .. tostring(was) .. " while StudioSync holds it: StudioSync keeps your choice for after, and opens the studio's projects itself without REAPER's boxes")
+    band.log("REAPER's 'Open projects on startup' was changed by something else while StudioSync held it: set again (your choice is kept for when no studio project is open)")
   end)
   guard("promptendrec", function() -- REAPER asking what to do with new files as recording stops (a ReaPersona persona can turn it on): its box pauses every script
     if reaper.SNM_GetIntConfigVar and math.floor(tonumber(reaper.SNM_GetIntConfigVar("promptendrec", 0)) or 0) & 1 == 1 then
@@ -453,8 +453,8 @@ local function run_check(proj, cfg, b, dir, full)
     if not (proj and reaper.NF_GetProjectStartupAction and reaper.EnumProjects(-1) == proj) then return end
     local okp, desc, id = reaper.NF_GetProjectStartupAction("", "")
     if okp and tostring(id or "") ~= "" then
-      item("sws project action", false, "yellow", "This song has an SWS project startup action (" .. tostring(desc) .. "): it runs each time the song opens here, and whatever it " ..
-        "changes goes out to the studio as your change. If it edits the song, clear it: Extensions > SWS > Startup actions.")
+      item("sws project action", false, "yellow", "This project has an SWS project startup action (" .. tostring(desc) .. "): it runs each time the project opens here, and whatever it " ..
+        "changes goes out to the studio as your change. If it edits the project, clear it: Extensions > SWS > Startup actions.")
     end
   end)
   guard("reablink", function() -- ReaBlink's own Puppet or Master mode, without StudioSync's Link bridge (which says so itself when it's on)
@@ -465,7 +465,7 @@ local function run_check(proj, cfg, b, dir, full)
     end
   end)
   if reaper.GetExtState("ReaPersona", "follow projects") == "1" then
-    item("reapersona", true, "grey", "ReaPersona switches persona with the project tab: a persona never changes a studio song's own settings (snap, auto-crossfade, grid), StudioSync puts the studio's back")
+    item("reapersona", true, "grey", "ReaPersona switches persona with the project tab: a persona never changes a studio project's own settings (snap, auto-crossfade, grid), StudioSync puts the studio's back")
   end
   local list = {}
   guard("scripts", function() -- those that start with REAPER, and on demand every script in the Actions list
@@ -590,8 +590,8 @@ function compat.rows_from(chk, tab, grid, t, acts)
       rows[#rows + 1] = { "compat restless " .. tostring(e.name), false, "yellow", "", string.format("%s kept changing by itself (%s): it went out to everyone %d times in a minute with no undo point between. " ..
         "A plug-in that changes its own state, a script or an extension does that. If you were working on it, that was you; if not, take its plug-ins off one at a time to find it.", tostring(e.name), os.date("%H:%M:%S", e.t), compat.RESTLESS + 1) }
     elseif e.k == "persona" then
-      rows[#rows + 1] = { "compat persona", false, "yellow", "", string.format("Switching ReaPersona's persona%s (%s) changed this studio song's own settings; StudioSync put the studio's back. " ..
-        "So it stays quiet: in ReaPersona, leave snap and auto-crossfade out of your personas, or turn off switching persona with the project for studio songs.",
+      rows[#rows + 1] = { "compat persona", false, "yellow", "", string.format("Switching ReaPersona's persona%s (%s) changed this studio project's own settings; StudioSync put the studio's back. " ..
+        "So it stays quiet: in ReaPersona, leave snap and auto-crossfade out of your personas, or turn off switching persona with the project for studio projects.",
         e.by and (" to " .. tostring(e.by)) or "", os.date("%H:%M:%S", e.t)) }
     end
   end
@@ -599,7 +599,7 @@ function compat.rows_from(chk, tab, grid, t, acts)
     if n >= compat.REPEAT then
       local e = last[name]
       rows[#rows + 1] = { "compat by " .. name, false, "yellow", "", string.format("'%s' changed what a bandmate had just changed %d times in the last %d minutes (last: %s, %s), and each went out as your change. " ..
-        "If you didn't do that, it's a script or action running by itself: stop it while a studio song is open.", name, n, compat.KEEP // 60, tostring(e.name), os.date("%H:%M:%S", e.t)) }
+        "If you didn't do that, it's a script or action running by itself: stop it while a studio project is open.", name, n, compat.KEEP // 60, tostring(e.name), os.date("%H:%M:%S", e.t)) }
     end
   end
   if #noundo >= compat.NOUNDO then

@@ -870,7 +870,7 @@ local function newest_id(entries) local e = entries[#entries]; return e and tost
 function histhear.room(b)
   local key = b.song .. "/" .. b.room
   if S.key == key then return end
-  if S.key then cancel("the song or room changed"); histhear.rp_stop(true) end
+  if S.key then cancel("the project or room changed"); histhear.rp_stop(true) end
   S.slots, S.ask, S.key, S.tracks_at = {}, nil, key, nil
 end
 
@@ -971,6 +971,19 @@ local function start(proj, cfg, b, slot, s)
 end
 -- Open this point in REAPER (rt-ui3, plan 5.2 (3)): the point as a project of its own in a new tab, a plain copy (no StudioSync state, so no
 -- Live sync runs there and nothing in it goes to anyone), in this computer's temp folder. Its file name says what it is. -> words, or nil and why.
+-- Is fn (a project tab's file) a point Open this point made? Its own folder and name (open_point's below), never a studio project. Pure. (rt-c7)
+function histhear.is_point(fn)
+  return type(fn) == "string" and fn:gsub("\\", "/"):match("/bandsync%-hear/[^/]+/look%-[^/]+/[^/]+, not synced%)%.rpp$") ~= nil
+end
+-- Close the tab in front when it is such a point (the page's Close this tab): saved over its own copy first, so REAPER doesn't ask; nothing
+-- in it is synced, and the next Open this point writes it again. -> words for the page, and true when it closed.
+function histhear.close_point()
+  local p, fn = reaper.EnumProjects(-1)
+  if not (p and histhear.is_point(fn) and band.binding(p) == nil) then return "the tab in front isn't a point opened from History: nothing closed", false end
+  if reaper.IsProjectDirty(p) ~= 0 then reaper.Main_SaveProject(p, false) end
+  reaper.Main_OnCommand(40860, 0) -- File: Close current project tab
+  return "closed the History point's tab (nothing in it was synced)", true
+end
 function histhear.open_point(proj, cfg, b, t)
   local entries = entries_of(cfg, b)
   local upto = histhear.upto(entries, t)
@@ -1126,7 +1139,7 @@ function histhear.restore(proj, cfg, b, r)
     local p = S.ask
     if not (p and type(r.id) == "string" and r.id == p.id and reaper.time_precise() <= p.until_) then S.said = "That restore's check ran out: press Restore again."; return nil end
     S.ask = nil
-    if not p.tracks and not S.driver then S.said = "Only the driver can restore the whole song: ask them, or take control."; return nil end
+    if not p.tracks and not S.driver then S.said = "Only the driver can restore the whole project: ask them, or take control."; return nil end
     local entries = entries_of(cfg, b)
     local upto = histhear.upto(entries, p.t)
     if upto < 1 then S.said = "That point is before anything kept in History."; return nil end
@@ -1148,7 +1161,7 @@ function histhear.restore(proj, cfg, b, r)
   end
   local t = tonumber(r.t)
   if not (t and t > 0 and t < 1e11) then return nil end
-  if not tracks and not S.driver then S.said = "Only the driver can restore the whole song: ask them, or take control. You can restore chosen tracks."; return nil end
+  if not tracks and not S.driver then S.said = "Only the driver can restore the whole project: ask them, or take control. You can restore chosen tracks."; return nil end
   local entries = entries_of(cfg, b)
   local upto = histhear.upto(entries, t)
   if upto < 1 then S.said = "That point is before anything kept in History, so it can't be rebuilt from it."; return nil end

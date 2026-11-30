@@ -63,7 +63,7 @@ function webdraw.clean(a)
   local mixer = a.view == "mixer"
   local out = {}
   for i, p in ipairs(pts) do
-    if not (type(p) == "table" and fin(p[1], 1e7) and webdraw.oid_ok(p[2]) and fin(p[3], 1000)) then return nil, "not a place on the song" end
+    if not (type(p) == "table" and fin(p[1], 1e7) and webdraw.oid_ok(p[2]) and fin(p[3], 1000)) then return nil, "not a place on the project" end
     if mixer and not (p[1] >= -0.2 and p[1] <= 1.2 and p[3] >= -0.2 and p[3] <= 1.2) then return nil, "not a place on a strip" end
     out[i] = mixer and { r3(clamp(p[1], 0, 1)), p[2], r3(clamp(p[3], 0, 1)) } or { r3(p[1]), p[2], r3(clamp(p[3], 0, 1)) }
   end

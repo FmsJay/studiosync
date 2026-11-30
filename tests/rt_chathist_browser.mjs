@@ -129,7 +129,9 @@ const INDEX = { me: 'James', people: ['Bo'], convs: [], total: 0, mentions: 0, o
 const NOTESN = { song: 'S', room: 'main', sel: { track: 'Bass', bar: '3' }, notes: [
   { id: 'n1', type: 'note', user: 'Bo', text: 'louder vox', track: 'Vox', pos: 83.4, time: ISO(100) },
   { id: 'n2', type: 'note', user: 'Bo', text: 'done one', pos: 10, time: ISO(90), resolved: true },
-  { id: 'l1', type: 'like', user: 'Bo', track: 'Bass', time: ISO(80) }] };
+  { id: 'l1', type: 'like', user: 'Bo', track: 'Bass', time: ISO(80) }],
+  draws: [{ id: 'Bo-20261129-101500-1', user: 'Bo', kind: 'arrow', pos: 42.5, time: ISO(70) }, { id: 'Bo-20261129-101600-2', user: 'Bo', kind: 'text', text: 'big here', pos: 8, time: ISO(60) },
+    { id: 'Ann-20261129-101700-3', user: 'James', kind: 'pen', mixer: true, time: ISO(50) }] };
 const HCH = { key: 'S/main', kinds: ['Every kind', 'Items'], f: {}, driver: true, since: T(3600), users: ['Bo'], tracks: ['Bass'], tracks_now: [],
   rows: [{ id: 'e1', t: T(50), who: 'Bo', words: 'item Bass', undo: true }],
   versions: [{ file: 'v1.rpp', t: T(500), label: 'chorus', by: 'Bo' }], kept: [],
@@ -148,6 +150,7 @@ const chatSent = (o) => sent((a) => a.topic === 'chat' && same(a, o));
 const histSent = (key, o) => sent((a) => a.topic === 'history' && a[key] && same(a[key], o));
 const roomSent = (o) => sent((a) => a.topic === 'session' && a.rooms && same(a.rooms, o));
 const setSel = (sel, v) => ev('(() => { const s = document.querySelector(' + q(sel) + '); s.value = ' + q(v) + '; s.dispatchEvent(new Event("change")); return 1; })()');
+const routeIs = async (r) => { for (let t = 0; t < 3000; t += 100) { if (await ev('ssTabs.route()') === r) return true; await sleep(100); } return false; };
 const inLi = (list, words, sel) => ev('(() => { const li = [...document.querySelectorAll(' + q(list + ' li') + ')].find((l) => l.textContent.includes(' + q(words) + ')); const e = li && li.querySelector(' + q(sel) + '); if (!e) return false; e.click(); return true; })()');
 
 // ---- Chat on this computer ----------------------------------------------------------------------------------------------------------------
@@ -183,6 +186,15 @@ await inLi('.clist.call', 'louder vox', '.cgo');
 ok(await until(() => chatSent({ go: 'n1' })), 'Go sends { go }');
 await inLi('.clist.call', 'liked a take', '.cgo');
 ok(await until(() => chatSent({ go: 'l1' })) && !(await inLi('.clist.call', 'liked a take', 'input[type=checkbox]')), 'a like: Go, no tick');
+// drawings in All, with Go when on the timeline (rt-c7)
+ok(all.includes('arrow drawing (at 0:42.5)') && all.includes('text: big here (at 0:08.0)') && all.includes('pen drawing on the Mixer'), 'the room’s drawings in All');
+clear();
+await inLi('.clist.call', 'arrow drawing', '.cgo');
+ok(await until(() => chatSent({ go_draw: 'Bo-20261129-101500-1' })), 'a drawing’s Go sends { go_draw }');
+ok(!(await inLi('.clist.call', 'on the Mixer', '.cgo')), 'a Mixer drawing: no Go');
+await setSel('.conly', 'Bo');
+ok(!(await text('.clist.call')).includes('on the Mixer') && (await text('.clist.call')).includes('arrow drawing'), 'the Everyone box filters drawings too');
+await setSel('.conly', '');
 await push({ topics: { chat_notes: Object.assign({}, NOTESN, { sel: null }) } });
 ok(await has('.cnoteform', 'Note at cursor') && await ev('[...document.querySelectorAll(".cnoteform button")].find((b) => b.textContent === "Like selected take").disabled'), 'no take: Note at cursor, Like greyed');
 await ev('document.querySelector(".cchip[data-scope=band]").click(); 1');
@@ -210,6 +222,15 @@ ok(!(await ev('document.querySelector(".hchanges .hcfilters input[type=checkbox]
 await ev('document.querySelector(".hchanges .hcfilters input[type=checkbox]").click(); 1');
 ok(await until(() => sent((a) => a.topic === 'history' && a.changes && a.changes.want && a.changes.filter && a.changes.filter.since === true)), 'the since filter goes with I’m looking');
 ok(await has('.hchanges .hcfilters', 'Clear filters'), 'and Clear filters shows');
+// since I was last here: grouped by person (rt-c7)
+await push({ topics: { hchanges: Object.assign({}, HCH, { rows: [{ id: 'e1', t: T(50), who: 'Bo', words: 'item Bass', undo: true }, { id: 'e2', t: T(60), who: 'Ann', words: 'track Keys', undo: true },
+  { id: 'e3', t: T(70), who: 'Bo', words: 'item Vox', undo: true }], v: 5 }) } });
+ok(await ev('[...document.querySelectorAll(".hchanges .hclist > li")].map((l) => l.classList.contains("hcgroup") ? "[" + l.textContent + "]" : l.querySelector(".hchead span:last-child").textContent).join("|")')
+  === '[Bo: 2 changes]|item Bass|item Vox|[Ann: 1 change]|track Keys', 'grouped by person, newest person first');
+await ev('document.querySelector(".hchanges .hcfilters input[type=checkbox]").click(); 1');
+await sleep(200);
+ok(await ev('document.querySelectorAll(".hchanges .hcgroup").length') === 0, 'the since filter off: a flat list again');
+await push({ topics: { hchanges: Object.assign({}, HCH, { v: 6 }) } });
 await ev('location.hash = "#history/versions"; 1');
 await sleep(400);
 ok(await visible('.hcrecap') && (await text('.hcrecap summary')).startsWith('Last session:') && (await text('.hcrecap summary')).includes('(as Bo saw it)'), 'the last session, folded: ' + await text('.hcrecap summary'));
@@ -230,6 +251,24 @@ ok(await until(() => histSent('mixes', { review: { make: 'mix1.wav' } })), 'Make
 await press('.hmixes', 'Open folder');
 await press('.hmixes', 'Look for comments');
 ok(await until(() => histSent('mixes', { review: { open: 'S - mix1.wav' } }) && histSent('mixes', { review: { check: 'S - mix1.wav' } })), 'Open folder and Look for comments');
+
+// ---- History > Versions: Restore this… names the version (the nav topic, in REAPER's docked view; rt-c7) ------------------------------------
+state = JSON.parse(JSON.stringify(STATE));
+state.topics.hchanges.versions = [{ file: 'v1.json', t: T(500), label: 'chorus', by: 'Bo' }, { file: 'v2.json', t: T(400), label: 'verse', by: 'James' }];
+await open(LOCAL + '?host=docked#history/changes', { reaper: true });
+ok(await ev('ssEnv.where') === 'reaper', 'in REAPER’s docked view');
+await push({ topics: { nav: { page: 'history', sub: 'versions', at: now(), id: 'nv1', version: 'v2.json', wake: true } } });
+ok(await routeIs('history/versions'), 'the nav shows History > Versions');
+const openRow = () => ev('(() => { const h = [...document.querySelectorAll(".hversions .hchead")].find((x) => x.getAttribute("aria-expanded") === "true"); return h ? h.textContent : ""; })()');
+ok((await openRow()).includes('verse'), 'and that version’s row is open: ' + await openRow());
+ok(await has('.hversions', 'Restore the whole project to here'), 'with its restores');
+await ev('document.querySelectorAll(".hversions .hchead")[1].click(); 1');
+await push({ topics: { nav: { page: 'history', sub: 'versions', at: now(), id: 'nv1', version: 'v2.json' }, hchanges: Object.assign({}, state.topics.hchanges, { v: 3 }) } });
+ok(await ev('[...document.querySelectorAll(".hversions .hchead")].every((x) => x.getAttribute("aria-expanded") === "false")'), 'the same nav again: not reopened');
+await push({ topics: { nav: { page: 'history', sub: 'versions', at: now() - 60, id: 'nv2', version: 'v1.json' } } });
+ok(await ev('[...document.querySelectorAll(".hversions .hchead")].every((x) => x.getAttribute("aria-expanded") === "false")'), 'an old nav: nothing opened');
+state = JSON.parse(JSON.stringify(STATE));
+await open(LOCAL + '#chat');
 
 // ---- Rooms: the count and the ticks -------------------------------------------------------------------------------------------------------
 await ev('ssTabs.go("session/rooms"); 1');
@@ -280,6 +319,7 @@ await press('.ckinds', 'All');
 ok(await visible('.cnoteform') && await ev('[...document.querySelectorAll(".cnoteform input, .cnoteform button")].every((x) => x.disabled)'), 'another device: the notes form disabled');
 ok((await text('.cnotesel')).includes('on the computer itself'), 'saying where to add them');
 ok(await ev('document.querySelectorAll(".clist.call .cgo").length') === 0 && await ev('[...document.querySelectorAll(".clist.call input[type=checkbox]")].every((b) => b.disabled)'), 'no Go, ticks disabled');
+ok((await text('.clist.call')).includes('arrow drawing (at 0:42.5)'), 'the drawings listed, with no Go');
 clear();
 await setSel('.conly', 'Bo');
 await sleep(300);

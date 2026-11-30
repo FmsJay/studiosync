@@ -222,7 +222,7 @@ do
   S.look(B)
   assert(bee_gone(S) == 0, "nothing goes out while it asks (was: 2 of 3 tracks deleted for everyone at once)")
   local q = claimask.big_pending(B.F.proj)
-  assert(q and q.text == "Delete 2 of the song's 3 tracks for everyone?" and told("Delete 2 of the song's 3 tracks"), "it asks: " .. tostring(q and q.text))
+  assert(q and q.text == "Delete 2 of the project's 3 tracks for everyone?" and told("Delete 2 of the project's 3 tracks"), "it asks: " .. tostring(q and q.text))
   S.look(B)
   assert(bee_gone(S) == 0 and S.names(B) == "Drums", "still waiting: held, not put back (" .. S.names(B) .. ")")
   assert(claimask.big_answer(B.F.proj, q.id, true), "the bar's Yes")

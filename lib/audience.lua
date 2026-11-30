@@ -24,7 +24,7 @@ audience.TAILNET_PORT = 8443               -- the secure phone link's port (lib/
 audience.KEY, audience.PUB_KEY = "audience links", "audience public"
 -- (one switch, "Public links", for public listening links and public guest links: rt-guestnet, James 2026-11-27)
 audience.WARNING = "Public links put a port of this computer on the open internet through Tailscale Funnel. Anyone with a public listening " ..
-  "link hears the session live (everything this computer hears, bandmates included) and the song's latest mix, and sees the song's name. " ..
+  "link hears the session live (everything this computer hears, bandmates included) and the project's latest mix, and sees the project's name. " ..
   "Anyone with a public guest link also joins the session from a browser: they hear it, the band hears them, and their takes go onto their " ..
   "own track. It serves nothing else (no files, chat, controls or studio pages), and only public links open it. This computer's address " ..
   "(<name>.ts.net) becomes public. It turns itself off after " .. audience.PUBLIC_HOURS .. " hours, and turning it off ends every public link and guest."

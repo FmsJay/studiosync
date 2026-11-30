@@ -146,7 +146,7 @@ function webnotes.model(proj, cfg, b)
   if pp then add({ kind = "print", id = "print", text = pp, buttons = { btn("ok", "OK", "Hide this. Every print problem is also in Health > Log."), btn("retry", "Try again", "Tries every print that failed again, now.") } }) end
   local okd, dn = pcall(function() return require("double").note() end)
   if okd and dn then
-    add({ kind = "double", id = dn.state, text = dn.label, more = dn.text, buttons = { dn.state == "recording" and btn("press", "Add it now", "On this computer, lossless; it goes into the song, lined up, when the jam stops.") or btn("press", "Hide") } })
+    add({ kind = "double", id = dn.state, text = dn.label, more = dn.text, buttons = { dn.state == "recording" and btn("press", "Add it now", "On this computer, lossless; it goes into the project, lined up, when the jam stops.") or btn("press", "Hide") } })
   end
   local okc, cn = pcall(copied, proj, cfg)
   if okc and cn then add(cn) end

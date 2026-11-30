@@ -69,7 +69,7 @@ def delete_on_page(ctx):
         # Yes
         ctx.do("d", f"LV.delete_tracks(P, {names(ctx, 'A', 'B')}) return LV.out(true)")
         t = wait_page(ctx, pg, "the delete ask", lambda: li_text(pg, "delete"))
-        ctx.check(t.startswith("Delete 2 of the song's 3 tracks for everyone? ("), f"the words: {t}")
+        ctx.check(t.startswith("Delete 2 of the project's 3 tracks for everyone? ("), f"the words: {t}")
         ctx.check(buttons(pg, "delete") == ["Yes", "No"], f"buttons: {buttons(pg, 'delete')}")
         till1 = int(pg.eval_on_selector("#asks li.localask .asktill", "e => e.textContent").replace(" s", ""))
         pg.wait_for_timeout(2200)

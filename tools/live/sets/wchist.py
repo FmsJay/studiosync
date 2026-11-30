@@ -1,5 +1,6 @@
 """rt-webchecks 1: History playback on a real REAPER (docs/rt/rt-history2.md checks 1-6) through the web History page (headless Chrome, fake
-devices, its sound muted; sets/_web.py). Listen renders the point in StudioSync's own hidden background REAPER (lib/bgrender.lua) and the
+devices, its sound muted; sets/_web.py). h5 and h6 are rt-c7's (docs/rt/rt-c7.md): Restore this… opens that version's row, and the tab
+"Open this point in REAPER" opens is closed from the page. Listen renders the point in StudioSync's own hidden background REAPER (lib/bgrender.lua) and the
 page plays it in the browser: "Play through REAPER" is unticked first, so nothing ever plays out of REAPER's output. The job's prep.lua and
 job.rpp are read while it renders (they're deleted after). Single computer: `--on l --song "WC Checks"`."""
 import json, pathlib, re, time
@@ -211,6 +212,101 @@ def listen_then(ctx):
         ctx.check(marks_then, f"the preview's markers aren't then's (WC then without WC now): TL {tl_names} (rt-c2: History's preview takes the marker objects then)")
 
 
+# ---- rt-c7 ---------------------------------------------------------------------------------------------------------------------------------
+PRE7 = """
+local band = LV.lib()
+local b = band.binding(P)
+local cfg = band.for_tab(band.settings(), b)
+local function docked() local id = reaper.NamedCommandLookup("_STUDIOSYNC_WEBUI_DOCK"); return id > 0 and reaper.GetToggleCommandState(id) == 1 end
+local function nav() return band.json_decode(reaper.GetExtState("BandSync", "web nav")) or {} end
+-- the tabs History's Open this point made (histhear.is_point), and whether one is in front
+local function points()
+  local o, i = { n = 0, front = false }, 0
+  while true do
+    local p, fn = reaper.EnumProjects(i)
+    if not p then break end
+    if require("histhear").is_point(fn) then o.n = o.n + 1; if p == reaper.EnumProjects(-1) then o.front = true end end
+    i = i + 1
+  end
+  return o
+end
+"""
+# A page that takes itself for REAPER's docked view (a stand-in WebView2 channel that goes nowhere): history.js opens a nav's version row only there
+DOCKED = "window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: () => {}, addEventListener: () => {} };"
+
+
+@scenario("h5 Restore this… on the Project page opens that version's row in History > Versions", "rt-c7 1 (rt-onepanel1 'left')", needs=("l",))
+def restore_row(ctx):
+    w = solo(ctx)
+    if not ctx.do(w, "return LV.out(reaper.StudioSync_WebUIDock ~= nil)"):
+        raise Skip(f"{NAMES[w]}'s extension has no docked web view")
+    was = ctx.do(w, PRE7 + "return LV.out(docked())")
+    if not was:
+        ctx.cleanups.append(lambda: ctx.do(w, "if reaper.StudioSync_WebUIDock then reaper.StudioSync_WebUIDock(0) end return LV.out(true)"))
+    vs = ctx.do(w, PRE7 + "local o = {} for i, v in ipairs(require('recall').list(cfg, b.song, b.room)) do if i <= 3 then o[i] = v.file end end return LV.out(o)")
+    if not vs:
+        raise Skip("the test song has no saved versions yet")
+    file = vs[-1]  # (not the newest: an open row that is the first one could be luck)
+    with page(ctx, w, "history/versions") as p:
+        p.pg.add_init_script(DOCKED)
+        p.pg.goto(p.base + "?host=docked#history/changes", wait_until="domcontentloaded", timeout=30000)
+        p.pg.wait_for_function("() => window.ssTabs && ssEnv.where === 'reaper'", timeout=30000)
+        # (exactly what the Project page's { restore = file } does in Live sync's dawview.action; nothing is restored)
+        said = ctx.do(w, PRE7 + f"return LV.out(require('dawview').action(P, cfg, b, {{ restore = {lua_str(file)} }}))")
+        ctx.note(f"dawview said: {said!r}")
+        ctx.wait("the nav names the version", lambda: (lambda x: isinstance(x, dict) and x.get("version") == file)(ctx.do(w, PRE7 + "return LV.out(nav())")), timeout=20, every=1)
+        n = p.wait("the nav topic on the page", "(f) => { const n = ssTabs.topics.nav; return n && n.version === f ? n : null; }", file, timeout=20)
+        ctx.check(n.get("page") == "history" and n.get("sub") == "versions", f"the nav: {n}")
+        p.wait("History > Versions shown", "() => ssTabs.route() === 'history/versions'", timeout=20)
+        row = p.wait("that version's row open", "() => { const h = [...document.querySelectorAll('.hversions .hchead')].find((x) => x.getAttribute('aria-expanded') === 'true');"
+                     " return h ? h.textContent : null; }", timeout=30)
+        label = ctx.do(w, PRE7 + f"for _, v in ipairs(require('recall').list(cfg, b.song, b.room)) do if v.file == {lua_str(file)} then return LV.out(v.label or v.file) end end return LV.out('')")
+        ctx.note(f"open row: {row!r}; the version's label: {label!r}")
+        ctx.check(label and label in row, f"the open row isn't {file} ({label!r}): {row!r}")
+        ctx.check(p.ev("() => [...document.querySelectorAll('.hversions .hcopts button')].some((b) => b.textContent === 'Restore the whole project to here')"),
+                  "the row's restores aren't shown under it")
+        ctx.check(ctx.do(w, PRE7 + "return LV.out(docked())"), "the docked view didn't open")
+        p.no_errors()
+
+
+@scenario("h6 Open this point in REAPER, then Close this tab from the page", "rt-c7 2 (rt-ui3 'left')", needs=("l",))
+def close_point(ctx):
+    w = solo(ctx)
+    # (whatever happens: no point tab left open, the song's tab back in front)
+    ctx.cleanups.append(lambda: ctx.do(w, PRE7 + """
+for _ = 1, 4 do
+  local p, fn = reaper.EnumProjects(-1)
+  if not require("histhear").is_point(fn) then break end
+  require("histhear").close_point()
+end
+if P then reaper.SelectProjectInstance(P) end
+return LV.out(points())"""))
+    ctx.check(ctx.do(w, PRE7 + "return LV.out(points().n)") == 0, "a point's tab is open already")
+    t_then, t_last = _story(ctx, w)
+    with page(ctx, w, "history/playback") as p:
+        no_reaper_play(p)
+        read_all(ctx, p, t_then + 2)
+        fs = frames(p)
+        before = [i for i, t in fs if t and t <= t_then]
+        ctx.check(before, "no frame before the tempo change")
+        go_point(p, before[-1])
+        p.pg.click(".hhopts button:has-text('Open this point in REAPER')")
+        ctx.wait("the point's tab in front", lambda: (ctx.do(w, PRE7 + "return LV.out(points())") or {}).get("front"), timeout=60, every=1)
+        ctx.check(ctx.do(w, PRE7 + "return LV.out(band.binding(reaper.EnumProjects(-1)) == nil)"), "the point's tab has a studio binding")
+        # Autostart answers now (no studio project in front): the Studio tab says what the tab is, with Close this tab and no Share
+        p.wait("the env topic says a point is in front", "() => { const e = ssTabs.topics.env; return e && e.front && e.front.point; }", timeout=30)
+        p.go("studio/overview")
+        bar = p.wait("Close this tab", "() => { const b = document.querySelector('.hshare'); return b && !b.hidden && b.querySelector('.hclosept') ? b.textContent : null; }", timeout=30)
+        ctx.note(f"the bar: {bar!r}")
+        ctx.check("point from History" in bar and "Share with" not in bar, f"the bar: {bar!r}")
+        p.pg.click(".hshare .hclosept")
+        ctx.wait("the point's tab closed", lambda: ctx.do(w, PRE7 + "return LV.out(points().n)") == 0, timeout=30, every=1)
+        st = ctx.do(w, PRE7 + "return LV.out({ front = reaper.EnumProjects(-1) == P, live = LV.live_running(P) })")
+        ctx.note(f"after Close: {st}")
+        ctx.check(st["live"], f"the song's Live sync stopped: {st}")
+        p.no_errors()
+
+
 @scenario("h4 Restore this point: the tempo map comes back; Undo", "rt-history2 4", needs=("l",))
 def restore_then(ctx):
     w = solo(ctx)
@@ -231,7 +327,7 @@ return LV.out(true)""")
         ctx.check(before, "no frame before the tempo change")
         go_point(p, before[-1])
         p.pg.click(".hhrestore summary")
-        p.pg.locator(".hhrestore label:has-text('The whole song') input").check()
+        p.pg.locator(".hhrestore label:has-text('The whole project') input").check()
         p.pg.click(".hhrestore button:has-text('Check what changes')")
         words = p.wait("the Restore's words", "() => { const a = document.querySelector('.hhask'); return a && !a.hidden ? a.querySelector('p').textContent : null; }", timeout=30)
         ctx.note(f"the page asks: {words[:300]!r}")

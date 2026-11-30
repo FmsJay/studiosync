@@ -235,7 +235,7 @@ function jb.send(root, tok, r, rec, now)
     reaper.SetExtState(band.SECTION, "join booted " .. tok.id, tostring(now), false)
     jobs[tok.id] = { root = root, song = song, channel = channel, peer = peer, device = r.device, made = rec.made, events = evs, media = media, ei = 1, mi = 1,
       at = reaper.time_precise() }
-    band.log(string.format("sent %s the studio and '%s' over the link (%d changes, %d media files)", r.name, tostring(song or "no song"), #evs, #media))
+    band.log(string.format("sent %s the studio and '%s' over the link (%d changes, %d media files)", r.name, tostring(song or "no project"), #evs, #media))
   end
   return true
 end
