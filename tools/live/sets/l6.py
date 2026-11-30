@@ -167,11 +167,13 @@ def unselect(ctx):
     ctx.do("d", "for i = 0, reaper.CountTracks(P) - 1 do reaper.SetTrackSelected(reaper.GetTrack(P, i), false) end return LV.out(true)")
 
 
-def test_track(ctx, short):
-    """The scenario's track at the top of the song, tall (its fader and name show), scrolled into view, nothing selected."""
-    add(ctx, "d", short, at=0)
-    ctx.do("d", f"""local t = LV.track(P, {lua_str(T(ctx, short))})
-reaper.SetMediaTrackInfo_Value(t, "I_HEIGHTOVERRIDE", 110); reaper.TrackList_AdjustWindows(false)
+def test_track(ctx, short, fill=0):
+    """The scenario's track at the top of the song, tall (its fader and name show), scrolled into view, nothing selected. fill: that many
+    more tall test tracks under it, so the arrange view has something to scroll (a song that fits its view doesn't move for the wheel)."""
+    add(ctx, "d", short, *[f"Fill{i}" for i in range(1, fill + 1)], at=0)
+    ctx.do("d", f"""for _, n in ipairs({{ {", ".join(lua_str(T(ctx, x)) for x in [short] + [f"Fill{i}" for i in range(1, fill + 1)])} }}) do
+  reaper.SetMediaTrackInfo_Value(LV.track(P, n), "I_HEIGHTOVERRIDE", 110) end
+reaper.TrackList_AdjustWindows(false)
 local tv = reaper.JS_Window_FindChildByID(reaper.GetMainHwnd(), 1000); reaper.JS_Window_SetScrollPos(tv, "v", 0)
 reaper.CSurf_OnScroll(0, -500); reaper.UpdateArrange()
 for i = 0, reaper.CountTracks(P) - 1 do reaper.SetTrackSelected(reaper.GetTrack(P, i), false) end
@@ -427,13 +429,14 @@ def s2(ctx):
 
 # ---- s3 ---------------------------------------------------------------------------------------------------------------------------------
 VIEW = """local tv = reaper.JS_Window_FindChildByID(reaper.GetMainHwnd(), 1000)
-local t0, t1 = reaper.GetSet_ArrangeView2(P, false, 0, 0, 0, 0); local _, pos = reaper.JS_Window_GetScrollInfo(tv, "v")
-return LV.out({ t0 = t0, t1 = t1, v = pos })"""
+local t0, t1 = reaper.GetSet_ArrangeView2(P, false, 0, 0, 0, 0); local _, pos, page, _, max = reaper.JS_Window_GetScrollInfo(tv, "v")
+local h = 0; for i = 0, reaper.CountTracks(P) - 1 do h = h + reaper.GetMediaTrackInfo_Value(reaper.GetTrack(P, i), "I_TCPH") end
+return LV.out({ t0 = t0, t1 = t1, v = pos, page = page, max = max, h = h })"""
 
 
 @scenario("s3 control: click, fader, wheel, keys", "rt-share 2nd 3", needs=("d", "l"))
 def s3(ctx):
-    test_track(ctx, "Ctl")
+    test_track(ctx, "Ctl", fill=8)
     mark = ctx.log_marks(["d"])
     view0 = ctx.do("d", VIEW)
     ctx.cleanups.append(lambda: ctx.do("d", f"""local tv = reaper.JS_Window_FindChildByID(reaper.GetMainHwnd(), 1000)
@@ -483,11 +486,19 @@ reaper.GetSet_ArrangeView2(P, true, 0, 0, {view0['t0']}, {view0['t1']}); reaper.
                        + ("(so input reaches the knob: REAPER's knob drag doesn't take the extension's absolute moves; see rt-l6.md)" if abs(w - 1) > 0.01
                           else "(input doesn't reach the knob at all)"))
         ctx.note(f"the laptop's fader drag ({how}): volume 1.0 -> {round(v, 3)}")
-        # wheel over the arrange view
+        # wheel over the arrange view: on this rig plain wheel is "View: Scroll vertically" (reaper-kb.ini KEY 255 248 989); a persona may map
+        # it to a zoom, so any move counts: the vertical scroll, the time shown, or the tracks' heights (vertical zoom)
         tv = g["tv"]
-        lmouse(L, pic_of(fr, (tv[0] + tv[2]) // 2, tv[1] + 40), "wheel", 300)
-        v1 = ctx.wait("the wheel to move the arrange view", lambda: (lambda r: r if (abs(r["t0"] - view0["t0"]) > 1e-6 or abs(r["t1"] - view0["t1"]) > 1e-6 or r["v"] != view0["v"]) else None)(ctx.do("d", VIEW)), timeout=5, every=0.5)
-        ctx.note(f"the laptop's wheel: arrange view {view0} -> {v1}")
+        w0 = ctx.do("d", VIEW)
+        ctx.check(w0["max"] - w0["page"] > 20, f"the arrange view has nothing to scroll (page {w0['page']}, max {w0['max']}): the set's filler tracks didn't take")
+        moved = lambda r: (abs(r["t0"] - w0["t0"]) > 1e-6 or abs(r["t1"] - w0["t1"]) > 1e-6 or r["v"] != w0["v"] or r["h"] != w0["h"])
+        lmouse(L, pic_of(fr, (tv[0] + tv[2]) // 2, (tv[1] + tv[3]) // 2), "wheel", 300)
+        v1 = ctx.wait("the wheel to move the arrange view", lambda: (lambda r: r if moved(r) else None)(ctx.do("d", VIEW)), timeout=5, every=0.5)
+        ctx.note(f"the laptop's wheel (3 notches down): arrange view {w0} -> {v1}")
+        ctx.do("d", f"""local tv = reaper.JS_Window_FindChildByID(reaper.GetMainHwnd(), 1000)
+reaper.GetSet_ArrangeView2(P, true, 0, 0, {w0['t0']}, {w0['t1']}); reaper.JS_Window_SetScrollPos(tv, "v", 0); reaper.CSurf_OnScroll(0, -500)
+reaper.UpdateArrange(); return LV.out(true)""")  # (back to the top: the track's name is typed on next)
+        sleep(0.5)
         # keys: double-click the name, End, z9, Enter
         g = geo(ctx, "Ctl")
         name_at = spot(g, "tcp.label", "tcp.name") or name_at

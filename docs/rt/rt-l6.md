@@ -133,3 +133,20 @@ leaves the menu. The set now:
   window and windows it owns);
 - closes the chain;
 - then tries the Alt combinations on REAPER's main window, and ends with an Escape to leave the menu bar.
+
+## Fourth run (orchestrator, 0.67.7): s5 passes; s3's wheel check was wrong
+
+- **s5 passed:** Escape into REAPER's Add FX window, and Alt+Tab, Alt+Esc and Alt+F4 doing nothing.
+- **s3:** the activation click, then the selecting click, both worked, and the drag up from the knob's middle took the volume from 1.0 to
+  31.623. Knob drags need no extension change.
+- **s3's wheel check expected a move that couldn't happen, so the set was wrong, not the product.** On this rig plain mousewheel over the
+  arrange view is "View: Scroll vertically" (reaper-kb.ini `KEY 255 248 989 0`; mouse modifiers don't touch the wheel), and LV Checks with
+  the one test track fits its view. The scroll info read page 584 of max 584: nothing to scroll, so the arrange view rightly didn't move.
+- **The extension's wheel path is fine.** `remotectl.cpp` `input()` moves the pointer to the point first, only if REAPER's own window is
+  under it, then sends `MOUSEEVENTF_WHEEL` with `rc_wheel`: the browser's 300 px down becomes -360, three notches down, capped at 10
+  notches.
+- **Fix:**
+  - s3 now adds 8 filler test tracks, 110 px each, under its track, and checks the view really has room to scroll before the wheel.
+  - The wheel goes over the middle of the arrange view.
+  - Any move counts, since a persona may map the wheel to a zoom: the vertical scroll, the time shown, or the tracks' total height.
+  - The view goes back to the top before the keys step.
