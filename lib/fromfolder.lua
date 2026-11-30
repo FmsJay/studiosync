@@ -142,11 +142,15 @@ end
 -- said "older" for good (James's desktop and laptop: 1.0.5 against 1.0.6, 0.59.27). The loaded file is renamed, not overwritten (Windows
 -- holds it; a Mac's loaded dylib mustn't change under it), and the new one goes in beside it: REAPER loads it at its next start.
 -- -> true when it put one in.
-local ext_done, arch_seen = false, nil
+-- (every reason it gives up is said, once each: LinuxBox kept 1.0.39 for a week with nothing in its log. Its Autostart, the only caller, was
+-- off; files are opened by their real path, never a lowercased one, which a case-sensitive Linux disk wouldn't find. rt-linuxext)
+local ext_done, arch_seen, ext_said = false, nil, nil
+local function give_up(why) if ext_said ~= why then ext_said = why; band.log(why) end end
 function ff.extension_tick(dir)
   if ext_done then return end
   local have, want = reaper.GetExtState(band.SECTION, "menu extension"), require("tools").EXT_WANT
-  if have == "" or band.compare_versions(have, want) >= 0 then return end
+  if have == "" then return give_up("The menu extension isn't loaded in this REAPER, so " .. want .. " from " .. band.norm(dir) .. " isn't put in by itself: install it through ReaPack, or restart REAPER") end
+  if band.compare_versions(have, want) >= 0 then return end
   -- (Linux: REAPER says "Other" on an ARM computer too, so the machine's own word: Round 1 review, 0.59.45. Asked once: Round 2 review, 0.59.46)
   arch_seen = arch_seen or (band.LINUX and ((reaper.ExecProcess("/bin/uname -m", 3000) or ""):match("^0\n(%S+)") or "") or "")
   local arch = arch_seen
@@ -160,7 +164,8 @@ function ff.extension_tick(dir)
     if not ok then ext_done = true; band.log("The menu extension in " .. band.norm(dir) .. " wasn't put in: " .. tostring(why)); return end
   end
   local new = band.read(from)
-  if not new or #new < 10000 then return end
+  -- (not done: Syncthing may still be bringing it, so it's looked at again; said once)
+  if not new or #new < 10000 then return give_up("The menu extension " .. want .. " isn't put in yet: " .. from .. (new and " is too short to be one" or " can't be read") .. " (looked at again every few seconds)") end
   if band.read(to) == new then ext_done = true; return end -- (already in, waiting for REAPER's restart)
   -- (only the build this code wants, EXT_VERSION as the binary holds it: the realtime branch shipped a 1.0.6 Mac build beside a 1.0.11
   -- want, and the Mac's 1.0.10 was swapped for it at the next start. rt)
