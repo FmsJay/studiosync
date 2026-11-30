@@ -5,7 +5,7 @@
 // Frame: "SSD1", u16 studio, u16 path, u32 data (big-endian), the three, then HMAC-SHA256(key, all of that). Answer: one byte, 0 = kept.
 // 1.0.8 (docs/realtime-roadmap.md steps 1-2): the same frame with "SSM1" (a small message: path = its kind), "SSP1" (a ping for the shared
 // clock, answered with two times and a signature) and "SSS1" (a piece of a file that's still being written: a take streamed as it records).
-// Socket patterns as tools/ninjam-relay/njrelay.c. GPL-3.0-or-later.
+// Socket patterns first written for the NINJAM relay (removed in WP11, docs/rt/rt-wp11.md). GPL-3.0-or-later.
 #ifdef _WIN32
 #define NOMINMAX // (windows.h's min and max macros would hide std::min and std::max)
 #include <winsock2.h> // (before windows.h, which reaper_plugin.h brings: windows.h alone pulls the old winsock.h in)

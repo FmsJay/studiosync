@@ -209,7 +209,8 @@ function startup.find_exe(d, exists, subdirs)
   for _, p in ipairs(list) do if exists(p) then return p end end
   return nil
 end
-startup.HAND_OVER_WAIT = 20 -- seconds for a project to arrive; after that it's opened the ordinary way, and its box waits for someone
+startup.HAND_OVER_WAIT = 20 -- seconds for a project to arrive; after that it's handed over again, up to HAND_OVER_TRIES in all
+startup.HAND_OVER_TRIES = 2 -- (then a Mac leaves the tab closed: a plain open's box would wait for someone. rt-tidy)
 
 -- fn(...) with REAPER's load boxes answered where the extension can (Linux: StudioSync_AnswerLoadBoxes), as the Windows helper does: there
 -- was nothing to answer them, so a band song with a plug-in or file this computer lacks left REAPER at "(loading)" behind a Project Load
@@ -231,15 +232,26 @@ end
 
 -- The tabs one at a time, a pass at a time: REAPER opens a handed-over project between passes, so this can't wait in a loop.
 local function hand_over_tabs(tabs, first, open, finish)
-  local i, since = 0, nil
+  local i, since, tries, cmd = 0, nil, 0, nil
   local function front_is(path) return startup.same_path(select(2, reaper.EnumProjects(-1)) or "") == startup.same_path(path) end
   local function step()
     local t = tabs[i]
     if since then
       if not front_is(t.path) and reaper.time_precise() - since < startup.HAND_OVER_WAIT then return reaper.defer(step) end
-      if not front_is(t.path) then
+      if not front_is(t.path) and tries < startup.HAND_OVER_TRIES then -- (handed over again, never opened plainly first: rt-tidy)
+        tries, since = tries + 1, reaper.time_precise()
+        band.log("REAPER didn't take " .. t.path .. " yet: handing it over again")
+        reaper.ExecProcess(cmd, -1)
+        return reaper.defer(step)
+      end
+      if not front_is(t.path) and windows() then -- (only a test's by_hand_over: the Windows start has its helper)
         band.log("REAPER didn't take " .. t.path .. " quietly: opening it the ordinary way")
         startup.open_tab(t)
+      elseif not front_is(t.path) then
+        -- A Mac has nothing to answer the box a plain open can bring (StudioSync_AnswerLoadBoxes is Linux only), and it would hold every
+        -- script on a Mac nobody is at: the tab stays closed, its empty tab kept for the next one. (rt-tidy, docs/rt/rt-linuxstart.md)
+        band.log("REAPER didn't take " .. t.path .. " after " .. tries .. " hand-overs: left closed so no load box waits; open it from Projects")
+        first = first or select(2, reaper.EnumProjects(-1)) == ""
       end
       since = nil
       local here = reaper.EnumProjects(-1)
@@ -254,9 +266,9 @@ local function hand_over_tabs(tabs, first, open, finish)
     if t.band then
       -- (found once; none to hand it to, it opens the ordinary way now rather than after a 20 s wait. Round 1 review, 0.59.45)
       if startup.exe == nil then startup.exe = startup.reaper_exe(reaper.GetOS(), reaper.GetExePath()) or false end
-      local cmd = startup.exe and startup.hand_over(reaper.GetOS(), reaper.GetExePath(), t.path, not windows() and startup.exe or nil)
+      cmd = startup.exe and startup.hand_over(reaper.GetOS(), reaper.GetExePath(), t.path, not windows() and startup.exe or nil)
       if cmd then
-        since = reaper.time_precise()
+        since, tries = reaper.time_precise(), 1
         reaper.ExecProcess(cmd, -1)
         return reaper.defer(step)
       end
