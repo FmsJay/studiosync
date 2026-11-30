@@ -80,7 +80,7 @@ void dock_win_owner(void *hwnd, void *main, bool owned); // owned: kept in front
 struct reaper_plugin_info_t;
 void webui_dock_register(reaper_plugin_info_t *rec); // the action, its menu item, reaper.StudioSync_WebUIDock
 void webui_dock_shutdown();                          // the windows closed (unload, REAPER's exit)
-// The toolbar button (reaper_menu.cpp's "StudioSync" action) when the web view is the UI (ExtState BandSync "ui" = "web"): opens the view
+// The toolbar button (reaper_menu.cpp's "StudioSync" action) when the web view is the UI (unless ExtState BandSync "ui" = "panel"): opens the view
 // where it was, or brings it back from the strip or button; pressed again it shrinks to the strip (or the button, when that's the rule).
 bool webui_dock_is_ui();
 void webui_dock_button();

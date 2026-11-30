@@ -97,7 +97,7 @@ for i, p in pairs(PAGES) do
   assert(webenv.nav_model(ext[band.SECTION .. "/web nav"]), "a nav the web view takes")
   assert(#dock_calls == 1 and dock_calls[1] == 1 and #msgs == 0, "the docked view opened, no box")
 end
-assert(#fields(menus[1]) == 12 and fields(menus[1])[1]:find("^#"), "a greyed title and eleven pages")
+assert(#fields(menus[1]) == 13 and fields(menus[1])[1]:find("^#") and fields(menus[1])[13] == "Classic panel", "a greyed title, eleven pages and the Classic panel (rt-ui11)")
 ext[band.SECTION .. "/web nav"] = nil
 run("Open page", 0)
 assert(nav() == nil and #msgs == 0, "nothing picked: nothing opened")

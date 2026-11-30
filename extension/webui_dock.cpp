@@ -1079,7 +1079,7 @@ static void on_ask(Win &w, int ask)
 {
   if (ask == DOCK_WIN_NONE) {
     tell(w);
-    if (w.pending) { const int p = w.pending; w.pending = 0; set_mode(w, p, true); }
+    if (w.pending) { const int p = w.pending; w.pending = 0; set_mode(w, p, p != DOCK_WIN_STRIP); } // (the strip doesn't take the focus)
   } else if (ask == DOCK_WIN_FULL) {
     if (w.moved && GetTickCount() - w.moved_at < 500) tell(w); // (the click that ends a drag: it stays the strip or the button)
     else set_mode(w, DOCK_WIN_FULL, true);
@@ -1223,13 +1223,15 @@ static int translate(MSG *msg, accelerator_register_t *)
 }
 static accelerator_register_t g_keys = { translate, true, nullptr };
 
-// The main window. mode 1 open (or bring forward, back from the strip or button), 0 close, -1 toggle. -> 1 open, 0 closed, -1 can't here
-// (g_err says why; the browser instead).
+// The main window. mode 1 open (or bring forward, back from the strip or button), 2 open as the strip (left as it is when it's open already:
+// Autostart's opens, rt-ui11), 0 close, -1 toggle. -> 1 open, 0 closed, -1 can't here (g_err says why; the browser instead).
 static int show(int mode)
 {
   Win &w = g_main;
   if (mode < 0) mode = w.h && IsWindowVisible(w.h) ? 0 : 1; // (open but behind another docker tab: brought forward, as SWS's do)
   if (mode == 0) { close_window(w); return 0; }
+  const bool strip = mode == 2;
+  if (strip && w.h) return 1;
   if (w.h) {
     if (w.mode == DOCK_WIN_STRIP || w.mode == DOCK_WIN_BUTTON) set_mode(w, DOCK_WIN_FULL, true);
     else if (w.docked) R.DockWindowActivate(w.h);
@@ -1256,6 +1258,7 @@ static int show(int mode)
   }
   failed("");
   if (full_screen) w.pending = DOCK_WIN_FULLSCREEN; // (once the page is there)
+  else if (strip && !w.docked && dock_win_can()) w.pending = DOCK_WIN_STRIP; // (a docked view stays in its docker: no strip there)
   if (w.docked) {
     R.DockWindowAddEx(w.h, w.title.c_str(), w.ident.c_str(), true); // (REAPER remembers the docker and the place by IDENT, in reaper.ini)
     R.DockWindowActivate(w.h);
@@ -1299,7 +1302,7 @@ static void on_menu(const char *id, HMENU menu, int flag)
   InsertMenuItem(menu, at, TRUE, &mi);
 }
 
-bool webui_dock_is_ui() { return R.GetExtState && !strcmp(get("ui"), "web"); }
+bool webui_dock_is_ui() { return R.GetExtState && strcmp(get("ui"), "panel") != 0; } // (the web view by default; "panel": the Classic panel. rt-ui11)
 void webui_dock_button()
 {
   Win &w = g_main;
@@ -1339,8 +1342,9 @@ void webui_dock_register(reaper_plugin_info_t *rec)
   rec->Register("atexit", (void *)webui_dock_shutdown); // (REAPER quitting: the windows and their views go while REAPER is all there)
   rec->Register("API_StudioSync_WebUIDock", (void *)api_dock);
   rec->Register("APIdef_StudioSync_WebUIDock", (void *)"int\0int\0mode\0"
-    "StudioSync's web UI in a REAPER window that docks: mode 1 opens it (or brings it forward, back from the strip or the button), 0 closes "
-    "it, -1 toggles. Returns 1 open, 0 closed, -1 when it can't here (no WebKitGTK on Linux, no WebView2 runtime, the web UI not started; "
+    "StudioSync's web UI in a REAPER window that docks: mode 1 opens it (or brings it forward, back from the strip or the button), 2 opens "
+    "it as the strip (left as it is when it's open), 0 closes it, -1 toggles. Returns 1 open, 0 closed, -1 when it can't here (no WebKitGTK "
+    "on Linux, no WebView2 runtime, the web UI not started; "
     "ExtState BandSync \"web ui dock error\" says why): open the browser instead.");
   rec->Register("APIvararg_StudioSync_WebUIDock", (void *)va_dock);
 }

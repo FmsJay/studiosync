@@ -103,6 +103,22 @@ function webenv.nav_request(page, sub, wake)
   reaper.SetExtState(band.SECTION, "web nav", band.json_encode(t), false)
   return true
 end
+-- StudioSync's window at page/sub: the nav, then the docked view (mode: StudioSync_WebUIDock's, 1 open or bring back, 2 open as the strip).
+-- -> true; or false, why (the dock's own words) and the server's port (nil while it isn't up) where it can't open here. (rt-ui11)
+function webenv.show(page, sub, wake, mode)
+  webenv.nav_request(page, sub, wake)
+  if not reaper.StudioSync_WebUIDock then return false end
+  if reaper.StudioSync_WebUIDock(mode or 1) >= 0 then return true end
+  local why = reaper.GetExtState(band.SECTION, "web ui dock error")
+  return false, why ~= "" and why or nil, require("webui").status().port
+end
+-- Where the window can't open: why, and the same page in the browser (this computer's own address only). (rt-native, shared by rt-ui11)
+function webenv.offer_browser(page, sub, why, port)
+  if not port then return band.msg(why or "StudioSync's window couldn't open here. Restart REAPER and try again.") end
+  if reaper.MB((why or "StudioSync's window couldn't open here.") .. "\n\nOpen this page in your browser instead?", "StudioSync", 4) == 6 then
+    band.open_url(require("webui").local_url(port) .. "#" .. webenv.route(page, sub))
+  end
+end
 -- s: the "web nav" ExtState. -> the nav topic, or nil when there's none or it isn't one. Pure.
 function webenv.nav_model(s)
   local t = type(s) == "string" and s ~= "" and band.json_decode(s)

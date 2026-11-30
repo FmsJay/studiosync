@@ -21,6 +21,7 @@ local PAGES = {
   { "AI", "ai" },
   { "Health", "health" },
   { "Settings", "settings" },
+  { "Classic panel", "panel" }, -- (the old panel, kept one release after the switch: rt-ui11, decision D3)
 }
 
 local labels = {}
@@ -29,6 +30,7 @@ local got = band.pick(labels)
 local pick
 for _, p in ipairs(PAGES) do if got and p[1] == got and p[2] then pick = p end end
 if not pick then return end -- (Esc, or a click away from the menu)
+if pick[2] == "panel" then return require("uiopen").panel(dir) end
 
 local cfg = band.settings()
 if not cfg then return end
@@ -38,12 +40,5 @@ if not reaper.StudioSync_WebUIDock then
     or "StudioSync's extension here is too old to open StudioSync's window. Restart REAPER; if it's still too old, run StudioSync's installer again.")
 end
 webui.start(cfg) -- (the window's server with this studio; the extension starts it by itself otherwise, for this computer only)
-webenv.nav_request(pick[2], pick[3], true)
-if reaper.StudioSync_WebUIDock(1) >= 0 then return end
--- the window couldn't open here (no WebView2 / WebKitGTK, StudioSync not started yet): why, and the same page in the browser
-local why = reaper.GetExtState(band.SECTION, "web ui dock error")
-local port = webui.status().port
-if not port then return band.msg(why ~= "" and why or "StudioSync's window couldn't open here. Restart REAPER and try again.") end
-if reaper.MB((why ~= "" and why or "StudioSync's window couldn't open here.") .. "\n\nOpen this page in your browser instead?", "StudioSync", 4) == 6 then
-  band.open_url(webui.local_url(port) .. "#" .. webenv.route(pick[2], pick[3]))
-end
+local ok, why, port = webenv.show(pick[2], pick[3], true)
+if not ok then webenv.offer_browser(pick[2], pick[3], why, port) end -- (no WebView2 / WebKitGTK, StudioSync not started yet: why, and the browser)

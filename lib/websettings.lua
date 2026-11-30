@@ -78,12 +78,20 @@ websettings.ROWS = {
   { id = "lock", sec = "computer", grp = "Window", kind = "bool", label = "Lock the strip and button where they are",
     get = function() return ext("web ui lock") == "1" end,
     set = function(_, v) put("web ui lock", v and "1" or ""); return v and "the strip and button stay where they are" or "the strip and button can be dragged again" end },
-  { id = "ui_web", sec = "computer", grp = "Window", kind = "bool", label = "REAPER's StudioSync button opens this view (not the panel)",
-    help = "The panel stays as it is otherwise (Classic panel until the band test).",
-    get = function() return ext("ui") == "web" end,
+  -- (the web view is the UI by default since the switch, rt-ui11: only an explicit "panel" keeps the Classic panel. lib/uiopen.lua)
+  { id = "ui_web", sec = "computer", grp = "Window", kind = "bool", label = "StudioSync opens in this window (off: the Classic panel)",
+    help = "REAPER's StudioSync button, and opening a session, show this window. The Classic panel stays for now, then goes.",
+    get = function() return ext("ui") ~= "panel" end,
     set = function(_, v)
-      if v then put("ui", "web") else reaper.DeleteExtState(band.SECTION, "ui", true) end
-      return v and "the StudioSync toolbar button opens the web view" or "the StudioSync toolbar button opens the panel again"
+      put("ui", v and "web" or "panel")
+      return v and "StudioSync opens in its window (the toolbar button and opening a session)" or "StudioSync opens the Classic panel again (the toolbar button and opening a session)"
+    end },
+  { id = "classic_panel", sec = "computer", grp = "Window", kind = "button", label = "Open the Classic panel",
+    help = "The old StudioSync panel, beside this window. It stays for now, then goes.",
+    get = function() return false end,
+    set = function()
+      if require("uiopen").panel(DIR) then return "the Classic panel opened" end
+      return nil, "the Classic panel isn't installed here"
     end },
   { id = "toolbar_button", sec = "computer", grp = "Window", kind = "bool", label = "StudioSync button on REAPER's toolbar",
     get = function() return require("tools").toolbar_button() end,
@@ -150,12 +158,12 @@ websettings.ROWS = {
       local listed, out = band.sync_actions(DIR)
       return string.format("the Actions list has %d StudioSync action(s) now%s", listed or 0, (out or 0) > 0 and (" (" .. out .. " taken out)") or "")
     end },
-  { id = "show_advanced", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show advanced controls (the panel)",
+  { id = "show_advanced", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show advanced controls (the Classic panel)",
     get = function() return ext("show advanced") == "1" end,
-    set = function(_, v) put("show advanced", v and "1" or "0"); return v and "the panel shows advanced controls" or "the panel hides advanced controls" end },
-  { id = "show_play", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show the Play/Jam tab (Follow, the panel)",
+    set = function(_, v) put("show advanced", v and "1" or "0"); return v and "the Classic panel shows advanced controls" or "the Classic panel hides advanced controls" end },
+  { id = "show_play", sec = "advanced", grp = "Advanced", kind = "bool", label = "Show the Play/Jam tab (Follow, the Classic panel)",
     get = function() return ext("show play") == "1" end,
-    set = function(_, v) put("show play", v and "1" or ""); return v and "the panel shows Play/Jam" or "the panel hides Play/Jam" end },
+    set = function(_, v) put("show play", v and "1" or ""); return v and "the Classic panel shows Play/Jam" or "the Classic panel hides Play/Jam" end },
   { id = "debug_report", sec = "advanced", grp = "Debug", kind = "button", label = "Save a debug report now",
     help = "This computer's report, log and errors into the studio's _debug folder.",
     get = function() return false end,

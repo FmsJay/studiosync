@@ -16,7 +16,7 @@ local live = {}
 -- Where things are in the panel, for the messages that send people there: written once, so a move can't leave a dozen directions
 -- pointing at the old place. (Round 1 review, 0.59.45)
 live.PLACES = {
-  sync_off = "the red Sync off button at the top of the panel",
+  sync_off = "the red Sync off button at the top of the Classic panel",
   health = "Settings > Health",
   setup_all = "Settings > Health > Set up everything I can",
   cant_hear = "Settings > Health > Can't hear each other?",

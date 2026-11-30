@@ -51,8 +51,12 @@ end
 
 if reaper.GetExtState(band.SECTION, "open panel at start") == "1" then -- (the installer's restart for ReaPersona's shortcuts: back in the panel. 0.58.64)
   reaper.DeleteExtState(band.SECTION, "open panel at start", true)
-  local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-  if id > 0 then reaper.defer(function() if reaper.GetToggleCommandState(id) ~= 1 then reaper.Main_OnCommand(id, 0) end end) end
+  -- (the web view by default, on the Studio page, once StudioSync's server is up: lib/uiopen.lua. The Classic panel where it's chosen. rt-ui11)
+  if require("uiopen").which() == "web" then require("uiopen").show("studio")
+  else
+    local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
+    if id > 0 then reaper.defer(function() if reaper.GetToggleCommandState(id) ~= 1 then reaper.Main_OnCommand(id, 0) end end) end
+  end
 end
 
 local REQUEST = band.home() .. "/install-request"
@@ -76,6 +80,8 @@ local function say_problem(words)
   if not words then return reaper.DeleteExtState(band.SECTION, "sync problem", false) end
   reaper.SetExtState(band.SECTION, "sync problem", words, false)
   band.log(words)
+  -- (the web view by default: its strip on Health, where the window isn't open; open, its strip and Health say it. rt-ui11)
+  if require("uiopen").which() == "web" then return require("uiopen").show("health", nil, true) end
   local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
   if not (beat and reaper.time_precise() - beat < 10) then
     reaper.SetExtState(band.SECTION, "panel minimized", "1", true)
@@ -151,6 +157,7 @@ local function loop_body()
   -- the toolbar button stopped a minimized panel: it opens again, full (Panel's atexit asks; 0.58.98). Looked at every pass: a click wants it now
   local tip = tonumber(reaper.GetExtState(band.SECTION, "tooltip until")) -- (the panel's closing words: taken away here, 0.58.99)
   if tip and reaper.time_precise() > tip then reaper.DeleteExtState(band.SECTION, "tooltip until", false); reaper.TrackCtl_SetToolTip("", 0, 0, true) end
+  -- ("panel reopen" is the Classic panel's own: only a running panel writes it, so it stays the panel whichever UI is chosen. rt-ui11)
   local reopen = tonumber(reaper.GetExtState(band.SECTION, "panel reopen"))
   if reopen then
     reaper.DeleteExtState(band.SECTION, "panel reopen", false)
@@ -263,6 +270,9 @@ local function loop_body()
       opened = true
     end
   end
+  -- (the web view by default, on Session, where it isn't open already: lib/uiopen.lua; the Classic panel where it's chosen. rt-ui11)
+  if opened and require("uiopen").which() == "web" then require("uiopen").show("session"); opened = false end
+  band.try("uiopen.tick", require("uiopen").tick) -- (an open still waiting for StudioSync's server, at REAPER's start)
   local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
   if opened and not (beat and reaper.time_precise() - beat < 10) then
     local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
@@ -334,7 +344,7 @@ local function loop_body()
         band.start_live(dir)
         reaper.DeleteExtState(band.SECTION, "live start for", false)
       elseif proj == front and n.n >= 3 then
-        problem = problem or "Live sync stopped in this project and wouldn't start again: your changes aren't going out. Click the red Sync off button at the top of the panel."
+        problem = problem or "Live sync stopped in this project and wouldn't start again: your changes aren't going out. Click the red Sync off button at the top of the Classic panel."
       end
     end
   end

@@ -69,7 +69,7 @@ def open_page(ctx):
         r = lv(ctx, w, f'local m, err = menu_run("StudioSync - Open page.lua", {idx}) return LV.out({{ ran = true, menu = m, err = err }})')
         ctx.check(r.get("menu") and not r.get("err"), f"Open page ran: {r}")
         items = r["menu"].split("|")
-        ctx.check(len(items) == 12 and items[idx - 1] == label, f"item {idx} is {label}: {items}")
+        ctx.check(len(items) == 13 and items[idx - 1] == label, f"item {idx} is {label}: {items}")  # (13: the Classic panel last, rt-ui11)
         on_page(ctx, w, page, sub)
     ctx.note("Open page: Chat and History > Versions opened in the docked view")
 

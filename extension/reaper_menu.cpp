@@ -54,6 +54,13 @@ static int g_warn = -1;
 static bool warn_now() { const char *v = GetExtState(SECTION, "sync problem"); return v && *v; }
 #endif
 static gaccel_register_t g_accel = { { 0, 0, 0 }, nullptr };
+#ifndef REAPERSONA
+// "StudioSync: Classic panel": the ImGui panel, kept for one release after the web view became the UI (rt-ui11, decision D3 of
+// docs/rt/rt-parity.md): its own action, and Extensions > "StudioSync: Classic panel" under StudioSync's. Goes with the panel (WP11).
+static const char *CLASSIC_CMD = "STUDIOSYNC_CLASSIC_PANEL", *CLASSIC_DESC = "StudioSync: Classic panel";
+static int g_classic = 0;
+static gaccel_register_t g_classic_accel = { { 0, 0, 0 }, nullptr };
+#endif
 
 // The script's action: an entry in the main section named "<anything>: <SCRIPT>" ("Script: ..." from ReaPack, "Custom: ..." otherwise). -> 0 if none.
 static int find_target()
@@ -84,15 +91,9 @@ static void note_play_skip()
 }
 #endif
 
-static bool on_command(int command, int flag)
+// The tool's script (StudioSync's Classic panel), or what to do when it isn't installed.
+static void run_target()
 {
-#ifndef REAPERSONA
-  if (command == PLAY_SKIP_SEL) note_play_skip(); // (not ours: REAPER runs it as ever)
-#endif
-  if (!command || command != g_cmd) return false;
-#ifndef REAPERSONA
-  if (webui_dock_is_ui()) { webui_dock_button(); return true; } // (the web view is the UI, ExtState "ui" = "web": its window, not the panel. rt-ui8)
-#endif
   if (!g_target) g_target = find_target(); // (once found it stays: a script keeps its command id for the session)
   if (g_target) Main_OnCommand(g_target, 0);
   else {
@@ -101,11 +102,28 @@ static bool on_command(int command, int flag)
              "Extensions > ReaPack > Synchronize packages, then try again.", NAME, SCRIPT);
     ShowMessageBox(msg, NAME, 0);
   }
+}
+
+static bool on_command(int command, int flag)
+{
+#ifndef REAPERSONA
+  if (command == PLAY_SKIP_SEL) note_play_skip(); // (not ours: REAPER runs it as ever)
+  if (command && command == g_classic) { run_target(); return true; } // (the Classic panel, whichever UI is chosen. rt-ui11)
+#endif
+  if (!command || command != g_cmd) return false;
+#ifndef REAPERSONA
+  // (the web view is the UI unless ExtState "ui" = "panel": its window, not the panel. rt-ui8; the default since rt-ui11)
+  if (webui_dock_is_ui()) { webui_dock_button(); return true; }
+#endif
+  run_target();
   return true;
 }
 
 static int on_toggle(int command)
 {
+#ifndef REAPERSONA
+  if (command && command == g_classic) return g_target && GetToggleCommandState(g_target) == 1 ? 1 : 0;
+#endif
   if (command != g_cmd) return -1;
 #ifndef REAPERSONA
   if (webui_dock_is_ui()) return webui_dock_lit(); // (lit while the web view is open, in any shape. rt-ui8)
@@ -129,7 +147,7 @@ static bool after_ours_or_line(HMENU menu)
   return (mi.fType & MFT_SEPARATOR) || !strcmp(text, "StudioSync") || !strcmp(text, "ReaPersona");
 }
 
-static void add_item(HMENU menu, bool separator)
+static void add_item(HMENU menu, bool separator, const char *label = NAME, int id = g_cmd)
 {
   MENUITEMINFO mi = {};
   mi.cbSize = sizeof(mi);
@@ -140,8 +158,8 @@ static void add_item(HMENU menu, bool separator)
   }
   mi.fMask = MIIM_TYPE | MIIM_ID;
   mi.fType = MFT_STRING;
-  mi.dwTypeData = (char *)NAME;
-  mi.wID = g_cmd;
+  mi.dwTypeData = (char *)label;
+  mi.wID = id;
   InsertMenuItem(menu, GetMenuItemCount(menu), TRUE, &mi);
 }
 
@@ -155,7 +173,12 @@ static bool toolbar_wanted()
 static void on_menu(const char *id, HMENU menu, int flag)
 {
   if (flag != 0 || !g_cmd || !id || !menu) return;
-  if (!strcmp(id, "Main extensions")) add_item(menu, false);
+  if (!strcmp(id, "Main extensions")) {
+    add_item(menu, false);
+#ifndef REAPERSONA
+    if (g_classic) add_item(menu, false, CLASSIC_DESC, g_classic); // (rt-ui11)
+#endif
+  }
   else if (!strcmp(id, "Main view")) add_item(menu, true);
 }
 
@@ -245,6 +268,10 @@ extern "C" REAPER_PLUGIN_DLL_EXPORT int REAPER_PLUGIN_ENTRYPOINT(REAPER_PLUGIN_H
   g_accel.desc = DESC;
   g_accel.accel.cmd = (WORD)g_cmd;
   rec->Register("gaccel", &g_accel);
+#ifndef REAPERSONA
+  g_classic = rec->Register("command_id", (void *)CLASSIC_CMD);
+  if (g_classic) { g_classic_accel.desc = CLASSIC_DESC; g_classic_accel.accel.cmd = (WORD)g_classic; rec->Register("gaccel", &g_classic_accel); }
+#endif
   rec->Register("hookcommand", (void *)on_command);
   rec->Register("toggleaction", (void *)on_toggle);
   rec->Register("hookcustommenu", (void *)on_menu);

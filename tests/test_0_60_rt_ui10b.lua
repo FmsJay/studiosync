@@ -127,6 +127,7 @@ assert(set("live_hub", 6) and G.live_hub == 6 and row("live_hub").value == 6, "l
 set("live_hub", 4)
 assert(G.live_hub == nil, "the default threshold is written as nothing, as the panel does")
 covered.live_hub, covered.debug_report, covered.public_links, covered.ablink = true, true, true, true
+covered.classic_panel = true -- (a button that opens the Classic panel: tests/test_0_60_rt_ui11.lua)
 for _, r in ipairs(ws.ROWS) do assert(covered[r.id] or r.wp == 6, "a row the round trip doesn't cover: " .. r.id) end -- (WP6's rows: tests/test_0_60_rt_settings2.lua)
 assert(set("debug_report", true) and said().text:match("_debug"), "Save a debug report now runs debugmode.write")
 
