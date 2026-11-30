@@ -54,9 +54,25 @@ def ours():
 
 
 def _observe():
-    last = time.time() - W.idle_s()
-    if last > _ours[0] + 3:
-        _user[0] = max(_user[0], last)
+    """Move _user[0] up to the last input that was someone else's. With the hook in (W.start_watch), whose an event was is its tag: the
+    extension's RC_MAGIC (what the laptop drives through the share, and what it lets go when control ends) and this set's L6_TAG are ours,
+    anything else (a hand, Synergy, RustDesk) isn't. Input the hook didn't see at all (Windows can keep an elevated window's input from a
+    hook) counts as someone else's unless this set had just injected. Without the hook: anything later than 3 s after our own last
+    injection. (The 11-30 run waited 30 min after s4's 3-minute path: the extension's key-up when control ended, RC_MAGIC, read as James.)"""
+    gl = W.last_input()
+    if W._hook["on"]:
+        f = W.seen["foreign"]
+        if gl > max(W.seen["any"], _ours[0]) + 1.5:
+            f = max(f, gl)
+        _user[0] = max(_user[0], f)
+    elif gl > _ours[0] + 3:
+        _user[0] = max(_user[0], gl)
+
+
+def _whose():
+    k = W.seen["kinds"]
+    return (f"hook {'in' if W._hook['on'] else 'NOT in (GetLastInputInfo only)'}; since it went in: {W.seen['n_ours']} events ours, "
+            f"{k.get('physical', 0)} physical and {k.get('injected', 0)} injected by other programs")
 
 
 def gate(ctx, what):
@@ -66,22 +82,24 @@ def gate(ctx, what):
         raise Skip(_stopped[0])
     if os.environ.get("L6_NO_INJECT"):
         raise Skip(f"stopped before '{what}' (L6_NO_INJECT: the run checks only what needs no input on the desktop)")
-    t0, said = time.time(), False
+    if not W._hook["on"] and not W.start_watch():
+        ctx.note("the input hook didn't go in: telling ours from James's by injection times only")
+    t0, said, told = time.time(), False, 0
     while True:
         _observe()
         idle = time.time() - _user[0]
         synergy = W.title(W.foreground()) == "SynergyDesk"
         if idle >= IDLE_NEED and not synergy:
             if said:
-                ctx.note(f"{what}: went ahead after waiting {round(time.time() - t0)} s")
+                ctx.note(f"{what}: went ahead after waiting {round(time.time() - t0)} s ({_whose()})")
             return
         if time.time() - t0 > ACTIVE_MAX:
             _stopped[0] = (f"James was using the desktop (or its mouse was on another computer through Synergy) for {ACTIVE_MAX // 60} min: "
-                           "the set stopped injecting, as his OK says")
+                           f"the set stopped injecting, as his OK says ({_whose()})")
             raise Skip(_stopped[0])
-        if not said:
-            ctx.note(f"{what}: waiting: last input not ours {round(idle)} s ago" + (", the mouse is on another computer (Synergy)" if synergy else ""))
-            said = True
+        if not said or time.time() - told > 300:
+            ctx.note(f"{what}: waiting: last input not ours {round(idle)} s ago" + (", the mouse is on another computer (Synergy)" if synergy else "") + f" ({_whose()})")
+            said, told = True, time.time()
         time.sleep(15)
 
 
@@ -180,12 +198,20 @@ navigator.mediaDevices.getDisplayMedia = async (c) => {
 NOSLEEP = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"]
 
 
+def _closed():
+    """The pages closed: a share still on ends by its lease within 3 s, and anything the laptop held is let go then (the extension's
+    injection, ours)."""
+    time.sleep(3.5)
+    ours()
+
+
 @contextlib.contextmanager
 def two_pages(ctx, route="studio/overview"):
     """{d: Page, l: Page} on each computer's own web UI, the Video section open, share sound off; the desktop's screen stubbed."""
     from playwright.sync_api import sync_playwright
     with contextlib.ExitStack() as st:
         bases = {w: st.enter_context(reach(w)) for w in ("d", WATCHER)}
+        st.callback(_closed)  # (last in, first out: this runs after the browser below has closed)
         pw = st.enter_context(sync_playwright())
         b = pw.chromium.launch(headless=True, args=CHROME_ARGS + NOSLEEP, channel="chrome")
         st.callback(b.close)
@@ -240,6 +266,7 @@ def stop_share(ctx, D, L):
     if D.ev(HAS, ["#sharebar", "Stop"]) == "ok":
         press(D, "#sharebar", "Stop")
     L.wait("the laptop's watching to end", "() => ![...ssCallTest.state().sessions.values()].some((s) => s.kind === 'screen' && s.role === 'callee')", timeout=30)
+    ours()
 
 
 def reaper_share(ctx):
@@ -248,7 +275,9 @@ def reaper_share(ctx):
 
 
 def wait_status(ctx, what, fn, timeout=15):
-    return ctx.wait(what, lambda: (lambda s: s if fn(s) else None)(status(ctx)), timeout=timeout, every=0.5)
+    r = ctx.wait(what, lambda: (lambda s: s if fn(s) else None)(status(ctx)), timeout=timeout, every=0.5)
+    ours()  # (control ending lets go of what the laptop held: the extension's key-ups are ours, within half a second of this)
+    return r
 
 
 def pic_of(fr, sx, sy):
@@ -382,10 +411,10 @@ reaper.GetSet_ArrangeView2(P, true, 0, 0, {view0['t0']}, {view0['t1']}); reaper.
         raise_reaper(ctx)
         sleep(0.5)
         g = geo(ctx, "Ctl")
-        name_at, vol_at = spot(g, "tcp.name"), spot(g, "tcp.volume")
-        blank = spot(g, "tcp") or name_at
+        name_at, vol_at = spot(g, "tcp.label", "tcp.name"), spot(g, "tcp.volume")
+        blank = spot(g, "tcp")
         ctx.note(f"the track's row: {[(p[0], p[1], p[2]) for p in g['pts']][:24]}")
-        ctx.check(blank and vol_at and name_at, f"couldn't find the track's TCP, name and volume in REAPER (covered?): {g['pts'][:12]}")
+        ctx.check(blank and vol_at and name_at, f"the track's row lacks a blank TCP, its label or its volume (tcp, tcp.label, tcp.volume): {sorted({p[2] for p in g['pts']})}")
         for p in (blank, vol_at, name_at):
             ctx.check(W.root_at(*p) == main_hwnd(ctx), f"REAPER isn't on top at {p}: {W.title(W.root_at(*p))}")
         # before Allow: a click does nothing
@@ -409,7 +438,7 @@ reaper.GetSet_ArrangeView2(P, true, 0, 0, {view0['t0']}, {view0['t1']}); reaper.
         ctx.note(f"the laptop's wheel: arrange view {view0} -> {v1}")
         # keys: double-click the name, End, z9, Enter
         g = geo(ctx, "Ctl")
-        name_at = spot(g, "tcp.name") or name_at
+        name_at = spot(g, "tcp.label", "tcp.name") or name_at
         lmouse(L, pic_of(fr, *name_at), "dbl")
         sleep(0.6)
         for k in ("End", "z", "9", "Enter"):
@@ -453,7 +482,7 @@ def s4(ctx):
             if g is None:
                 sleep(0.5)
                 g = geo(ctx, "Back")
-                blank = spot(g, "tcp") or spot(g, "tcp.name")
+                blank = spot(g, "tcp") or spot(g, "tcp.label", "tcp.name")
                 ctx.check(blank, f"no TCP found for the track: {g['pts'][:10]}")
             st = ask_allow(ctx, D, L, "page")
             lmouse(L, pic_of(fr, *blank))  # (REAPER in front: keys go only to it)
@@ -533,7 +562,7 @@ def s5(ctx):
         h = raise_reaper(ctx)
         sleep(0.5)
         g = geo(ctx, "Ref")
-        blank, fxb = spot(g, "tcp") or spot(g, "tcp.name"), spot(g, "tcp.fx")
+        blank, fxb = spot(g, "tcp") or spot(g, "tcp.label", "tcp.name"), spot(g, "tcp.fx")
         ctx.check(blank and fxb, f"no TCP / FX button found: {g['pts'][:14]}")
         ask_allow(ctx, D, L, "page")
         # a window over REAPER: the click lands nowhere

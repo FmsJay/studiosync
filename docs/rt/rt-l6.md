@@ -68,3 +68,33 @@ Notes for that run:
 
 None new beyond rt-share's list. The run confirmed that the extension's shape check really is the only thing telling "REAPER's window" from
 another window of the same size (rt-share "Not done / limits").
+
+## Second run (orchestrator, 11:59, James's OK to run now) and fixes
+
+`tools/live/reports/l6-20261130-115923.json`:
+- **s1, s2 and s8 passed.** In s2 the arrow sat at 0.3003, 0.3997 for the pointer at 0.3, 0.4 of REAPER, and at 0.7201, 0.6003 for 0.72,
+  0.6. It went off REAPER's window and hid after resting.
+- **s4 passed six of its eight paths**, each with Shift held on the laptop and let go on the desktop, and a click after doing nothing:
+
+  | Path | Took | Why |
+  |---|---|---|
+  | own mouse | 3.3 s | "you moved your mouse" |
+  | Ctrl+Alt+Esc | 0.4 s | "you pressed Ctrl+Alt+Esc" |
+  | Take back | 0.2 s | "you took control back" |
+  | RemoteControlStop | 0.3 s | "you took control back" |
+  | Stop controlling | 0.2 s | "you took control back" |
+  | 3 minutes idle | 180.1 s | "no input from them for a while" |
+- **s3 failed in the set, not the product.** This TCP layout names the track's name field `tcp.label`, not `tcp.name`, so the search found no
+  name. Fixed: `tcp.label` or `tcp.name`.
+- **s4's lease path and s5-s7 never started.** The gate then waited 30 minutes ("last input not ours 2 s ago"). One cause is certain. When
+  the 3-minute idle ended control, the extension let go of the laptop's held Shift, a key-up it injects itself (tagged `RC_MAGIC`). The set
+  hadn't injected anything for 180 s, so it counted that as James. Whether later input during the wait was his can't be told from that run.
+  Fixed:
+  - Every wait on the extension's status, every share stop and every page close now counts as the set's own moment, so the extension's
+    let-gos at those points are ours.
+  - The runner installs low-level keyboard and mouse hooks (`_win.start_watch`). Each event's tag says whose it is: `RC_MAGIC` (the
+    extension, i.e. what the laptop drives) and the set's own `L6_TAG` are ours. Anything else (a hand, Synergy, RustDesk) is someone
+    else's.
+  - Input the hook doesn't see at all counts as someone else's unless the set had just injected. Windows keeps an elevated or Synergy-held
+    window's input from a medium-integrity hook: on 11-30 the hook saw nothing while James drove the laptop through Synergy.
+  - Each wait note now says what the hook saw: ours, physical, and injected by other programs.

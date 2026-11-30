@@ -94,15 +94,96 @@ class _IN(ctypes.Structure):
     _fields_ = [("type", ctypes.c_ulong), ("u", _U)]
 
 
+RC_MAGIC = 0x53535243  # (the extension's tag on every event it injects: extension/remotectl.h)
+L6_TAG = 0x4C365243    # (this set's own injections: not RC_MAGIC, so the extension's hook still reads them as the sharer's own hand)
+
+
+# ---- whose input it was: a low-level hook in this process sees every event's tag --------------------------------------------------------
+class _KB(ctypes.Structure):
+    _fields_ = [("vk", ctypes.c_ulong), ("scan", ctypes.c_ulong), ("flags", ctypes.c_ulong), ("time", ctypes.c_ulong), ("extra", ULONG_PTR)]
+
+
+class _MS(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long), ("data", ctypes.c_ulong), ("flags", ctypes.c_ulong), ("time", ctypes.c_ulong), ("extra", ULONG_PTR)]
+
+
+_HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, W.WPARAM, W.LPARAM)
+u32.CallNextHookEx.restype = ctypes.c_ssize_t
+u32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, W.WPARAM, W.LPARAM]
+u32.SetWindowsHookExW.restype = ctypes.c_void_p
+u32.SetWindowsHookExW.argtypes = [ctypes.c_int, _HOOKPROC, ctypes.c_void_p, ctypes.c_ulong]
+seen = {"ours": 0.0, "foreign": 0.0, "any": 0.0, "n_ours": 0, "n_foreign": 0, "kinds": {}}
+_hook = {"on": False}
+
+
+def _record(extra, injected):
+    t = time.time()
+    seen["any"] = t
+    if extra in (RC_MAGIC, L6_TAG):
+        seen["ours"] = t
+        seen["n_ours"] += 1
+    else:  # (a person's hand, or another program's injection: Synergy, RustDesk ... all count as someone else)
+        seen["foreign"] = t
+        seen["n_foreign"] += 1
+        k = "injected" if injected else "physical"
+        seen["kinds"][k] = seen["kinds"].get(k, 0) + 1
+
+
+def _kb(code, wp, lp):
+    if code == 0:
+        k = ctypes.cast(lp, ctypes.POINTER(_KB)).contents
+        _record(k.extra, bool(k.flags & 0x10))
+    return u32.CallNextHookEx(None, code, wp, lp)
+
+
+def _ms(code, wp, lp):
+    if code == 0:
+        m = ctypes.cast(lp, ctypes.POINTER(_MS)).contents
+        _record(m.extra, bool(m.flags & 0x01))
+    return u32.CallNextHookEx(None, code, wp, lp)
+
+
+_procs = (_HOOKPROC(_kb), _HOOKPROC(_ms))  # (kept: a collected callback would crash the hook)
+
+
+def start_watch():
+    """Low-level keyboard and mouse hooks on a thread of this process, for as long as it runs: -> True once they're in. Each event's tag says
+    whose it was (seen). Only this process's own thread pumps them; the callbacks just note the time."""
+    if _hook["on"]:
+        return True
+    import threading
+    ready = threading.Event()
+
+    def run():
+        k32 = ctypes.windll.kernel32
+        k32.GetModuleHandleW.restype = ctypes.c_void_p
+        mod = k32.GetModuleHandleW(None)
+        hk = u32.SetWindowsHookExW(13, _procs[0], mod, 0)  # (WH_KEYBOARD_LL)
+        hm = u32.SetWindowsHookExW(14, _procs[1], mod, 0)  # (WH_MOUSE_LL)
+        _hook["on"] = bool(hk and hm)
+        ready.set()
+        msg = W.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            pass
+    threading.Thread(target=run, daemon=True, name="l6-input-watch").start()
+    ready.wait(5)
+    return _hook["on"]
+
+
+def last_input():
+    """When the last input on this computer was (time.time()), anyone's."""
+    return time.time() - idle_s()
+
+
 def _send(*ins):
     arr = (_IN * len(ins))(*ins)
     return u32.SendInput(len(ins), arr, ctypes.sizeof(_IN))
 
 
 def own_mouse_move(dx, dy):
-    """A relative move with no tag: what the sharer's own hand on the mouse looks like to the extension's hook."""
+    """A relative move tagged as this set's (not the extension's RC_MAGIC): what the sharer's own hand on the mouse looks like to the extension's hook."""
     i = _IN(0)
-    i.u.mi = _MI(int(dx), int(dy), 0, 0x0001, 0, 0)
+    i.u.mi = _MI(int(dx), int(dy), 0, 0x0001, 0, L6_TAG)
     return _send(i)
 
 
@@ -110,12 +191,12 @@ def own_keys(vks, hold=0.25):
     """The sharer's own keys (virtual-key codes) pressed in order, held `hold` s, let go in reverse."""
     downs = [_IN(1) for _ in vks]
     for i, vk in zip(downs, vks):
-        i.u.ki = _KI(vk, 0, 0, 0, 0)
+        i.u.ki = _KI(vk, 0, 0, 0, L6_TAG)
     _send(*downs)
     time.sleep(hold)
     ups = [_IN(1) for _ in vks]
     for i, vk in zip(ups, reversed(vks)):
-        i.u.ki = _KI(vk, 0, 0x0002, 0, 0)
+        i.u.ki = _KI(vk, 0, 0x0002, 0, L6_TAG)
     _send(*ups)
 
 
