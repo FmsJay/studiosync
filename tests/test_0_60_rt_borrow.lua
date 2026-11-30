@@ -253,9 +253,12 @@ assert(lines and #lines == 6 and not table.concat(lines, "\n"):find("Evil", 1, t
 assert(select(2, hops.block_lines('BYPASS 0 0 0\n<JS "utility/volume" ""\n0 -\n>', "serum")):find("another", 1, true), "a JSFX by its path")
 lines = hops.block_lines(block, "serum")
 local chunk = "<TRACK\n<FXCHAIN\nSHOW 0\nBYPASS 0 0 0\n<VST \"A\" a 0 \"\" 1<00>\nQQ==\n>\nFXID {A}\nWAK 0 0\nBYPASS 0 0 0\n<CLAP \"CLAP: StudioSync Hop\" h\n>\nFXID {HOP}\nWAK 0 0\n>\n>\n"
+reaper.genGuid = function() return "{NEW-ID}" end
 local put = hops.put_block(chunk, lines, "{HOP}")
 assert(put and put:find("FXID {A}\nWAK 0 0\nBYPASS 0 0 0\n<VST \"VST3i: Serum", 1, true) and put:find("WAK 0 0\nBYPASS 0 0 0\n<CLAP", 1, true), "in front of the Hop")
-assert(put:sub(-2) == ">\n" and select(2, put:gsub("FXID", "")) == 2, "nothing else changed; no id of its own (REAPER gives one)")
+-- (an id of its own: REAPER gave a block with no FXID the next FX's id, the Hop's, so the Hop was found at the plug-in's place and Add to
+-- track said "it didn't go into the chain": live check ld4 b2 on 0.66.12, rt-livechk)
+assert(put:sub(-2) == ">\n" and select(2, put:gsub("FXID", "")) == 3 and put:find("\nFXID {NEW-ID}\nWAK 0 0\nBYPASS 0 0 0\n<CLAP", 1, true), "nothing else changed; an id of its own")
 put = hops.put_block(put, hops.block_lines(block:gsub("c3RhdGU=", "bmV3"), "serum"), nil, "{SERUM-HERE}")
 assert(put == nil, "replace: only a plug-in that's there")
 local with_id = hops.put_block(chunk, lines, nil, "{A}")

@@ -113,5 +113,6 @@ Live sync's version is in its log ("the panel opened (StudioSync x.y.z ...)").
 | `sets/_lv.py` | what every set shares: the song, setup, small steps, LinuxBox's Syncthing and network |
 | `sets/sync2c.py`, `sync2d.py`, `sync2e.py`, `askweb.py` | the check lists of docs/rt/rt-sync2c.md, rt-sync2d.md, rt-sync2e.md, rt-askweb.md |
 | `sets/floor.py` | rt-floor's Live checks (docs/rt/rt-floor.md); refuses to run below the floor build; deletes any test floor file first and after |
+| `sets/ld1.py` ... `ld4.py`, `sets/_ld.py` | remaining-2026-11-29 L1-L4: loading, people, follow, borrow a plug-in (docs/rt/rt-livechk.md) |
 | `start_laptop.ps1` | the laptop's REAPER and hook, quietly (`-Restart`) |
 | `restart/` | the desktop's restart (`restart_desktop.ps1`, ReaPersona's restart pair from the 11-19/20 rounds: unsaved test projects discarded, never saved) |

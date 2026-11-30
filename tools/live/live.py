@@ -19,6 +19,7 @@ NAMES = {"d": "desktop", "l": "laptop", "x": "LinuxBox"}
 # studio folder's _tools/studiosync (None). SS_DESKTOP_SCRIPTS overrides the desktop's.
 SCRIPTS = {"d": os.environ.get("SS_DESKTOP_SCRIPTS", "J:/Portable Workstation/Agent Workspace/Projects/Music/StudioSync/studiosync")}
 SSH = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR"]
+ARG_MAX = 6000  # base64 characters a chunk may have on ssh's command line; a longer one goes on stdin (the line is cut at about 8 KB)
 STALE_LOCK = 600  # a lock older than this is a dead holder's (as every earlier runner: run.sh, lap_eval.sh, reval.sh)
 
 
@@ -47,6 +48,7 @@ def _x_ip():
 
 PS_EVAL = r"""
 param([string]$B64, [int]$T = 30, [string]$Dev)
+if ($B64.StartsWith('@')) { $f = $B64.Substring(1); $B64 = [IO.File]::ReadAllText($f).Trim(); Remove-Item -ErrorAction SilentlyContinue $f }  # (a long chunk comes as a file: a command line is cut at about 8 KB)
 $L = "$Dev/.evallock"; $got = $false
 for ($i = 0; $i -lt 600; $i++) {
   try { [void](New-Item -ItemType Directory -Path $L -ErrorAction Stop); $got = $true; break }
@@ -68,6 +70,8 @@ try {
 
 SH_EVAL = r"""
 B64="$1"; T="${2:-30}"; D="$3"; L="$D/.evallock"; got=
+[ "$B64" = "-" ] && B64=$(cat)  # (a long chunk comes on stdin: a command line is cut at about 8 KB)
+[ -d "$D" ] || { echo LVNOANSWER; exit 0; }
 for _ in $(seq 1 1200); do mkdir "$L" 2>/dev/null && { got=1; break; }; [ -n "$(find "$L" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rmdir "$L" 2>/dev/null; sleep 0.5; done
 [ -n "$got" ] || { echo LVBUSY; exit 0; }
 trap 'rmdir "$L" 2>/dev/null' EXIT
@@ -177,7 +181,19 @@ def raw_eval(w, code, timeout=30):
         out = _eval_desktop(code, timeout)
     elif w == "l":
         b64 = base64.b64encode(code.encode("utf-8")).decode()
-        cmd = f"powershell -NoProfile -ExecutionPolicy Bypass -File \"{DEV_L}/live_eval.ps1\" -B64 {b64} -T {int(timeout)} -Dev \"{DEV_L}\""
+        # (a chunk past ARG_MAX goes on stdin: ssh's command line was cut at 8094 characters, the eval script got no folder and waited 10
+        # minutes on a lock it could never take. rt-livechk)
+        arg = b64
+        if len(b64) > ARG_MAX:
+            tmp = HERE / f".live_chunk_{uuid.uuid4().hex[:8]}.b64"
+            tmp.write_text(b64, encoding="ascii")
+            name = f"{DEV_L}/{tmp.name}"
+            r = subprocess.run(["scp", "-q", "-o", "ConnectTimeout=8", "-o", "LogLevel=ERROR", str(tmp), f"laptop:{name}"], capture_output=True, text=True)
+            tmp.unlink(missing_ok=True)
+            if r.returncode:
+                raise NoAnswer(f"laptop: copy failed: {r.stderr.strip()[:200]}")
+            arg = '"@' + name + '"'
+        cmd = f"powershell -NoProfile -ExecutionPolicy Bypass -File \"{DEV_L}/live_eval.ps1\" -B64 {arg} -T {int(timeout)} -Dev \"{DEV_L}\""
         try:
             r = subprocess.run(SSH + ["laptop", cmd], capture_output=True, text=True, timeout=timeout + 400)
         except subprocess.TimeoutExpired:
@@ -187,9 +203,10 @@ def raw_eval(w, code, timeout=30):
             raise NoAnswer(f"laptop: ssh failed: {r.stderr.strip()[:200]}")
     elif w == "x":
         b64 = base64.b64encode(code.encode("utf-8")).decode()
+        big = len(b64) > ARG_MAX
         try:
-            r = subprocess.run(SSH + [f"studio@{_x_ip()}", f"bash '{DEV_X}/live_eval.sh' {b64} {int(timeout)} '{DEV_X}'"],
-                               capture_output=True, text=True, timeout=timeout + 700)
+            r = subprocess.run(SSH + [f"studio@{_x_ip()}", f"bash '{DEV_X}/live_eval.sh' {'-' if big else b64} {int(timeout)} '{DEV_X}'"],
+                               input=b64 if big else None, capture_output=True, text=True, timeout=timeout + 700)
         except subprocess.TimeoutExpired:
             raise NoAnswer("LinuxBox: ssh timed out")
         out = r.stdout

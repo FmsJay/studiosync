@@ -176,7 +176,7 @@ function hops.put_block(chunk, lines, before, replace)
     for i = 1, n - 1 do res[#res + 1] = src[i] end
     local wak
     for _, x in ipairs(lines) do
-      if replace and not wak and x:match("^WAK ") then wak = true; res[#res + 1] = "FXID " .. replace end
+      if not wak and x:match("^WAK ") then wak = true; res[#res + 1] = "FXID " .. (replace or reaper.genGuid("")) end -- (a block with no FXID took the next FX's: two FX, one id, live, rt-livechk)
       res[#res + 1] = x
     end
     if replace and not wak then res[#res + 1] = "FXID " .. replace end
