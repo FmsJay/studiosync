@@ -52,8 +52,12 @@ def need_dock(ctx, w):
 
 
 def on_page(ctx, w, page, sub):
-    return ctx.wait(f"the web view on {page}/{sub}", lambda: (lambda r: r if r["nav"].get("page") == page and r["nav"].get("sub") == sub and r["docked"] else None)(
-        lv(ctx, w, "return LV.out({ nav = nav(), docked = docked() })")), timeout=20, every=1)
+    def look():
+        r = lv(ctx, w, "return LV.out({ nav = nav(), docked = docked() })")
+        n = r.get("nav") if isinstance(r, dict) else None
+        n = n if isinstance(n, dict) else {}  # (no nav yet: Lua's empty table comes back as [])
+        return r if n.get("page") == page and n.get("sub") == sub and r.get("docked") else None
+    return ctx.wait(f"the web view on {page}/{sub}", look, timeout=20, every=1)
 
 
 @scenario("nv1 Open page: the web view at the page picked", "rt-native 1", needs=())
@@ -62,7 +66,7 @@ def open_page(ctx):
     need_dock(ctx, w)
     keep_dock(ctx, w)
     for idx, page, sub, label in ((6, "chat", None, "Chat"), (8, "history", "versions", "History > Versions")):
-        r = lv(ctx, w, f'local m, err = menu_run("StudioSync - Open page.lua", {idx}) return LV.out({{ menu = m, err = err }})')
+        r = lv(ctx, w, f'local m, err = menu_run("StudioSync - Open page.lua", {idx}) return LV.out({{ ran = true, menu = m, err = err }})')
         ctx.check(r.get("menu") and not r.get("err"), f"Open page ran: {r}")
         items = r["menu"].split("|")
         ctx.check(len(items) == 12 and items[idx - 1] == label, f"item {idx} is {label}: {items}")
@@ -76,7 +80,7 @@ def radial_verbs(ctx):
     r = lv(ctx, w, """
 local m, err = menu_run("StudioSync - Radial menu.lua", 0)
 local function read(p) local f = io.open(p, "r"); if not f then return "" end; local s = f:read("a"); f:close(); return s end
-return LV.out({ menu = m, err = err, radial = read(LV.scripts_dir() .. "/StudioSync - Radial menu.lua"), paneldo = read(LV.scripts_dir() .. "/lib/paneldo.lua"),
+return LV.out({ ran = true, menu = m, err = err, radial = read(LV.scripts_dir() .. "/StudioSync - Radial menu.lua"), paneldo = read(LV.scripts_dir() .. "/lib/paneldo.lua"),
   song = band.binding(P) and band.binding(P).song })""")
     ctx.check(r.get("menu") and not r.get("err"), f"the radial menu ran (nothing picked): {r.get('err')}")
     items = r["menu"].split("|")
@@ -89,7 +93,8 @@ return LV.out({ menu = m, err = err, radial = read(LV.scripts_dir() .. "/StudioS
     need_dock(ctx, w)
     keep_dock(ctx, w)
     chat = items.index("Chat") + 1
-    r = lv(ctx, w, f'local m, err = menu_run("StudioSync - Radial menu.lua", {chat}) return LV.out({{ err = err }})')
+    # (ran = true: an empty Lua table comes back as [] from LV.json, and { err = nil } is empty)
+    r = lv(ctx, w, f'local m, err = menu_run("StudioSync - Radial menu.lua", {chat}) return LV.out({{ ran = true, err = err }})')
     ctx.check(not r.get("err"), f"the radial menu's Chat ran: {r}")
     on_page(ctx, w, "chat", None)
 
