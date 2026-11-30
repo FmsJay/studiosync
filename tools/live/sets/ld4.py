@@ -312,9 +312,19 @@ def chain_replaced(ctx):
         common(ctx, D, O)
         borrowed(ctx, D, O)
         until(ctx, "the laptop's copy with the plug-in", lambda: (lambda c: c if c and any("vowelmorph" in f["name"].lower() for f in c["fx"]) else None)(chain(ctx, OWNER, "Try")), timeout=90, every=2)
-        ctx.do(OWNER, f"local t = LV.track(P, {lua_str(T(ctx, 'Try'))}); LV.block(P, 'Add FX', function() reaper.TrackFX_AddByName(t, 'ReaEQ', false, -1) end) return LV.out(true)")
-        got = until(ctx, "ReaEQ in the desktop's chain with the Hop back", lambda: (lambda c: c if c and any("ReaEQ" in f["name"] for f in c["fx"]) and any("StudioSync Hop" in f["name"] for f in c["fx"]) else None)(chain(ctx, "d", "Try")),
-                    timeout=90, every=2)
+        marks = ctx.log_marks(["d", OWNER])
+        added = ctx.do(OWNER, f"local t = LV.track(P, {lua_str(T(ctx, 'Try'))}); local i; LV.block(P, 'Add FX', function() i = reaper.TrackFX_AddByName(t, 'ReaEQ', false, -1) end) return LV.out(i)")
+        ctx.note(f"the laptop added ReaEQ at {added}; its chain: {[(f['name'], 'offline' if f['offline'] else 'loaded') for f in (chain(ctx, OWNER, 'Try') or {}).get('fx', [])]}")
+        try:
+            got = until(ctx, "ReaEQ in the desktop's chain with the Hop back", lambda: (lambda c: c if c and any("ReaEQ" in f["name"] for f in c["fx"]) and any("StudioSync Hop" in f["name"] for f in c["fx"]) else None)(chain(ctx, "d", "Try")),
+                        timeout=90, every=2)
+        except Fail as e:
+            dc = chain(ctx, "d", "Try")
+            st = ctx.do("d", """local band = LV.lib(); local _, v = reaper.GetProjExtState(P, "StudioSync hops", "list")
+return LV.out({ front = reaper.EnumProjects(-1) == P, play = reaper.GetPlayStateEx(P), list = v })""")
+            ctx.note(f"desktop when it failed: song in front {st['front']}, play state {st['play']}, band_local_fx {dc and dc['tag']!r}, records {st['list'][:600]}")
+            raise Fail(f"{e}; the desktop's chain: {[f['name'] for f in dc['fx']] if dc else 'no track'}; "
+                       f"the laptop's log: {[l[9:170] for l in ctx.log_since(OWNER, marks)][-8:]}; the desktop's log: {[l[9:170] for l in ctx.log_since('d', marks)][-8:]}")
         ctx.note(f"desktop's chain after the band's change: {[f['name'] for f in got['fx']]}")
         sleep(5)
         recs = hop_records(ctx)

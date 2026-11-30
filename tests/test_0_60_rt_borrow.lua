@@ -282,6 +282,18 @@ amp.guid = "{AMP-AFTER-REPLACE}" -- (a replaced chain's plug-ins have new ids)
 tick()
 assert(hops.records("P1")["1"] and hops.is_hop_name(gtr.fx[3].name), "replaced by the band: put back")
 assert(hops.records("P1")["1"].of == amp.guid and hops.S.stand[amp.guid] == "GGG", "and the record follows its plug-in's new id (Auto, the freeze)")
+-- as REAPER really does it: a chain set from blocks without ids (the band's, through mirror) gets the old chain's ids by position, so a
+-- plug-in the band added after the amp carries the Hop's id. The Hop still goes back in, and that plug-in is never taken for it (Stop would
+-- have deleted it). Live check ld4 b5 on 0.67.1, rt-livechk
+local hop_now = gtr.fx[3].guid
+local eq2 = plugin("VST: ReaEQ (Cockos)")
+eq2.guid = hop_now
+gtr.fx[3] = eq2; gtr.ext.band_local_fx = ""
+assert(hops.hop_at(gtr, hop_now) == nil, "the band's plug-in with the Hop's old id isn't the Hop")
+tick()
+assert(#gtr.fx == 4 and hops.is_hop_name(gtr.fx[3].name) and gtr.fx[4] == eq2 and gtr.fx[3].guid ~= hop_now, "the Hop back after the amp, the band's ReaEQ kept")
+assert(hops.records("P1")["1"].hop == gtr.fx[3].guid, "the record names the new Hop")
+table.remove(gtr.fx, 4) -- (the band's ReaEQ gone again, for the steps below)
 -- deleted by hand (the list still names it): stopped, on both sides, nothing left
 hop_guid = gtr.fx[3].guid
 table.remove(gtr.fx, 3)

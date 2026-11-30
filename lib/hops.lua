@@ -238,6 +238,13 @@ end
 local function guid_at(tr, guid)
   for i = 0, reaper.TrackFX_GetCount(tr) - 1 do if reaper.TrackFX_GetFXGUID(tr, i) == guid then return i end end
 end
+-- The Hop with this id on the track, or nil. Not guid_at alone: a chain set from blocks without ids (the band's, through mirror) gets the old
+-- chain's ids by position, so the band's plug-in now where the Hop was carries the Hop's id: the Hop wasn't put back, and Stop deleted the
+-- band's plug-in in its place (live check ld4 b5 on 0.67.1, rt-livechk).
+local function hop_at(tr, g)
+  local i = guid_at(tr, g)
+  if i and hops.is_hop_name(select(2, reaper.TrackFX_GetFXName(tr, i, ""))) then return i end
+end
 local function param_by_name(tr, fx, want)
   for p = 0, reaper.TrackFX_GetNumParams(tr, fx) - 1 do
     if select(2, reaper.TrackFX_GetParamName(tr, fx, p, "")) == want then return p end
@@ -326,7 +333,7 @@ local function track_by_oid(proj, oid)
   end
 end
 hops.track_by_oid = track_by_oid
-hops.fx_name, hops.guid_at = fx_name, guid_at
+hops.fx_name, hops.guid_at, hops.hop_at = fx_name, guid_at, hop_at
 -- The song's plug-in a hop stands for, on this computer's copy: track, its index; or nil.
 local function find_fx(proj, oid, fxi, name)
   local tr = oid and track_by_oid(proj, oid)
@@ -449,7 +456,7 @@ function hops.stop(proj, cfg, id)
   if hops.available() then reaper.StudioSync_HopConnect(math.floor(id), "", '{"stop":true}') end
   require("direct").send_live(cfg, "hop", { op = "stop", token = rec.token }, rec.song, rec.room, nil, { rec.peer })
   local tr = track_by_oid(proj, rec.oid)
-  local i = tr and guid_at(tr, rec.hop)
+  local i = tr and hop_at(tr, rec.hop)
   if i then reaper.TrackFX_Delete(tr, i) end
   if tr and rec.hop then untag(tr, rec.hop) end -- (also when the Hop was deleted by hand: nothing of it left in the list. rt-borrow)
   if rec.offload and tr then hops.release_chain(tr, rec.held or {}) end -- (its own chain on again, as it was)
@@ -780,7 +787,7 @@ end
 -- then back here when the host records, goes or falls behind. -> true while it stays offloaded.
 local function keep_offload(proj, cfg, key, rec, tr, now)
   if not tr then hops.stop(proj, cfg, rec.id); return false end -- (the track's gone)
-  if not guid_at(tr, rec.hop) then
+  if not hop_at(tr, rec.hop) then
     local chain = chain_here(proj, tr)
     local same = chain ~= nil and #chain == #rec.chain
     for k, e in ipairs(same and chain or {}) do same = same and e.fx == rec.chain[k].fx end
@@ -841,7 +848,7 @@ function hops.tick(cfg, b, proj)
     local src = tr and (rec.offload or rec.try or ftr)
     if not src then -- (the plug-in it stood for is gone from the song: so is the hop)
       hops.stop(proj, cfg, id)
-    elseif not guid_at(tr, rec.hop) and tagged(tr, rec.hop) then -- (its Hop deleted by hand: the same as Stop, on both sides. findings 8)
+    elseif not hop_at(tr, rec.hop) and tagged(tr, rec.hop) then -- (its Hop deleted by hand: the same as Stop, on both sides. findings 8)
       if rec.offload then hops.hand_back(proj, cfg, rec, "its StudioSync Hop was removed from the track")
       else
         hops.stop(proj, cfg, id)
@@ -863,7 +870,7 @@ function hops.tick(cfg, b, proj)
         S.keep[rec.token] = nil
         if rec.borrowed then S.dirty[rec.token] = now end
       end
-      local moved = not rec.offload and not guid_at(tr, rec.hop)
+      local moved = not rec.offload and not hop_at(tr, rec.hop)
       if moved then -- (the band's chain replaced this track's, own FX and all: the Hop goes back in)
         local i = rec.try and reaper.TrackFX_GetCount(tr) - 1 or select(2, find_fx(proj, rec.oid, rec.fxi, rec.fx)) -- (a try's at the end)
         local idx = add_hop(tr, i + 1, id, math.floor(tonumber(rec.latency) or hops.LATENCY), 1)
@@ -929,7 +936,7 @@ function hops.long_link(proj, key, rec, tr, st, now)
   if now - S.act[rec.token] < hops.SETTLE or (tonumber(reaper.GetPlayStateEx(proj)) or 0) ~= 0 then return end
   local cur = math.floor(tonumber(rec.latency) or hops.LATENCY)
   local want = hops.budget_for(cur, net.need_ms, net.budget_ms)
-  local i = want and guid_at(tr, rec.hop)
+  local i = want and hop_at(tr, rec.hop)
   if not i then return end
   set_knob(tr, i, "Latency budget", want, 256, hops.LAT_MAX, hops.OLD_MAX)
   rec.latency = want
