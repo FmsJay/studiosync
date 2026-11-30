@@ -909,7 +909,8 @@ void pause_audio(RtLink *l)
 {
   ++l->pauses;
   l->live.store(false);
-  for (int i = 0; i < 2000 && l->in_cb.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::microseconds(100)); // (a callback mid-flight finishes)
+  // (a callback mid-flight finishes. No time limit: what follows frees sinks the callback may be inside; it gave up after 200 ms before. rt-aoocrash)
+  while (l->in_cb.load() > 0) std::this_thread::sleep_for(std::chrono::microseconds(100));
 }
 void setup_source(RtLink *l, AooSource *src, int nch, bool start);
 void setup_sink(RtLink *l, Slot &p)
@@ -1744,10 +1745,10 @@ int relay_merge(Slot::Merge &g, unsigned char *m, int n, int off, double now)
   return MERGE_PASS;
 }
 // The merge's answer carried out: a held /start first when it was a new stream, then the message (unless dropped).
-void merge_hand(AooSink *s, Slot::Merge &g, int r, const unsigned char *m, int n, const sockaddr_in &from)
+AooError merge_hand(AooSink *s, Slot::Merge &g, int r, const unsigned char *m, int n, const sockaddr_in &from) // (-> the message's own answer)
 {
   if (r == MERGE_START) { s->handleMessage(g.pend.data(), (AooInt32)g.pend.size(), &from, (AooAddrSize)sizeof(from)); g.pend_sid = 0; g.pend.clear(); }
-  if (r != MERGE_DROP) s->handleMessage(m, n, &from, (AooAddrSize)sizeof(from));
+  return r != MERGE_DROP ? s->handleMessage(m, n, &from, (AooAddrSize)sizeof(from)) : kAooOk;
 }
 
 // The relay's envelope in the receive thread's buffer: FWD + the sender's address + the AOO message + the tag. -> its size, 0 when too big.
@@ -1894,7 +1895,7 @@ void relay_rx(RtLink *l, const unsigned char *d, int n, const sockaddr_in &from)
   if (mr == MERGE_DROP) return;
   const double gap = now - x->arr_at[k].exchange(now, std::memory_order_relaxed); // (the level's newest packet, as rx_one's came)
   if (gap < PAUSE_S && gap > x->gapmax[k].load(std::memory_order_relaxed)) x->gapmax[k].store(gap, std::memory_order_relaxed);
-  merge_hand(s, x->mg[k], mr, copy, size, x->addr);
+  if (merge_hand(s, x->mg[k], mr, copy, size, x->addr) == kAooErrorBadFormat) reject(l, "a relayed audio packet whose sizes don't add up (dropped)", from);
   wake_up(l);
 }
 
@@ -2122,6 +2123,7 @@ void rx_one(RtLink *l, const unsigned char *d, int n, const sockaddr_in &from)
     // (Talk or Play from it to its sink here. With the relay on, its direct copy goes through the merge first (relay_merge: the same
     // stream whichever way it comes), and as the holder it then goes on to the listeners that asked for it: rt-audio4)
     const int k = type != kAooMsgTypeSink ? -1 : id == p->sink_id && p->sink ? 0 : id == p->psink_id && p->psink ? 1 : -1;
+    bool bad = false;
     if (k >= 0) {
       came(k);
       AooSink *s = k == 0 ? p->sink : p->psink;
@@ -2129,9 +2131,9 @@ void rx_one(RtLink *l, const unsigned char *d, int n, const sockaddr_in &from)
       if (l->relay_flag.load(std::memory_order_relaxed)) {
         unsigned char copy[MAX_DGRAM];
         memcpy(copy, msg, (size_t)size);
-        merge_hand(s, p->mg[k], relay_merge(p->mg[k], copy, size, onset, now_s()), copy, size, from);
+        bad = merge_hand(s, p->mg[k], relay_merge(p->mg[k], copy, size, onset, now_s()), copy, size, from) == kAooErrorBadFormat;
         if (l->hold_flag.load(std::memory_order_relaxed)) relay_forward(l, *p, k, msg, size, now_s());
-      } else s->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from));
+      } else bad = s->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from)) == kAooErrorBadFormat;
     }
     else if (type == kAooMsgTypeSource && id == SRC_ID && l->src) l->src->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from));
     else if (type == kAooMsgTypeSource && id == PLAY_ID && l->psrc) l->psrc->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from));
@@ -2144,9 +2146,10 @@ void rx_one(RtLink *l, const unsigned char *d, int n, const sockaddr_in &from)
       gap_learn(l, *p, last, now);
       p->mix_at.store(now);
       came(2);
-      p->msink->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from));
+      bad = p->msink->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from)) == kAooErrorBadFormat;
     } else if (type == kAooMsgTypeSource && id == MIX_ID && p->msrc) p->msrc->handleMessage(msg, size, &from, (AooAddrSize)sizeof(from));
     else { reject(l, "for a stream that isn't theirs", from); return; }
+    if (bad) reject(l, "an audio packet whose sizes don't add up (dropped)", from); // (AOO's checks, extension/third_party: rt-aoocrash)
   }
   wake_up(l); // (replies and resend requests go out now)
 }

@@ -29,7 +29,10 @@ below, except two patches: `aoo/aoo/src/codec/opus.cpp` passes `OPUS_SET_PREDICT
 patch"), so a stream turned back on decodes at full level at once (the hub's live mix falling back to direct streams); and
 `aoo/common/net_utils.cpp` makes each socket it creates or accepts non-inheritable (`no_inherit`, marked "StudioSync's patch"), so a
 program REAPER starts can't keep REAPER's ports bound after it quits (2026-11-20; unused while AOO is built with `AOO_NET=0`, kept for
-safety). No nested `.git`. A `build\studiosync_deps-x64.lib` made before a patch still links and works, without it: delete `build\` once
+safety). And the sink's receive path (2026-11-30, docs/rt/rt-aoocrash.md, each marked "StudioSync:"): `aoo/aoo/src/packet_buffer.cpp`
+searches the jitter buffer's blocks in use, not the vector's spare capacity (a crash on the Mac's audio thread); `aoo/aoo/src/sink.cpp`
+refuses data packets whose counts or sizes don't add up, and drops a frame that disagrees with its block; `data_frame.cpp/.hpp` and
+`packet_buffer.hpp` copy a block's frames only when they fill its size exactly. No nested `.git`. A `build\studiosync_deps-x64.lib` made before a patch still links and works, without it: delete `build\` once
 to rebuild it.
 
 | Folder | What | From | Version | Licence |

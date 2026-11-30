@@ -219,25 +219,30 @@ void data_frame_storage::add_frame(int32_t index, data_frame* frame) {
     }
 }
 
-void data_frame_storage::copy_frames(AooByte *buffer, size_t total_size) {
+bool data_frame_storage::copy_frames(AooByte *buffer, size_t total_size) {
     auto ptr = buffer;
     auto end = buffer + total_size;
+    // StudioSync: the frame sizes come from the network; frames that don't add up to the block's total are refused, never copied past it.
+    auto put = [&](const data_frame *frame) {
+        if (!frame || frame->header.size < 0 || (size_t)frame->header.size > (size_t)(end - ptr)) {
+            return false;
+        }
+        memcpy(ptr, frame->data, frame->header.size);
+        ptr += frame->header.size;
+        return true;
+    };
     if (size_ > small_frame_limit) {
         // linked list
-        int index = 0;
-        for (auto frame = data_.l.head; frame; frame = (data_frame*)frame->header.next, ++index) {
-            assert(frame->header.frame_index == index);
-            memcpy(ptr, frame->data, frame->header.size);
-            ptr += frame->header.size;
+        for (auto frame = data_.l.head; frame; frame = (data_frame*)frame->header.next) {
+            if (!put(frame)) return false;
         }
     } else {
         // static array
         for (int i = 0; i < size_; ++i) {
-            memcpy(ptr, data_.vec[i]->data, data_.vec[i]->header.size);
-            ptr += data_.vec[i]->header.size;
+            if (!put(data_.vec[i])) return false;
         }
     }
-    assert(ptr == end);
+    return ptr == end;
 }
 
 data_frame* data_frame_storage::find_frame(int32_t index) const {

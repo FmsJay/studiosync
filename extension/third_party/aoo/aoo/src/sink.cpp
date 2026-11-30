@@ -1061,6 +1061,9 @@ AooError Sink::handle_data_message(const AooByte *msg, int32_t n,
         d.samplerate = 0;
     }
     if (d.flags & kAooBinMsgDataTimeStamp) {
+        if ((end - it) < 8) { // StudioSync: checked like the fields before it
+            goto wrong_size;
+        }
         d.tt = aoo::read_bytes<uint64_t>(it);
     } else {
         d.tt = 0;
@@ -1084,6 +1087,19 @@ AooError Sink::handle_data_packet(net_packet& d, bool binary,
     if (id < 0){
         LOG_WARNING("AooSink: bad ID for " << kAooMsgData << " message");
         return kAooErrorBadArgument;
+    }
+    // StudioSync: every count and size a packet carries is checked here, before anything is allocated or stored by it; the audio
+    // thread indexes frame storage and allocas total_size with them (docs/rt/rt-aoocrash.md). 64 KiB: far over any Opus block.
+    if (d.total_size == 0 && d.size == 0) {
+        d.num_frames = d.frame_index = 0; // an empty block (the OSC form says 1 frame)
+    }
+    if (d.channel < 0 || d.num_frames < 0 || d.num_frames > (int32_t)data_frame_storage::frame_limit
+        || d.total_size < 0 || d.total_size > 65536 || (d.num_frames > 0) != (d.total_size > 0)
+        || (d.num_frames > 0 && (d.frame_index < 0 || d.frame_index >= d.num_frames || d.size <= 0))
+        || d.size < 0 || d.size > d.total_size || d.size > (int32_t)data_frame_allocator::max_bin_size
+        || d.msg_size < 0 || d.msg_size > d.total_size || (d.msg_size > 0 && d.msg_size < 4)) {
+        LOG_WARNING("AooSink: data message with bad sizes dropped");
+        return kAooErrorBadFormat;
     }
     // try to find existing source
     // NOTE: sources can also be added in the network send thread,
@@ -2223,6 +2239,10 @@ bool source_desc::add_packet(const Sink& s, const net_packet& d,
     } else {
         if (block->placeholder()){
             block->init(d);
+        } else if (d.num_frames != block->num_frames() || d.total_size != block->total_size) {
+            // StudioSync: a frame that disagrees with its block's first one (frame count or size) would index past its storage
+            LOG_WARNING("AooSink: frame " << d.frame_index << " of block " << d.sequence << " doesn't match it: dropped");
+            return false;
         } else if (block->empty()) {
             // empty block already received
             LOG_VERBOSE("AooSink: empty block " << d.sequence << " already received");
@@ -2381,9 +2401,14 @@ bool source_desc::try_decode_block(const Sink& s, AooSample* buffer, stream_stat
         size = b.total_size;
         if (size > 0) {
             auto buffer = (AooByte*)alloca(size);
-            b.copy_frames(buffer);
-            data = buffer;
-            msgsize = b.message_size;
+            if (b.copy_frames(buffer)) {
+                data = buffer;
+                msgsize = b.message_size;
+            } else { // StudioSync: its frames don't add up to its size: dropped
+                data = nullptr;
+                size = msgsize = 0;
+                stats.dropped++;
+            }
         } else {
             // empty block
             data = nullptr;
@@ -2418,6 +2443,9 @@ bool source_desc::try_decode_block(const Sink& s, AooSample* buffer, stream_stat
     if (AooDecoder_decode(decoder_.get(), data + msgsize, size - msgsize, buffer, &count) != kAooOk) {
         LOG_WARNING("AooSink: couldn't decode block!");
         // decoder failed - fill with zeros
+        std::fill(buffer, buffer + bufsize, 0);
+    } else if (count != framesize) {
+        // StudioSync: a block shorter than its format (a PCM payload cut short) left the rest unwritten: silence, not stack garbage
         std::fill(buffer, buffer + bufsize, 0);
     }
     assert(count == framesize);
@@ -2469,6 +2497,10 @@ bool source_desc::try_decode_block(const Sink& s, AooSample* buffer, stream_stat
         auto msgptr = data + 4;
         auto endptr = data + msgsize;
         for (int32_t i = 0; i < num_messages; ++i) {
+            if ((endptr - msgptr) < 8) { // StudioSync: the header is checked too, not only the payload
+                LOG_ERROR("AooSink: stream message header past its block");
+                break;
+            }
             auto offset = aoo::read_bytes<uint16_t>(msgptr);
             auto channel = aoo::read_bytes<uint16_t>(msgptr);
             auto type = aoo::read_bytes<uint16_t>(msgptr);

@@ -5,7 +5,7 @@ name: extension
 on:
   workflow_dispatch:
   push:
-    paths: ["extension/reaper_menu.cpp", "extension/direct.cpp", "extension/direct_audio.cpp", "extension/direct.h", "extension/sign.cpp", "extension/sign.h", "extension/webui.cpp", "extension/webui.h", "extension/webui_dock.cpp", "extension/webui_dock.h", "extension/webui_dock_mac.mm", "tests/direct_test.cpp", "tests/jam_test.cpp", "tests/keep_test.cpp", "tests/webui_test.cpp", "tests/webui_dock_test.cpp", "tests/sign_test.cpp", ".github/workflows/extension.yml", "extension/hop.cpp", "plugin/hop_shm.h", "extension/rtaudio.cpp", "extension/rtaudio.h", "tests/rtaudio_test.cpp", "extension/hopnet.cpp", "extension/hopnet.h", "tests/hopnet_test.cpp", "plugin/hop_core.h", "extension/third_party/**", "extension/nat.cpp", "extension/nat.h", "tests/nat_test.cpp", "tests/nat_audio_test.cpp", "extension/audience.cpp", "extension/audience.h", "tests/audience_test.cpp", "extension/remotectl.cpp", "extension/remotectl.h", "tests/remotectl_test.cpp"]
+    paths: ["extension/reaper_menu.cpp", "extension/direct.cpp", "extension/direct_audio.cpp", "extension/direct.h", "extension/sign.cpp", "extension/sign.h", "extension/webui.cpp", "extension/webui.h", "extension/webui_dock.cpp", "extension/webui_dock.h", "extension/webui_dock_mac.mm", "tests/direct_test.cpp", "tests/jam_test.cpp", "tests/keep_test.cpp", "tests/webui_test.cpp", "tests/webui_dock_test.cpp", "tests/sign_test.cpp", ".github/workflows/extension.yml", "extension/hop.cpp", "plugin/hop_shm.h", "extension/rtaudio.cpp", "extension/rtaudio.h", "tests/rtaudio_test.cpp", "tests/aoocrash_test.cpp", "extension/hopnet.cpp", "extension/hopnet.h", "tests/hopnet_test.cpp", "plugin/hop_core.h", "extension/third_party/**", "extension/nat.cpp", "extension/nat.h", "tests/nat_test.cpp", "tests/nat_audio_test.cpp", "extension/audience.cpp", "extension/audience.h", "tests/audience_test.cpp", "extension/remotectl.cpp", "extension/remotectl.h", "tests/remotectl_test.cpp"]
 
 jobs:
   mac:
@@ -89,6 +89,12 @@ jobs:
           clang++ -std=c++17 -O2 -DRTAUDIO_STANDALONE -DDIRECT_STANDALONE -I extension/third_party/aoo -I extension/third_party/aoo/include -I extension/third_party/opus/include \
             tests/rtaudio_test.cpp extension/rtaudio.cpp extension/direct.cpp extension/direct_audio.cpp libssdeps.a -o rtaudio_test
           ./rtaudio_test
+      - name: AOO's sink against bad packets and a grown jitter buffer (tests/aoocrash_test.cpp; rt-aoocrash)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          clang++ -std=c++17 -O2 -I extension/third_party/aoo/include tests/aoocrash_test.cpp libssdeps.a -o aoocrash_test
+          ./aoocrash_test
       - name: Live to an audience's own test (tests/audience_test.cpp, the public port's allow-list, Opus fan-out, caps; rt-audience)
         if: ${{ !cancelled() }}
         timeout-minutes: 10
@@ -196,6 +202,12 @@ jobs:
           g++ -std=c++17 -O2 -pthread -DRTAUDIO_STANDALONE -DDIRECT_STANDALONE -I extension/third_party/aoo -I extension/third_party/aoo/include -I extension/third_party/opus/include \
             tests/rtaudio_test.cpp extension/rtaudio.cpp extension/direct.cpp extension/direct_audio.cpp libssdeps.a -o rtaudio_test
           ./rtaudio_test
+      - name: AOO's sink against bad packets and a grown jitter buffer (tests/aoocrash_test.cpp; rt-aoocrash)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          g++ -std=c++17 -O2 -pthread -I extension/third_party/aoo/include tests/aoocrash_test.cpp libssdeps.a -o aoocrash_test
+          ./aoocrash_test
       - name: Live to an audience's own test (tests/audience_test.cpp, the public port's allow-list, Opus fan-out, caps; rt-audience)
         if: ${{ !cancelled() }}
         timeout-minutes: 10

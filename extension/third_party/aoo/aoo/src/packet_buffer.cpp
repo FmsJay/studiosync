@@ -250,7 +250,9 @@ received_block* jitter_buffer::find(int32_t seq) {
             // [begin, head] + [tail, end]
             auto result = dofind(begin, begin + head_);
             if (!result){
-                result = dofind(begin + tail_, begin + data_.capacity());
+                // StudioSync: capacity() (the blocks in use), not data_.capacity(): past the vector's size lies unconstructed memory
+                // once a resize grew or shrank it, and a garbage "block" whose first word matched seq crashed add_frame (2026-11-30, Mac).
+                result = dofind(begin + tail_, begin + capacity());
             }
             return result;
         }

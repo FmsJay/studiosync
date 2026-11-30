@@ -110,9 +110,9 @@ public:
         received_frames++;
     }
 
-    void copy_frames(AooByte* buffer) {
+    bool copy_frames(AooByte* buffer) { // StudioSync: false when the frames don't fill total_size
         assert(complete());
-        frames_.copy_frames(buffer, total_size);
+        return frames_.copy_frames(buffer, total_size);
     }
 
     int32_t resend_count() const { return num_tries_; }

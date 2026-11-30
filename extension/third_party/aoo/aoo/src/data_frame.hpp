@@ -134,7 +134,7 @@ struct data_frame_storage {
 
     void add_frame(int32_t index, data_frame* frame);
 
-    void copy_frames(AooByte *buffer, size_t total_size);
+    bool copy_frames(AooByte *buffer, size_t total_size); // StudioSync: false when the frames don't fill total_size exactly
 private:
     union data_union {
         // static vector for small frame count
