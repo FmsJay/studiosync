@@ -1,4 +1,4 @@
-version 0.67.3
+version 0.67.4
 StudioSync - Autostart.lua	25537	0d8caa95230c8f63
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	32728	4829ad6e9c90bb01
@@ -30,7 +30,7 @@ lib/ai.lua	39137	fa7add6a928574ea
 lib/alerts.lua	4596	ae1d213e1d8bdda3
 lib/api.lua	7468	84d09019c89740f6
 lib/audience.lua	20822	b37a9d8f6ba42e04
-lib/band.lua	133066	1c94036f1799a21d
+lib/band.lua	133066	4e36140392a0e8e6
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40018	29d7e202338561c0
@@ -98,8 +98,8 @@ lib/needlist.lua	29009	cea228e654e217ec
 lib/objrec.lua	2987	ab5108b3bac3bb9b
 lib/pack.lua	7657	b4cac73941f036c8
 lib/page_chat.lua	49350	02992a1bbbc7ce48
-lib/page_health.lua	32934	adddd1de7cc3079b
-lib/page_plugins.lua	5985	1ab394c6de70d101
+lib/page_health.lua	32944	df2d4e906f530e63
+lib/page_plugins.lua	6094	e9c7812995a4a091
 lib/page_restore.lua	7912	56d08b6f2fab0bbd
 lib/paneldo.lua	8931	5ac67204f45a56d5
 lib/peaks.lua	4621	c1ca6a847db20f17
@@ -129,13 +129,13 @@ lib/signed.lua	46589	828d674fc16c2351
 lib/signedwrites.lua	9940	06c2d2c228cd641d
 lib/songsheet.lua	17855	f9d64c3ec3eb55fb
 lib/songsync.lua	13483	96bbd0619e01e794
-lib/startup.lua	19008	e9ddf22b62e527ad
+lib/startup.lua	20098	636236b81a77054f
 lib/status.lua	5580	482c652e945637d1
 lib/streams.lua	74022	984f72ca130c8e04
 lib/suggest.lua	15893	d91c705ad606e507
-lib/sync.lua	172741	b4e012f9e655811c
+lib/sync.lua	178711	169694c53592b4d4
 lib/together.lua	16159	405347bba08c97a5
-lib/tools.lua	38081	e8f2778e4bf13d7f
+lib/tools.lua	38336	5881a7c9979facce
 lib/trim.lua	14640	7d84a47b10a91cb8
 lib/trust.lua	32764	0cdc71b9f06b073c
 lib/uiopen.lua	2340	7e0d612d772cf985
@@ -191,7 +191,7 @@ sha256 63a1df86559775622bdf0bbb611876b41e98db0608b4e7229154b0c75aa8e943 lib/ai.l
 sha256 1bc102cb6cdb7f56514688d27665c4bbeae82ceb8c735337684f67dfb9f3a8d9 lib/alerts.lua
 sha256 46ab67d26e2c8b8dedc1c822f8eb17f3213f971a885a8bd30b2b75e6047c1981 lib/api.lua
 sha256 a1ade72213a7defac3b3619f693a3827bb4f344aa2d64a92f340f44ab2205525 lib/audience.lua
-sha256 97fbfbadc4bc2fdc0afdba12e88adcec9b8d724f1d146df7cd1411796ce13d8d lib/band.lua
+sha256 0a3855bc85bcdc3e9eb6977e7377d79983f22fb73dbd6c261a2aee7e917c93ba lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 fea4a8dddd4ae07c18d2a665fc4e092b4e54432b55df6190d5f74f26c5afc1dd lib/bounces.lua
@@ -259,8 +259,8 @@ sha256 6d8bae9ecab19a366e0682103cc5d20e16cd5024b3fff6e552bf6052dbcdb50c lib/need
 sha256 ec3658dfc02449a28f059df3a2c64f8720f443db8c17025cc9dd1970a3ac4aed lib/objrec.lua
 sha256 b994bb3cb3d547e44c818bb0bf4f56e8afc25dbaae2414ad82abf9c0875e4a1b lib/pack.lua
 sha256 0b76254efcfdba26fe424de0956f21f0df81625a7b280a1d53e7107080c1d6be lib/page_chat.lua
-sha256 67290981f06befc74131c2bfa5c2efc5e892a2cb261e1f0ca28c1eae20836e2d lib/page_health.lua
-sha256 28e60d396945d5df9e5ecd34a5701524f02f299fa78daa4d9a3a99c5831a6842 lib/page_plugins.lua
+sha256 cf4ef0eddd3bf70af03e116bb7fc3e1a3a12a6fc8a6c2468aef2bf62a7a5414d lib/page_health.lua
+sha256 11689b93651528f91da7d68057fa1fe5f11496a804b20e01f8a34a048201a477 lib/page_plugins.lua
 sha256 5ab9b2b1e8608d13f7ffd4a3dcd5b1a5027c9b57a4128d5fe8e94a604b7d8aea lib/page_restore.lua
 sha256 efd41bd100c2833e0b000bb376772430fc1d5e52a4cb3d3a3ac966473ecf2b25 lib/paneldo.lua
 sha256 840b8a4e738e6c6b6697321803d96ef6f21e263df678603ed8bc3ebd0f008f63 lib/peaks.lua
@@ -290,13 +290,13 @@ sha256 23520b439eeacf2ce540141827b0909e436418fa9377a4635a8e064d34209330 lib/sign
 sha256 139f8a831c89a31a037ed90f7e0cba3089d9659fc36d4fbe605756498538c026 lib/signedwrites.lua
 sha256 54dd76e42d6739093cea5c0aac302cb75f1d743fd0346101bb02189547dddbf8 lib/songsheet.lua
 sha256 5aa44b8732df0e57110ae5df157e023b3c73184dd120745ee1732df4d9d362aa lib/songsync.lua
-sha256 2f11a6ce7767ae67b86a45058baf5738d2ea7c902b2a5e6a81ea97ad66886625 lib/startup.lua
+sha256 70cd81bcfc52b454f6bfd7fcf6dd3debac7e301bb812522592f9bee1fe8ca044 lib/startup.lua
 sha256 4ebe9dc5903fefac7750588c2277eadddb4a6f938e7215fd03eb2c00862db1dc lib/status.lua
 sha256 7ab6441f6b417d02666682831d6f07c551043af9c8de5854c3ef3441a90bffd0 lib/streams.lua
 sha256 35e7754542adce66b9e773a13e41346176b4ea0e0694296140bff73b27d71832 lib/suggest.lua
-sha256 3dae4adf2731bfbff79148e5991e65b6e851aa370ba807c8bfc23ab8dde5c67d lib/sync.lua
+sha256 ab1da93b45fb4cc9a35938f7cee9324f0ee5566ec4dacd3a3628878e1f382263 lib/sync.lua
 sha256 66e6998ed7dd4bf46464525e9f275afbb004b77a8a9cc8b6fbb57165bba3ed67 lib/together.lua
-sha256 db088c5de0c950d23221eb7a0132b9cbe012d105cff06d541db81cf63a421d14 lib/tools.lua
+sha256 0dff90113b6abca303bff4eba1d365acbb8a418df2ce772f75a94e6a7ad13ca4 lib/tools.lua
 sha256 42e2d95fe369f6bc8eb72be154caed10b2c067ecf5f39c598b13bd53c7f2da15 lib/trim.lua
 sha256 171287fa97fbdc82dd6561bca6f00a9dc4eb5b144711d504839e05d5a5b77848 lib/trust.lua
 sha256 df34fe76203906140d7da17632185664aae2e28bf4720d6b7228337ad9918ae2 lib/uiopen.lua
@@ -407,7 +407,7 @@ sha256 6bef1afb1dcb7ec24ac6a80c9edb894597a98ef22e50bc2e06e522cada3250e1 lib/webu
 sha256 c574c2cdeef8985a6a8f462c86cf53f80e4e65d18cc2195fcfd06d00ef5067d5 lib/webui/visuals.js
 sha256 fd89d640b58a5bfcfd28227ead6f276a14821e3183dff120a2cb6fa7580512b2 lib/webui/vkeys.css
 sha256 6963bdf226cd1c0c4347aa83847236ce594fa0a42053df4b6df1fac1faeae118 lib/webui/vkeys.js
-sha256 ef2138cd160c4d5b3fc3674cdac42949a85259d9708d2b39bb3e2ebedc790c32 extension/reaper_studiosync-x64.dll
-sha256 99d5f4c311bff7364fd1cadeca7fd55b9cd490fd03cbe6db3b79bd6e557cef51 extension/reaper_studiosync.dylib
-sha256 bed7f87587fa159d035566e8ca63bb78271336926935fd7de6dcb1ea262fb60b extension/reaper_studiosync-x86_64.so
-sha256 dba8a2d4c29a8f6c06258ef6052b6ff60ed3f1957ade8971f438ea48cab475f0 extension/reaper_studiosync-aarch64.so
+sha256 53e9f34a2082a43a967ac2282c93b86ee2361d49ea099e312423c32bfa79d685 extension/reaper_studiosync-x64.dll
+sha256 88342a2f5cf4027c66a5422a2a946ffbc74435b2e4bab59641b157f3327491c3 extension/reaper_studiosync.dylib
+sha256 e97c9b4b8e81afee55574bbd736b943731a0b6905406dc3ad2e62c94f50f9182 extension/reaper_studiosync-x86_64.so
+sha256 4329f43d9930a25584262c8f7b51c3023490900b0f8cd179d1c0a2728d00c7d0 extension/reaper_studiosync-aarch64.so
