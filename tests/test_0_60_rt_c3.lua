@@ -104,6 +104,14 @@ sync.claims_here = nil -- (no Live sync for this room: session.json's list, as b
 assert(not can("James", "Drums", 20) and can("James", "Drums", 50), "no project here: the old list")
 sync.claims_here = { proj = A.proj, song = "S", room = "other" }
 assert(not can("James", "Drums", 20), "another room's project isn't this one's")
+-- (another Lua, no Live sync's claims_here: the tab bound to the song and room. rt-c3's live c6 and c7 ran their probes so)
+sync.claims_here = nil
+for k, v in pairs({ song = "S", room = "main", root = "R" }) do reaper.SetProjExtState(A.proj, band.SECTION, k, v) end
+assert(not can("James", "Drums", 50) and can("James", "Drums", 20), "found by its binding: REAPER's region")
+assert(not who().tracks.bass and who().tracks["low end"], "and claims by id")
+reaper.SetProjExtState(A.proj, band.SECTION, "root", "Elsewhere")
+assert(can("James", "Drums", 50), "another studio's song of the same name isn't this one")
+for _, k in ipairs({ "song", "room", "root" }) do reaper.SetProjExtState(A.proj, band.SECTION, k, "") end
 sync.claims_here = here
 print("rt-c3 3: a region claim's span is the region REAPER holds")
 

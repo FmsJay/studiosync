@@ -19,11 +19,12 @@ read for judging. `lib/webui.lua`, `index.html`, the panel and `page_*.lua` unto
 
 ## How it works
 
-- **`sync.project_here(song, room)`** (lib/sync.lua): this computer's project for the song and room its Live sync runs, read once a
+- **`sync.project_here(song, room, root)`** (lib/sync.lua): this computer's project for the song and room its Live sync runs, read once a
   second at most (or when REAPER's change count or track count moves): track names, `by_oid` (id -> name here), `oid_of` (name -> id), and
   the regions (`marks.read(proj, nil, true)`, a peek: nothing written or renumbered; nil on a REAPER without marker objects). Live sync's
-  `claimask.tick` sets `sync.claims_here = { proj, song, room }`. With no project for that song and room (another room, a script with no Live
-  sync, the first second of Live sync) claims go by name and spans by `session.json`, exactly as before.
+  `claimask.tick` sets `sync.claims_here = { proj, song, room }`. Any other Lua (a script of its own such as StudioSync's Undo, a live
+  check's probe) finds the tab bound to that song, room and studio (`band.binding`), looked for at most once a second. With no such tab
+  claims go by name and spans by `session.json`, exactly as before.
 - **`sync.authority`**: a track claim with an id found here is keyed by the track's name here (`who.tracks[<name now>]`, `name` = the name
   here, `stored` = the name in the claims file); newest-wins is unchanged. The claim's own name is an alias while no track here has that
   name. A claim on a track this project has by neither id nor name is taken out of `who.tracks` (what the web list, the track paint and
@@ -80,12 +81,21 @@ read for judging. `lib/webui.lua`, `index.html`, the panel and `page_*.lua` unto
 
 - **Region claims are still by region name** (a renamed region drops its claim; two regions of one name share one). Only the span reading
   changed; claiming a region by its marker id would be the same change as tracks', not asked for here.
-- **The first second of Live sync** (before `claimask.tick` first runs) judges by name, as before.
 - **Two tracks with one name** here: the id finds the right one for listing, but `can(user, name)` callers still pass names, so the two
   share whatever claim the name resolves to (as before).
 - **The web Release button** sends the name shown (the name here). Your own file follows a rename within a pass (`follow_claims`), so a
   click in that second can answer "that wasn't one of your claims any more"; clicking again works.
 - `claimask.which`'s words name the track as the claimer's file has it, which can be the name before a rename for a pass.
+
+## Live run on 0.67.0 and the fix (lkclaims-20261129-214457)
+
+- **c5 error** ("attempt to call a table value"): the check's own Lua. `(c.oids or {})[==[name]==]` reads as a call with a long string;
+  now `[ [==[name]==] ]`.
+- **c6 and c7 fail**: the live probes run in the dev hook's own Lua, where Live sync's `sync.claims_here` isn't set, so `project_here` found
+  no project there and judged by names and `session.json`: the region at 35 s wasn't claimed (c6), and the deleted track stayed listed (c7).
+  Live sync's own Lua (the look, the web page) was right. The same gap hit StudioSync's Undo and Redo, which run as scripts of their own.
+  Fixed in the product: `project_here` finds the song's tab by its binding when `claims_here` doesn't name it. Test 3 covers it (fails with
+  the lookup knocked out). Not re-run live.
 
 ## Review later (security)
 

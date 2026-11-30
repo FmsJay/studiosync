@@ -178,7 +178,7 @@ def _c3_build(ctx):
 def _claim_oid(ctx, w, short):
     """The id w's own claims file keeps for `short` (its `oids`), or False."""
     return ctx.do(w, f"local band = LV.lib(); local c = band.json_decode(LV.claims_text(SONG, band.settings().user)) or {{}}; "
-                     f"return LV.out((c.oids or {{}})[{lua_str(T(ctx, short).lower())}] or false)")
+                     f"return LV.out((c.oids or {{}})[ {lua_str(T(ctx, short).lower())} ] or false)")
 
 
 def _listed(ctx, w):

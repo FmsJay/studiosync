@@ -251,15 +251,32 @@ function sync.my_claims(cfg, song, room)
 end
 -- This computer's own project for the song and room its Live sync runs (claimask.tick sets it each tick): a track claim finds its track there
 -- by the track's id (the claims file's `oids`), so a rename or a reorder keeps it on every computer at once, and a region claim reads its span
--- from the regions REAPER holds here, the marker objects (lib/marks.lua). Elsewhere (another room, a script with no Live sync) claims go by
--- the name in the file and region spans by session.json's old list, as before. rt-c3
+-- from the regions REAPER holds here, the marker objects (lib/marks.lua). In another Lua (a script of its own: StudioSync's Undo, a live
+-- check's probe) the tab bound to that song and room (band.binding), looked for at most once a second: without it, that Lua judged by names and
+-- session.json while Live sync's judged by ids (rt-c3's live c6, c7). With no such tab claims go by the name in the file and region spans by
+-- session.json's old list, as before. rt-c3
 -- -> { names = lower base name -> true, by_oid = OID -> base name, oid_of = lower base name -> OID, spans = { { name, from, to } } or nil }
 sync.claims_here = nil -- { proj, song, room }
-local here_cache = {}
-function sync.project_here(song, room)
+local here_cache, tab_of = {}, {}
+local function tab_for(song, room, root)
+  if not (reaper and reaper.EnumProjects) then return nil end -- (no REAPER: a pure test's)
+  local k, now = tostring(song) .. "\0" .. tostring(room) .. "\0" .. tostring(root), reaper.time_precise()
+  local f = tab_of[k]
+  if f and now - f.at < 1 then return f.proj end
+  local hit
+  for i = 0, 512 do
+    local p = reaper.EnumProjects(i)
+    if not p then break end
+    local b = band.binding(p)
+    if b and b.song == song and (b.room or "main") == room and band.same_studio(b.root, root) then hit = p; break end
+  end
+  tab_of[k] = { proj = hit, at = now }
+  return hit
+end
+function sync.project_here(song, room, root)
   local h = sync.claims_here
-  if type(h) ~= "table" or not h.proj or h.song ~= song or h.room ~= room then return nil end
-  local proj = h.proj
+  local proj = type(h) == "table" and h.proj and h.song == song and h.room == room and h.proj or tab_for(song, room, root)
+  if not proj then return nil end
   if reaper.ValidatePtr2 and not reaper.ValidatePtr2(0, proj, "ReaProject*") then return nil end
   -- (a new track's id is written after it's made, which REAPER doesn't count as a change: read again at least once a second)
   local key, now = tostring(proj) .. "|" .. tostring(reaper.GetProjectStateChangeCount(proj)) .. "|" .. reaper.CountTracks(proj), reaper.time_precise()
@@ -407,7 +424,7 @@ function sync.set_claims(cfg, song, room, claims, renamed)
   -- (each claimed track's id, under the name it has now: one let go or renamed away leaves no id behind. A stale one sent a later claim on that
   -- name after another track: sync.follow_claims. REAPER check, 0.59.49.73, rt-claims)
   -- (a track claimed by its name alone gets its id here, from this project: a claim follows its track, sync.authority. rt-c3)
-  local here = #(claims.tracks or {}) > 0 and sync.project_here(song, room)
+  local here = #(claims.tracks or {}) > 0 and sync.project_here(song, room, cfg.root)
   if here then
     claims.oids = type(claims.oids) == "table" and claims.oids or {}
     for _, name in ipairs(claims.tracks) do
@@ -696,7 +713,7 @@ function sync.authority(cfg, song, room, s)
   local idle_cut = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - sync.AUTO_IDLE)
   -- (a track claim is on its track's id where this project has it: kept under the name the track has here now, and the claim's own name is
   -- read too (`alias`) while no track here has it, as the look judges a rename by the name before it. rt-c3)
-  local here, alias = sync.project_here(song, room), {}
+  local here, alias = sync.project_here(song, room, cfg.root), {}
   for _, c in ipairs(list) do
     if c and c.user and c.time then
       local gone = released[c.user]
