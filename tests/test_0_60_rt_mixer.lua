@@ -128,7 +128,8 @@ assert(strips[2].why and strips[2].why:find("Bo has claimed"), "a track someone 
 assert(strips[1].why == nil, "an unclaimed one: may")
 
 -- ---- moves ------------------------------------------------------------------------------------------------------------------------------
-local function act(a) return webmixer.action(proj, cfg, b, a) end
+-- (every move as the Mixer page sends it in Edit: with its edit flag. rt-c5)
+local function act(a) for _, k in ipairs({ "set", "fx", "send" }) do if type(a[k]) == "table" then a[k].edit = true end end return webmixer.action(proj, cfg, b, a) end
 local read_json = band.read_json
 band.read_json = function() return { regions = { verse = "Bo" } } end
 act({ id = "a1", set = { o = "T-JAMES-1", k = "v", v = 0.7 } })
@@ -173,6 +174,27 @@ act({ send = { o = "T-JAMES-1", i = 2, to = "T-BO-2", v = 0.9 } })
 assert(tracks[1].sends[3].vol == 0.25 and webmixer.reply.why:find("Bo"), "a send onto a track Bo claimed: refused")
 act({ send = { o = "T-JAMES-1", i = 1, to = "T-JAMES-5", v = 0.9 } })
 assert(tracks[1].sends[2].vol == 1 and webmixer.reply.why:find("changed"), "a send not where the page saw it")
+-- without the edit flag (a page in View, a stale tab): refused before anything changes; solo and Local mixing's own faders need none. rt-c5
+local function bare(a) return webmixer.action(proj, cfg, b, a) end
+local VIEW_WHY = require("dawedit").VIEW_WHY
+local said_v = bare({ id = "v1", set = { o = "T-JAMES-1", k = "v", v = 0.1, done = true } })
+assert(tracks[1].vol == 0.8 and webmixer.reply.id == "v1" and webmixer.reply.why == VIEW_WHY and said_v:find("wasn't made", 1, true), "a fader move without the flag: refused, said")
+bare({ set = { o = "T-JAMES-1", k = "m", v = 1, edit = "true" } })
+assert(tracks[1].mute == 0 and webmixer.reply.why == VIEW_WHY, "a mute without it (only the boolean true counts): refused")
+bare({ fx = { o = "T-JAMES-1", i = 0, name = "ReaEQ", on = true } })
+assert(tracks[1].fx[1].on == false and webmixer.reply.why == VIEW_WHY, "a bypass without it: refused")
+bare({ send = { o = "T-JAMES-1", i = 0, to = "T-JAMES-5", v = 0.2 } })
+assert(tracks[1].sends[1].vol == 0.9 and webmixer.reply.why == VIEW_WHY, "a send level without it: refused")
+bare({ set = { o = "T-JAMES-1", k = "s", v = 1 } })
+assert(tracks[1].solo == 2 and webmixer.reply.ok, "solo needs no flag: only yours")
+bare({ set = { o = "T-JAMES-1", k = "s", v = 0 } })
+projext[band.SECTION .. "/local_mix"] = "1"
+bare({ set = { o = "T-BO-2", k = "v", v = 0.4 } })
+assert(tracks[3].vol == 0.4 and webmixer.reply.ok, "Local mixing: your own faders need no flag")
+bare({ set = { o = "T-BO-2", k = "m", v = 1 } })
+assert(tracks[3].mute == 0 and webmixer.reply.why == VIEW_WHY, "but a mute, which goes to the band, does")
+projext[band.SECTION .. "/local_mix"] = nil
+assert(webmixer.parse({ set = { o = "T-JAMES-1", k = "v", v = 1, edit = true } }).set.edit and not webmixer.parse({ set = { o = "T-JAMES-1", k = "v", v = 1 } }).set.edit, "parse keeps the flag")
 -- the monitor mix
 act({ mon = { peer = "bo-pc:47281", play = 0.5 } })
 assert(la_set.peer == "bo-pc:47281" and la_set.gain == 0.5 and la_set.play == 0.5 and la_set.mute == false, "Play volume: Talk and mute kept")

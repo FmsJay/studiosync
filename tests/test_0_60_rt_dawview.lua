@@ -136,7 +136,8 @@ local function setup_fake(f)
     if k == "I_FOLDERDEPTH" then return t.depth or 0 elseif k == "B_SHOWINTCP" then return t.hidden and 0 or 1
     elseif k == "B_MUTE" then return t.mute and 1 or 0 elseif k == "I_SOLO" then return t.solo and 2 or 0
     elseif k == "I_CUSTOMCOLOR" then return t.color or 0 elseif k == "I_FREEMODE" then return t.lanes and 2 or 0
-    elseif k:find("^C_LANEPLAYS:") then return t.lanes[tonumber(k:match("%d+"))] and 1 or 0 end
+    elseif k:find("^C_LANEPLAYS:") then return t.lanes[tonumber(k:match("%d+"))] and 1 or 0
+    elseif k == "C_LANESCOLLAPSED" then return t.expanded and 0 or 1 elseif k == "I_NUMFIXEDLANES" then return t.nlanes or 0 end -- (rt-c5)
     return 0
   end
   reaper.GetSetMediaTrackInfo_String = function(tr, k)
@@ -391,6 +392,43 @@ print(string.format("payload, 40 tracks / 400 items: whole song %d bytes (header
   .. " first build %.0f ms, look after an edit %.0f ms (plain Lua 5.4, stand-in REAPER)", total, #published.daw, nchunks, lo, hi, #published.dawcur, resent, build_ms, edit_ms))
 assert(total < 400 * 1024, "the whole song under 400 KB: " .. total)
 assert(resent > 0 and resent < total / 5, "an edit resends a fraction: " .. resent .. " of " .. total)
+
+-- ---- rt-c5: a track's fixed lanes expanded in REAPER (every lane a row, the ones that don't play marked), collapsed (only those that play),
+-- and every take while REAPER shows all takes in lanes ------------------------------------------------------------------------------------
+package.loaded.mirror.hinted = nil
+setup_fake({ len = 10, tracks = {
+  { name = "Comp", oid = "tc", lanes = { [0] = true }, expanded = true, nlanes = 3, items = { { pos = 1, len = 2, lane = 0, name = "a" }, { pos = 1, len = 2, lane = 2, name = "c" } } },
+  { name = "Vox", oid = "tv", items = { { pos = 0, len = 3, name = "v", takes = { "take1", "take2", "take3" }, active = 2 } } },
+} })
+local tl_on = false
+reaper.GetToggleCommandStateEx = function(_, id) return id == dawview.TAKE_LANES and tl_on and 1 or 0 end
+reaper.CountTakes = function(item) return item.takes and #item.takes or 1 end
+reaper.GetTake = function(item, k)
+  if not item.takes then return item.take end
+  item.tks = item.tks or {}
+  item.tks[k] = item.tks[k] or { item = item, name = item.takes[k + 1] }
+  return item.tks[k]
+end
+reaper.GetActiveTake = function(item) return item.takes and reaper.GetTake(item, item.active - 1) or item.take end
+reaper.GetTakeName = function(tk) return tk.name or tk.item.name or "" end
+local c5a = dawview.read("P1", "S/main", clock, clock + 1)
+assert(#c5a.tracks[1].items == 2 and c5a.tracks[1].lanes == 3, "expanded lanes: every item, and the track's lane count")
+assert(not c5a.tracks[1].items[1].lane_off and c5a.tracks[1].items[2].lane_off == true, "the lane that doesn't play is marked")
+local c5h, c5c = dawview.build(c5a)
+local comp = c5c[1].t.tr[1]
+assert(c5h.tracks[1].nl == 3 and comp[1].ln == 0 and comp[2].ln == 2 and comp[2].lo == 1 and comp[1].lo == nil, "three rows, as REAPER draws them, the empty middle one too")
+assert(c5a.tracks[2].items[1].takes == nil and c5h.tl == nil and c5c[1].t.tr[2][1].tk == nil, "takes not shown in lanes: the active take only")
+tl_on = true
+local c5b = dawview.read("P1", "S/main", clock, clock + 1)
+local vox = c5b.tracks[2].items[1]
+assert(vox.takes and #vox.takes == 3 and vox.ta == 1 and vox.takes[3].name == "take3" and vox.takes[1].peaks and vox.name == "take2", "every take, the active one's place")
+local c5h2, c5c2 = dawview.build(c5b)
+local vo = c5c2[1].t.tr[2][1]
+assert(c5h2.tl == 1 and #vo.tk == 3 and vo.ta == 1 and vo.tk[1].n == "take1" and vo.tk[2].k == vo.k, "in the topic: tl, each take's name and peaks")
+assert(c5c2[1].sig ~= c5c[1].sig, "showing the takes resends the chunk")
+fake.tracks[1].expanded = false
+local c5d = dawview.read("P1", "S/main", clock, clock + 1)
+assert(#c5d.tracks[1].items == 1 and c5d.tracks[1].lanes == nil and c5d.tracks[1].items[1].name == "a", "collapsed again: only the lane that plays")
 
 -- ---- the page files: there, linked, and talking to the topics above ---------------------------------------------------------------------
 local function read(path) local f = assert(io.open(path, "rb"), path); local d = f:read("a"); f:close(); return d end

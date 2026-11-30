@@ -56,15 +56,15 @@ function webmixer.parse(a)
     local s, lim = a.set, SET[a.set.k]
     local v = lim and num(s.v, lim[1], lim[2])
     if not (oid(s.o) and v) then return nil, "not a control the page showed", out.id end
-    out.set = { o = s.o, k = s.k, v = (s.k == "m" or s.k == "s") and (v >= 0.5 and 1 or 0) or v, done = s.done == true }
+    out.set = { o = s.o, k = s.k, v = (s.k == "m" or s.k == "s") and (v >= 0.5 and 1 or 0) or v, done = s.done == true, edit = s.edit == true }
   elseif type(a.fx) == "table" then
     local f = a.fx
     if not (oid(f.o) and int(f.i, 1023) and type(f.name) == "string" and #f.name <= 400) then return nil, "not a plug-in the page showed", out.id end
-    out.fx = { o = f.o, i = int(f.i, 1023), name = f.name, on = f.on == true }
+    out.fx = { o = f.o, i = int(f.i, 1023), name = f.name, on = f.on == true, edit = f.edit == true }
   elseif type(a.send) == "table" then
     local s = a.send
     if not (oid(s.o) and int(s.i, 255) and oid(s.to) and num(s.v, 0, 16)) then return nil, "not a send the page showed", out.id end
-    out.send = { o = s.o, i = int(s.i, 255), to = s.to, v = num(s.v, 0, 16), done = s.done == true }
+    out.send = { o = s.o, i = int(s.i, 255), to = s.to, v = num(s.v, 0, 16), done = s.done == true, edit = s.edit == true }
   elseif type(a.mon) == "table" then
     local m = a.mon
     if type(m.peer) ~= "string" or #m.peer > 200 then return nil, "not a bandmate the page showed", out.id end
@@ -181,8 +181,10 @@ local function apply(proj, cfg, b, d, now)
     reaper.SetMediaTrackInfo_Value(tr, "I_SOLO", d.set.v == 1 and 2 or 0) -- (solo in place)
     return
   end
-  local may = rules(cfg, b, now)
   local mine = d.set and d.set.k ~= "m" and local_mix(proj) -- (Local mixing: your faders and pan stay yours, so anyone's are yours to move)
+  -- (a change to the song comes only from a page in Edit, with its edit flag, as lib/dawedit.lua's edits: a UI safety, not a permission. rt-c5)
+  if not mine and not c.edit then return require("dawedit").VIEW_WHY end
+  local may = rules(cfg, b, now)
   local why = not mine and may(tr, name, c.o)
   if why then return why end
   if d.set then

@@ -27,6 +27,7 @@ dawview.HIST_EVERY = 10     -- seconds between history builds while History is s
 dawview.HIST_MAX = 2000     -- changes drawn (the newest)
 dawview.NOTE_TEXT = 200     -- characters of a note shown
 dawview.MAX_BARS = 2000
+dawview.TAKE_LANES = 40435 -- (Options: Show all takes in lanes (when room))
 dawview.SLICE = 0.003       -- seconds of a look a tick: a big song's look (150 tracks, 4,000 items: ~50 ms) goes over several ticks
 
 -- A look spread over ticks (bigger projects, James, rt: 4,000 items read and built in one tick held REAPER up ~50 ms each time the change
@@ -92,6 +93,24 @@ function dawview.transport_refusal(cfg, b, who)
   return who.mode == "admins" and "only the driver and admins start and stop" or "only the driver starts and stops"
 end
 
+-- Why this computer's user may change nothing at all in the room, or nil when something is theirs to change (who: sync.authority's second
+-- answer). The Project page greys its Edit switch with these words; each edit is still checked on its own (lib/dawedit.lua), so a room where
+-- some things are yours (Claims: what nobody claimed and what you made; Admins: what you claimed) isn't greyed. Pure. rt-c5
+function dawview.edit_refusal(who, user, may_manage)
+  if type(who) ~= "table" then return nil end
+  if who.mode == "driver" and user ~= who.driver then
+    return who.driver and ("View only: " .. tostring(who.driver) .. " is in control") or "View only: nobody is in control in this room"
+  end
+  if who.mode == "admins" and not may_manage and not (type(who.granted) == "table" and who.granted[user] ~= nil) then
+    for _, list in ipairs({ who.tracks, who.regions }) do
+      for _, c in pairs(type(list) == "table" and list or {}) do if type(c) == "table" and c.user == user then return nil end end
+    end
+    for _, t in ipairs(type(who.times) == "table" and who.times or {}) do if t.user == user then return nil end end
+    return "View only in this room: only admins, and whoever an admin lets edit here, change things"
+  end
+  return nil
+end
+
 -- raw (the reader's, below): { key, len, tracks = { { name, rgb, depth, folder, mute, solo, items = { { pos, len, rgb, mute, name, midi,
 -- peaks, notes, nh } } } }, markers = { { pos, rend, name, rgb, region } }, bars, sigs, tempo, grid }
 -- -> the header (without its chunk count) and the chunks, each { sig, t } (sig: a cheap fingerprint, so a chunk is encoded only when it
@@ -100,6 +119,12 @@ local function item_out(it)
   local o = { p = r3(it.pos), l = r3(it.len), c = it.rgb, m = it.mute and 1 or nil, n = it.name ~= "" and it.name or nil }
   if it.midi then o.x = 1; o.nt = it.notes else o.k = it.peaks end
   o.v = it.vid -- (a video or picture item: which file, where in it, how fast; the page draws its frames. lib/video.lua, rt-video2)
+  o.lo = it.lane_off and 1 or nil -- (a fixed lane that doesn't play, shown while the track's lanes are expanded: drawn dim. rt-c5)
+  -- (every take, while REAPER shows all takes in lanes: { n, c, k | x + nt } each, ta the active one's place. rt-c5)
+  if it.takes then
+    o.tk, o.ta = {}, it.ta
+    for i, t in ipairs(it.takes) do o.tk[i] = { n = t.name ~= "" and t.name or nil, c = t.rgb, k = t.peaks, x = t.midi and 1 or nil, nt = t.notes } end
+  end
   -- (its own fades, in and out: length and, when not linear, shape 0..6. Not the auto-crossfade's: those come from overlaps. rt-p14)
   if (it.fi or 0) > 0 then o.fi, o.fis = r3(it.fi), it.fis ~= 0 and it.fis or nil end
   if (it.fo or 0) > 0 then o.fo, o.fos = r3(it.fo), it.fos ~= 0 and it.fos or nil end
@@ -107,11 +132,23 @@ local function item_out(it)
 end
 local function item_sig(it)
   return table.concat({ r3(it.pos), r3(it.len), it.rgb or "", it.mute and 1 or 0, it.name or "", it.midi and ("x" .. (it.nh or #(it.notes or {}))) or (it.peaks or ""),
-    it.vid and (it.vid.id .. "@" .. it.vid.o .. "x" .. it.vid.r) or "", r3(it.fi or 0), it.fis or 0, r3(it.fo or 0), it.fos or 0, it.lane or "" }, "|")
+    it.vid and (it.vid.id .. "@" .. it.vid.o .. "x" .. it.vid.r) or "", r3(it.fi or 0), it.fis or 0, r3(it.fo or 0), it.fos or 0, it.lane or "",
+    it.lane_off and 1 or 0, it.takes and dawview.takes_sig(it) or "" }, "|")
+end
+function dawview.takes_sig(it)
+  local s = { it.ta or 0 }
+  for _, t in ipairs(it.takes) do s[#s + 1] = (t.name or "") .. "/" .. (t.rgb or "") .. "/" .. (t.midi and ("x" .. (t.nh or #(t.notes or {}))) or (t.peaks or "")) end
+  return table.concat(s, ":")
 end
 -- A track's fixed lanes that hold shown items (lib/dawview.lua items_of: the lanes that play), in order -> REAPER's lane -> its row on the page
 -- (0-based), and how many rows; nil when there's one row or none (the page draws it as a plain track). Pure. rt-ui7
-function dawview.lane_rows(items)
+-- `all` (optional): the track's lane count while its lanes are expanded in REAPER: every lane is a row then, empty or not, as REAPER draws them. rt-c5
+function dawview.lane_rows(items, all)
+  if (tonumber(all) or 0) >= 2 then
+    local at = {}
+    for l = 0, math.floor(all) - 1 do at[l] = l end
+    return at, math.floor(all)
+  end
   local seen, order = {}, {}
   for _, it in ipairs(items or {}) do
     local l = it.lane
@@ -131,7 +168,7 @@ function dawview.build(raw, per)
     -- (e: how many envelopes it has, so the page offers its automation lanes: stage 3, lib/dawmidi.lua)
     -- (h: its height in REAPER's arrange, px, so the page draws tall and short tracks as REAPER does; nl: rows of fixed lanes, each item's ln
     -- its row. rt-ui7)
-    local rows, nl = dawview.lane_rows(tr.items)
+    local rows, nl = dawview.lane_rows(tr.items, tr.lanes)
     tracks[i] = { n = tr.name, c = tr.rgb, d = tr.depth > 0 and tr.depth or nil, f = tr.folder and 1 or nil, m = tr.mute and 1 or nil, s = tr.solo and 1 or nil,
       e = (tr.envs or 0) > 0 and tr.envs or nil, h = (tonumber(tr.h) or 0) > 0 and math.floor(tr.h) or nil, nl = nl }
     local k = (i - 1) // per + 1
@@ -151,7 +188,9 @@ function dawview.build(raw, per)
   -- (i: REAPER's own number for it, which an edit from the page names it by: lib/dawedit.lua)
   for i, m in ipairs(raw.markers or {}) do markers[i] = { p = r3(m.pos), e = m.region and r3(m.rend) or nil, n = m.name ~= "" and m.name or nil, c = m.rgb, i = m.num } end
   local header = { key = raw.key, len = r3(raw.len), tracks = tracks, markers = markers, bars = raw.bars or {}, sigs = raw.sigs or {},
-    tempo = raw.tempo or {}, grid = raw.grid, per = per, snap = raw.snap and 1 or nil, rf = raw.rf }
+    tempo = raw.tempo or {}, grid = raw.grid, per = per, snap = raw.snap and 1 or nil, rf = raw.rf,
+    -- (rt-c5: REAPER shows all takes in lanes; the sample rate, frame rate and time offset the ruler's samples, h:m:s:f and frames need)
+    tl = raw.tl and 1 or nil, sr = raw.sr, fps = raw.fps, to = raw.to ~= 0 and raw.to or nil }
   return header, chunks
 end
 -- Which chunks to publish: the ones whose fingerprint moved since `state.sigs`, and the topics of chunks no longer there (published once as
@@ -282,11 +321,16 @@ dawview.native_rgb = native_rgb
 function dawview.shown(tr)
   return not require("mirror").local_track(tr) and band.track_ext(tr, "band_stem") == "" and reaper.GetMediaTrackInfo_Value(tr, "B_SHOWINTCP") ~= 0
 end
+-- (and every lane while the track's lanes are expanded in REAPER, as it draws them: C_LANESCOLLAPSED 0. rt-c5)
+function dawview.lanes_expanded(tr)
+  return reaper.GetMediaTrackInfo_Value(tr, "I_FREEMODE") == 2 and reaper.GetMediaTrackInfo_Value(tr, "C_LANESCOLLAPSED") == 0
+end
 function dawview.items_of(tr)
   local out, lanes = {}, reaper.GetMediaTrackInfo_Value(tr, "I_FREEMODE") == 2
+  local all = lanes and dawview.lanes_expanded(tr)
   for j = 0, reaper.CountTrackMediaItems(tr) - 1 do
     local it = reaper.GetTrackMediaItem(tr, j)
-    local lane = lanes and math.floor(reaper.GetMediaItemInfo_Value(it, "I_FIXEDLANE")) or nil
+    local lane = lanes and not all and math.floor(reaper.GetMediaItemInfo_Value(it, "I_FIXEDLANE")) or nil
     if not lane or reaper.GetMediaTrackInfo_Value(tr, "C_LANEPLAYS:" .. lane) ~= 0 then out[#out + 1] = it end
   end
   return out
@@ -348,9 +392,20 @@ local function take_notes(take, pos, len)
 end
 -- One track's items as the page draws them. -> the list, whether some peaks are still to read, whether to read this track again next look
 -- (peaks REAPER hasn't built yet, or a video item, which the look offers again each time).
-local function read_items(tr, now, budget_end)
+-- One take as the page draws it in a take lane (rt-c5): its name, colour, and peaks or notes. -> it, whether peaks are still to read this
+-- look (the budget ran out), whether to read the track again next look (peaks REAPER hasn't built yet).
+local function take_out(take, pos, len, now, budget_end)
+  local t = { name = reaper.GetTakeName(take):sub(1, dawview.NAME_MAX), rgb = native_rgb(reaper.GetMediaItemTakeInfo_Value(take, "I_CUSTOMCOLOR")) }
+  if reaper.TakeIsMIDI(take) then t.midi = true; t.notes, t.nh = take_notes(take, pos, len); return t, false, false end
+  local more
+  if len > 0 then t.peaks, more = take_peaks(take, pos, len, now, budget_end) end
+  return t, more, more or (len > 0 and t.peaks == nil)
+end
+-- tl: REAPER shows all takes in lanes (each item with more than one take gets them all: rt-c5).
+local function read_items(tr, now, budget_end, tl)
   local items, pending, again = {}, false, false
   local fixed = reaper.GetMediaTrackInfo_Value(tr, "I_FREEMODE") == 2 -- (fixed lanes: each item's lane, so the page draws them in rows. rt-ui7)
+  local expanded = fixed and dawview.lanes_expanded(tr) -- (every lane shown: the ones that don't play are marked. rt-c5)
   for _, it in ipairs(dawview.items_of(tr)) do
     local pos, len = reaper.GetMediaItemInfo_Value(it, "D_POSITION"), reaper.GetMediaItemInfo_Value(it, "D_LENGTH")
     local take = reaper.GetActiveTake(it)
@@ -361,6 +416,21 @@ local function read_items(tr, now, budget_end)
     -- (the shapes only where there's a fade: two calls fewer an item on a song with none)
     if (o.fi or 0) > 0 then o.fis = math.floor(reaper.GetMediaItemInfo_Value(it, "C_FADEINSHAPE")) end
     if (o.fo or 0) > 0 then o.fos = math.floor(reaper.GetMediaItemInfo_Value(it, "C_FADEOUTSHAPE")) end
+    if expanded and o.lane then o.lane_off = reaper.GetMediaTrackInfo_Value(tr, "C_LANEPLAYS:" .. o.lane) == 0 end
+    local nt = tl and reaper.CountTakes(it) or 0
+    if nt > 1 then
+      o.takes = {}
+      for k = 0, nt - 1 do
+        local tk = reaper.GetTake(it, k)
+        if tk then
+          local t, more, later = take_out(tk, pos, len, now, budget_end)
+          o.takes[#o.takes + 1] = t
+          if tk == take then o.ta = #o.takes - 1 end
+          pending = pending or more
+          again = again or later
+        end
+      end
+    end
     if take then
       o.name = reaper.GetTakeName(take):sub(1, dawview.NAME_MAX)
       o.rgb = native_rgb(reaper.GetMediaItemTakeInfo_Value(take, "I_CUSTOMCOLOR")) or o.rgb
@@ -382,7 +452,7 @@ local function tkey(tr) return tostring(tr) .. "\0" .. tostring(reaper.GetTrackG
 -- What a track's items show that its own count, first and last item and lanes would move: a cheap line per track for the partial look (below).
 local function items_fp(tr)
   local n = reaper.CountTrackMediaItems(tr)
-  local f = { n, reaper.GetMediaTrackInfo_Value(tr, "I_FREEMODE") }
+  local f = { n, reaper.GetMediaTrackInfo_Value(tr, "I_FREEMODE"), reaper.GetMediaTrackInfo_Value(tr, "C_LANESCOLLAPSED") }
   if n > 0 then
     local a, z = reaper.GetTrackMediaItem(tr, 0), reaper.GetTrackMediaItem(tr, n - 1)
     f[#f + 1] = reaper.GetMediaItemInfo_Value(a, "D_POSITION")
@@ -400,7 +470,8 @@ end
 -- (rt-perf cut 8: the whole read was 40-45 ms on a heavy song, up to four times a second while editing.)
 function dawview.read(proj, key, now, budget_end, tc, full)
   local mirror = require("mirror")
-  local partial = tc ~= nil and not full
+  local tl = reaper.GetToggleCommandStateEx(0, dawview.TAKE_LANES) == 1 -- (Options: Show all takes in lanes: every take drawn. rt-c5)
+  local partial = tc ~= nil and not full and tc.tl == tl -- (that option changed: every track again, with its takes or without)
   if not partial then
     for _, c in pairs(peak_cache) do c.seen = nil end
     for _, c in pairs(note_cache) do c.seen = nil end
@@ -423,7 +494,8 @@ function dawview.read(proj, key, now, budget_end, tc, full)
       local name = select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false))
       local t = { name = name, rgb = native_rgb(band.track_colour(tr)), depth = indent, folder = fd == 1, mute = reaper.GetMediaTrackInfo_Value(tr, "B_MUTE") ~= 0,
         solo = reaper.GetMediaTrackInfo_Value(tr, "I_SOLO") ~= 0, items = {}, envs = tonumber(reaper.CountTrackEnvelopes(tr)) or 0,
-        h = tonumber(reaper.GetMediaTrackInfo_Value(tr, "I_TCPH")) } -- (its height in the arrange, px: rt-ui7)
+        h = tonumber(reaper.GetMediaTrackInfo_Value(tr, "I_TCPH")), -- (its height in the arrange, px: rt-ui7)
+        lanes = dawview.lanes_expanded(tr) and math.floor(reaper.GetMediaTrackInfo_Value(tr, "I_NUMFIXEDLANES")) or nil } -- (expanded lanes: rt-c5)
       raw.tracks[#raw.tracks + 1] = t
       local place = #raw.tracks - 1
       local oid = mirror.track_oid(tr)
@@ -437,19 +509,19 @@ function dawview.read(proj, key, now, budget_end, tc, full)
           keep[g] = old
         else
           local more, again
-          t.items, more, again = read_items(tr, now, budget_end)
+          t.items, more, again = read_items(tr, now, budget_end, tl)
           pending = pending or more
           keep[g] = { fp = fp, items = t.items, again = again }
         end
       else
         local more
-        t.items, more = read_items(tr, now, budget_end)
+        t.items, more = read_items(tr, now, budget_end, tl)
         pending = pending or more
       end
     end
   end
   if tc then
-    tc.tracks = keep
+    tc.tracks, tc.tl = keep, tl
     tc.hint = {}
     for tr in pairs(hint) do if type(tr) ~= "string" then tc.hint[tkey(tr)] = true end end
   end
@@ -478,10 +550,15 @@ function dawview.read(proj, key, now, budget_end, tc, full)
   raw.grid = select(2, reaper.GetSetProjectGrid(proj, false))
   raw.snap = reaper.GetToggleCommandStateEx(0, band.FRONT_TOGGLES.snap) == 1 -- (the page snaps a drag as REAPER would; dawedit snaps it again)
   raw.rf = dawview.ruler_mode()
+  raw.tl = tl
+  -- (what the page needs to write positions in the ruler's samples, h:m:s:f or frames as REAPER does, offset by the project's start time. rt-c5)
+  if raw.rf == 4 then raw.sr = band.srate(proj) end
+  if raw.rf == 5 or raw.rf == 8 then raw.fps = r3(reaper.TimeMap_curFrameRate(proj)) end
+  raw.to = r3(reaper.GetProjectTimeOffset(proj, false))
   return raw, pending, places
 end
 -- The ruler's time format, so the page's ruler and time read as REAPER's do: format_timestr_pos with -1 writes a position in the project's own
--- format; matched against the modes it names (0 m:ss, 1 bars.beats and m:ss, 2 bars.beats, 3 seconds, 4 samples, 5 h:m:s:f). -> 0..5, or nil
+-- format; matched against the modes it names (0 m:ss, 1 bars.beats and m:ss, 2 bars.beats, 3 seconds, 4 samples, 5 h:m:s:f, 8 frames). -> one of those, or nil
 -- (another format, or no answer). rt-ui7
 function dawview.ruler_mode()
   local f = reaper.format_timestr_pos
@@ -489,6 +566,8 @@ function dawview.ruler_mode()
   local own = f(61.25, "", -1)
   if type(own) ~= "string" or own == "" then return nil end
   for m = 0, 5 do if f(61.25, "", m) == own then return m end end
+  -- (absolute frames, 8: a whole number that none of the above wrote. rt-c5)
+  if f(61.25, "", 8) == own and own:match("^%-?%d+$") then return 8 end
   return nil
 end
 
@@ -580,7 +659,9 @@ function dawview.tick(proj, cfg, b, publish, who, now)
       for _, k in ipairs(changed) do publish("dawc" .. k, chunks[k + 1].t); pause() end
       for _, k in ipairs(gone) do publish("dawc" .. k, { key = key, k = k, gone = true }) end
       header.chunks, header.me = #chunks, cfg.user
-      header.may = who and dawview.may_transport(who.mode, cfg.user, who.driver, require("groups").may_manage(cfg.root, cfg.user)) or nil
+      local mm = who and require("groups").may_manage(cfg.root, cfg.user)
+      header.may = who and dawview.may_transport(who.mode, cfg.user, who.driver, mm) or nil
+      header.ro = who and dawview.edit_refusal(who, cfg.user, mm) or nil -- (the page's Edit greyed, with why. rt-c5)
       publish("daw", header)
     end)
   end

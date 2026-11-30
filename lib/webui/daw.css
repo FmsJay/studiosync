@@ -104,6 +104,9 @@
 .dmode .dme[aria-pressed="true"] { background: #e8590c; border-color: #e8590c; }
 .dmnote { margin-left: 8px; font-size: 13px; font-weight: 600; color: #e8590c; white-space: nowrap; }
 .dmnote[hidden] { display: none; }
+.dmode .dme:disabled { opacity: .45; cursor: not-allowed; } /* (greyed: this computer may change nothing in the room, rt-c5) */
+.dmwhy { margin-left: 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 22em; }
+.dmwhy[hidden] { display: none; }
 .song.ssediting .dbar, .song.ssediting .dwrap, .mixer.ssediting { box-shadow: inset 0 0 0 2px #e8590c; }
 .song:not(.ssediting) .dedit .eonly { display: none; }
 .mixer > .dmode { margin: 0 0 6px; }

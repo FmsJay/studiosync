@@ -366,3 +366,174 @@ def native_undo(ctx):
         ctx.quiet()
         undo_split(ctx, w, lambda: ctx.do(w, "reaper.Main_OnCommand(40029, 0) return LV.out(true)"), "REAPER's Edit > Undo")
         p.no_errors()
+
+
+# ---- rt-c5: the page more like REAPER (docs/rt/rt-c5.md) ----
+
+def _lanes_song(ctx, w):
+    """A: fixed lanes, two of them, its lanes expanded; lane 0 plays (an item at 2-6), lane 1 doesn't (an item at 2-6 there too)."""
+    _song(ctx, w)
+    ctx.do(w, f"""
+local t = LV.track(P, {lua_str(T(ctx, 'A'))})
+LV.midi_item(P, {lua_str(T(ctx, 'A'))}, 2.0, 4.0)
+reaper.SetMediaTrackInfo_Value(t, "I_FREEMODE", 2)
+reaper.SetMediaTrackInfo_Value(t, "I_NUMFIXEDLANES", 2)
+reaper.SetMediaItemInfo_Value(reaper.GetTrackMediaItem(t, 0), "I_FIXEDLANE", 0)
+reaper.SetMediaItemInfo_Value(reaper.GetTrackMediaItem(t, 1), "I_FIXEDLANE", 1)
+reaper.SetMediaTrackInfo_Value(t, "C_LANEPLAYS:0", 1)
+reaper.SetMediaTrackInfo_Value(t, "C_LANEPLAYS:1", 0)
+reaper.SetMediaTrackInfo_Value(t, "C_LANESCOLLAPSED", 0)
+reaper.UpdateTimeline()
+return LV.out(true)""")
+    ctx.quiet()
+
+
+def _lanes_state(ctx, w):
+    return ctx.do(w, f"""
+local t = LV.track(P, {lua_str(T(ctx, 'A'))})
+local o = {{ mode = reaper.GetMediaTrackInfo_Value(t, "I_FREEMODE"), n = reaper.GetMediaTrackInfo_Value(t, "I_NUMFIXEDLANES"),
+  collapsed = reaper.GetMediaTrackInfo_Value(t, "C_LANESCOLLAPSED"), items = {{}} }}
+for i = 0, reaper.CountTrackMediaItems(t) - 1 do
+  local it = reaper.GetTrackMediaItem(t, i)
+  o.items[#o.items + 1] = {{ lane = reaper.GetMediaItemInfo_Value(it, "I_FIXEDLANE"), fi = reaper.GetMediaItemInfo_Value(it, "D_FADEINLEN") }}
+end
+return LV.out(o)""")
+
+
+@scenario("e7 fixed lanes expanded, and a fade handle on the lower lane", "rt-c5: fixed lanes", needs=("l",))
+def lanes_expanded(ctx):
+    """REAPER shows every fixed lane while a track's lanes are expanded: the page draws both rows, the one that doesn't play dim (lo); collapsed,
+    only the lane that plays. On the lower row the fade handle sits at that row's top: dragging it sets the item's fade-in in REAPER."""
+    w = solo(ctx)
+    _lanes_song(ctx, w)
+    ctx.note(f"A in REAPER: {_lanes_state(ctx, w)}")
+    with page(ctx, w, "project/arrange") as p:
+        la = lane_of(p, ctx, "A")
+        rows = p.wait("A's two rows on the page", "(l) => { const t = ssDaw.head.tracks[l], it = ssDaw.lanes[l] || []; return t && t.nl === 2 && it.length === 2 ? it.map((x) => [x.ln, x.lo || 0]) : null; }", la)
+        ctx.check(sorted(rows) == [[0, 0], [1, 1]], f"rows and the lane that doesn't play: {rows}")
+        # the fade handle on the lower row: its top-left corner, dragged a second right (Edit on)
+        edit_mode(p)
+        r = p.ev("""(l) => { const i = (ssDaw.lanes[l] || []).findIndex((x) => x.ln === 1); if (i < 0) return null;
+          const it = ssDaw.lanes[l][i], h = ssDaw.laneH(l), b = document.querySelector('.dcv').getBoundingClientRect();
+          const top = ssDaw.laneY(l) + 1 + (h - 2) / 2;
+          return { x: b.left + ssDaw.xOf(it.p) + 3, y: b.top + top + 4, pps: ssDaw.view().pps }; }""", la)
+        if not r:
+            raise Fail("no item on A's lower row")
+        click(p, r["x"] + 20, r["y"] + 4)
+        drag(p, r["x"], r["y"], r["x"] + 1.0 * r["pps"], r["y"])
+        ctx.wait("a fade-in on the lower lane's item in REAPER", lambda: any(i["lane"] == 1 and i["fi"] > 0.4 for i in _lanes_state(ctx, w)["items"]), timeout=15, every=0.5)
+        ctx.note(f"after the drag: {_lanes_state(ctx, w)}; undo top {undo_top(ctx, w)!r}")
+        # collapsed: only the lane that plays
+        ctx.do(w, f"reaper.SetMediaTrackInfo_Value(LV.track(P, {lua_str(T(ctx, 'A'))}), 'C_LANESCOLLAPSED', 1) reaper.UpdateTimeline() return LV.out(true)")
+        p.wait("A collapsed on the page: one item, no rows", "(l) => { const t = ssDaw.head.tracks[l]; return t && !t.nl && (ssDaw.lanes[l] || []).length === 1; }", la, timeout=25)
+        p.no_errors()
+
+
+@scenario("e8 take lanes and fade shapes on the page", "rt-c5: takes, fades", needs=("l",))
+def takes_fades(ctx):
+    """Options > Show all takes in lanes: B's item with two takes comes to the page with both (tk) and which is active (ta); off again, the
+    active take alone. A fade-in of shape 4 (type 4 in REAPER's menu, 3 in the API) set in REAPER shows on the page; the page's own shape box
+    sets type 7 back in REAPER."""
+    w = solo(ctx)
+    _song(ctx, w)
+    tl0 = ctx.do(w, "return LV.out(reaper.GetToggleCommandStateEx(0, 40435))")
+    ctx.cleanups.append(lambda: ctx.do(w, f"if reaper.GetToggleCommandStateEx(0, 40435) ~= {tl0} then reaper.Main_OnCommand(40435, 0) end return LV.out(true)"))
+    ctx.do(w, f"""
+local name = {lua_str(T(ctx, 'B'))}
+LV.midi_item(P, name, 4.5, 2.5)
+local it = reaper.GetTrackMediaItem(LV.track(P, name), 0)
+local tk = reaper.AddTakeToMediaItem(it)
+reaper.GetSetMediaItemTakeInfo_String(tk, "P_NAME", "wc take 2", true)
+reaper.SetActiveTake(reaper.GetTake(it, 0))
+local a = reaper.GetTrackMediaItem(LV.track(P, {lua_str(T(ctx, 'A'))}), 0)
+reaper.SetMediaItemInfo_Value(a, "D_FADEINLEN", 1.0)
+reaper.SetMediaItemInfo_Value(a, "C_FADEINSHAPE", 3)
+if reaper.GetToggleCommandStateEx(0, 40435) ~= 1 then reaper.Main_OnCommand(40435, 0) end
+reaper.UpdateArrange()
+return LV.out(true)""")
+    ctx.quiet()
+    with page(ctx, w, "project/arrange") as p:
+        la, lb = lane_of(p, ctx, "A"), lane_of(p, ctx, "B")
+        tk = p.wait("B's two takes on the page", "(l) => { const it = (ssDaw.lanes[l] || [])[0]; return ssDaw.head.tl === 1 && it && it.tk && it.tk.length === 2 ? [it.ta || 0, it.tk.map((t) => t.n || '')] : null; }", lb, timeout=25)
+        ctx.check(tk[0] == 0 and tk[1][1] == "wc take 2", f"the takes and the active one: {tk}")
+        ctx.do(w, "if reaper.GetToggleCommandStateEx(0, 40435) == 1 then reaper.Main_OnCommand(40435, 0) end return LV.out(true)")
+        p.wait("takes in lanes off: the active take alone", "(l) => { const it = (ssDaw.lanes[l] || [])[0]; return !ssDaw.head.tl && it && !it.tk; }", lb, timeout=25)
+        f = p.wait("A's fade on the page", "(l) => { const it = (ssDaw.lanes[l] || [])[0]; return it && Math.abs((it.fi || 0) - 1) < 0.01 ? [it.fi, it.fis || 0] : null; }", la)
+        ctx.check(f[1] == 3, f"the fade's shape on the page: {f}")
+        edit_mode(p)
+        m = item_xy(p, la)
+        click(p, m["x"], m["y"])
+        p.wait("the item selected", "() => !document.querySelector('#song .eshape').disabled")
+        p.pg.select_option("#song .dedit select.eshape >> nth=0", "6")
+        shape = lambda: ctx.do(w, f"return LV.out(reaper.GetMediaItemInfo_Value(reaper.GetTrackMediaItem(LV.track(P, {lua_str(T(ctx, 'A'))}), 0), 'C_FADEINSHAPE'))")
+        ctx.wait("type 7 (6) in REAPER", lambda: shape() == 6, timeout=10, every=0.3)
+        p.wait("and on the page", "(l) => ((ssDaw.lanes[l] || [])[0] || {}).fis === 6", la)
+        p.no_errors()
+
+
+RULER = {0: 40365, 1: 40366, 2: 40367, 3: 40368, 4: 40369, 5: 40370, 8: 41973}  # View: Time unit for ruler: ...
+
+
+@scenario("e9 the ruler's time formats on the page", "rt-c5: time formats", needs=("l",))
+def time_formats(ctx):
+    """REAPER's ruler in seconds, samples, h:m:s:f and absolute frames: the page's ruler mode follows (rf) and its time reads the same way.
+    The ruler goes back to how it was."""
+    w = solo(ctx)
+    _song(ctx, w)
+    rf0 = ctx.do(w, "return LV.out(LV.lib() and require('dawview').ruler_mode() or false)")
+    if rf0 in RULER.keys():
+        ctx.cleanups.append(lambda: ctx.do(w, f"reaper.Main_OnCommand({RULER[rf0]}, 0) return LV.out(true)"))
+    set_cursor(ctx, w, 61.25)
+    with page(ctx, w, "project/arrange") as p:
+        for rf, cmd, pat in ((3, 40368, r"^\d+\.\d{3}$"), (4, 40369, r"^\d+$"), (5, 40370, r"^\d+:\d\d:\d\d:\d\d$"), (8, 41973, r"^\d+$")):
+            ctx.do(w, f"reaper.Main_OnCommand({cmd}, 0) return LV.out(true)")
+            got = p.wait(f"the page's ruler in mode {rf}", "(rf) => ssDaw.head && ssDaw.head.rf === rf ? (document.querySelector('#song .dtime') || {}).textContent : null", rf, timeout=25)
+            want = ctx.do(w, "return LV.out(reaper.format_timestr_pos(61.25, '', -1))")
+            import re
+            ctx.check(re.match(pat, got.strip()), f"mode {rf}: the page's time {got!r} isn't in that format")
+            ctx.note(f"mode {rf}: page {got.strip()!r}, REAPER {want!r}")
+        p.no_errors()
+
+
+@scenario("e10 Edit greyed in a Driver room, with why", "rt-c5: Edit greyed", needs=("d", "l"))
+def edit_greyed(ctx):
+    """The room in Driver only: on the computer that isn't driving, the page's Edit is greyed and says "View only: <driver> is in control"
+    (the Mixer's too); back to Open, Edit comes back."""
+    _song(ctx, "l")
+    mode = lambda m: ctx.do("d", f"local band = LV.lib(); local sync = require('sync'); local cfg = {{ root = LV.studio_root(), user = reaper.GetExtState('BandSync', 'user') }}; sync.set_mode(cfg, SONG, 'main', {lua_str(m)}, cfg.user); return LV.out(true)")
+    ctx.cleanups.append(lambda: mode("everyone"))
+    mode("driver")
+    drv = ctx.do("l", "local band = LV.lib(); local sync = require('sync'); local cfg = band.settings(); return LV.out(sync.driver(cfg, SONG, 'main') or false)")
+    me = {w: ctx.do(w, "return LV.out(reaper.GetExtState('BandSync', 'user'))") for w in ("d", "l")}
+    w = "l" if me["l"] != drv else "d"
+    ctx.note(f"driver {drv!r}; checking {NAMES[w]}'s page ({me[w]!r})")
+    with page(ctx, w, "project/arrange") as p:
+        ro = p.wait("Edit greyed", "() => ssDaw.head && ssDaw.head.ro && document.querySelector('#song .dme').disabled ? [ssDaw.head.ro, document.querySelector('#song .dmwhy').textContent] : null", timeout=30)
+        ctx.check("in control" in ro[0] and ro[0] == ro[1], f"the words: {ro}")
+        p.go("project/mixer")
+        p.wait("the Mixer's Edit greyed too", "() => { const b = document.querySelector('.mixer .dme'); return b && b.disabled; }")
+        p.go("project/arrange")
+        mode("everyone")
+        p.wait("Edit back once the room is Open", "() => ssDaw.head && !ssDaw.head.ro && !document.querySelector('#song .dme').disabled", timeout=30)
+        p.no_errors()
+
+
+@scenario("e11 the Mixer refuses a move without the edit flag", "rt-c5: webmixer flag", needs=("l",))
+def mixer_flag(ctx):
+    """A Mixer move posted without edit: true (a stale tab, a page in View) is refused with dawedit's View words and nothing changes; the
+    same move with the flag mutes the track."""
+    w = solo(ctx)
+    _song(ctx, w)
+    muted = lambda: ctx.do(w, f"return LV.out(reaper.GetMediaTrackInfo_Value(LV.track(P, {lua_str(T(ctx, 'A'))}), 'B_MUTE'))")
+    ctx.cleanups.append(lambda: ctx.do(w, f"reaper.SetMediaTrackInfo_Value(LV.track(P, {lua_str(T(ctx, 'A'))}), 'B_MUTE', 0) return LV.out(true)"))
+    with page(ctx, w, "project/mixer") as p:
+        o = p.wait("A's strip", "(n) => { const m = ssTabs.topics.mix; const s = m && (m.strips || []).find((x) => x.name === n); return s ? s.o : null; }", T(ctx, "A"))
+        p.act("mixer", {"id": "wcmx1", "set": {"o": o, "k": "m", "v": 1, "done": True}})
+        r = p.wait("the Mixer's answer", "() => { const r = ssTabs.topics.mixr; return r && r.id === 'wcmx1' ? r : null; }", timeout=10)
+        ctx.check(r.get("why") and "View" in r["why"], f"a move without the flag wasn't refused: {r}")
+        ctx.check(muted() == 0, "the track was muted anyway")
+        p.act("mixer", {"id": "wcmx2", "set": {"o": o, "k": "m", "v": 1, "done": True, "edit": True}})
+        r = p.wait("the Mixer's answer", "() => { const r = ssTabs.topics.mixr; return r && r.id === 'wcmx2' ? r : null; }", timeout=10)
+        ctx.check(r.get("ok"), f"with the flag: {r}")
+        ctx.wait("A muted in REAPER", lambda: muted() == 1, timeout=10, every=0.3)
+        p.no_errors()
