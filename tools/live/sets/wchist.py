@@ -179,8 +179,10 @@ def listen_then(ctx):
         tlt = tl.group(1) if tl else ""
         ctx.check("120" in tlt, "the prep doesn't put the map then (120 bpm) in")
         rpp_marks = re.findall(r'^\s*MARKER \d+ \S+ "([^"]*)"', j["rpp"], re.M)
-        marks_then = "WC then" in tlt and "WC now" not in tlt or (rpp_marks == ["WC then"])
-        ctx.note(f"markers in job.rpp: {rpp_marks}; in the prep's TL: {'WC then' in tlt}/{'WC now' in tlt}")
+        # (the markers then come from the marker objects since rt-c2: the prep's list has WC then, not WC now, each with its number)
+        tl_names = re.findall(r'\["name"\]="([^"]*)"', tlt)  # (histhear.lit's form)
+        marks_then = "WC then" in tlt and "WC now" not in tlt
+        ctx.note(f"markers in job.rpp (today's, replaced by prep): {rpp_marks}; in the prep's TL: {'WC then' in tlt}/{'WC now' in tlt} {tl_names}")
         # check 3: the track order then (Take above Keys) in the copy the background REAPER renders
         names = re.findall(r'^\s*NAME "?(LV [^"\n]*?)"?\s*$', j["rpp"], re.M)
         order = [n.replace(ctx.prefix, "") for n in names if n.startswith(ctx.prefix)]
@@ -206,13 +208,21 @@ def listen_then(ctx):
         ctx.check(now_pt and now_pt.get("t") <= t_then, f"the lapse left the point when the preview played: {pt} -> {now_pt}")
         p.no_errors()
         ctx.check(lanes == n, f"the lapse's last frame has {lanes} lanes, REAPER {n} tracks (each marker or region a lane of its own?)")
-        ctx.check(marks_then, "the preview has today's markers, not then's (WC now is in it): rt-sync3a's known limit, markers as objects aren't in History's preview")
+        ctx.check(marks_then, f"the preview's markers aren't then's (WC then without WC now): TL {tl_names} (rt-c2: History's preview takes the marker objects then)")
 
 
 @scenario("h4 Restore this point: the tempo map comes back; Undo", "rt-history2 4", needs=("l",))
 def restore_then(ctx):
     w = solo(ctx)
     t_then, t_last = _story(ctx, w)
+    # (rt-c2: a marker renamed since the point comes back renamed as it was: before, the Restore's plan left marker objects out, histhear.settle)
+    ctx.do(w, """for i = 0, reaper.CountProjectMarkers(P) - 1 do
+  local _, rgn, pos, rend, name, num = reaper.EnumProjectMarkers3(P, i)
+  if not rgn and name == "WC then" then LV.block(P, "Edit marker", function() reaper.SetProjectMarker4(P, num, false, pos, rend, "WC renamed", 0, 0) end); break end
+end
+return LV.out(true)""")
+    ctx.quiet()
+    sleep(3)
     with page(ctx, w, "history/playback") as p:
         no_reaper_play(p)
         read_all(ctx, p, t_then + 2)  # (the tempo change went 4 s after t_then: History has read that far)
@@ -230,7 +240,7 @@ def restore_then(ctx):
         ctx.wait("the tempo back to 120", lambda: tempo(ctx, w) == [120.0], timeout=40, every=1)
         ms = [m["name"] for m in markers(ctx, w)]
         ctx.note(f"after the Restore: tempo {tempo(ctx, w)}, markers {ms}, said {(hh(p).get('said') or '')[:200]!r}")
-        ctx.check(ms == ["WC then"], f"the markers aren't then's: {ms}")
+        ctx.check(ms == ["WC then"], f"the markers aren't then's (WC then, renamed WC renamed since, back as it was; WC now gone): {ms}")
         ctx.quiet()
         sleep(3)
         # "Undo this change" on the Restore's row in History > Changes (one act: the map comes back with it)

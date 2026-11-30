@@ -382,9 +382,9 @@ function N.state()
   local function r(x) return type(x) == "number" and math.floor(x * 1e6 + 0.5) / 1e6 or x end
   local tempo, markers = band.capture_tempo(F.proj), band.capture_markers(F.proj)
   for _, x in ipairs(tempo) do x.time, x.bpm = r(x.time), r(x.bpm) end
-  -- (a marker's number is each computer's own since markers are objects: two made at once may number differently. In one order by place,
-  -- kind and name: two at one place sit in either order. lib/marks.lua, rt-sync3a)
-  for _, x in ipairs(markers) do x.pos, x["end"], x.num = r(x.pos), r(x["end"]), nil end
+  -- (in one order by place, kind and name: two at one place sit in either order. lib/marks.lua, rt-sync3a. Their numbers too: one rule numbers
+  -- them on every computer, two made at once included, rt-c2. An --old lib numbers each computer's own: soak.py --old leaves them out)
+  for _, x in ipairs(markers) do x.pos, x["end"] = r(x.pos), r(x["end"]); if not require("marks").numbers then x.num = nil end end
   table.sort(markers, function(a, b)
     if a.pos ~= b.pos then return a.pos < b.pos end
     if (a.region and 1 or 0) ~= (b.region and 1 or 0) then return not a.region end

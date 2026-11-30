@@ -2,7 +2,9 @@
 a: a marker added on the desktop while LinuxBox, cut off, changes the tempo: both on both, the marker on its beat. b: markers added at once
 on both: each once, on both. c: a region renamed on one while it's moved on the other (cut off): renamed and moved, on both. d: StudioSync's
 Undo of a marker delete brings it back on both. e: updating sends nothing: every marker here has its id and record, and a minute of nobody
-editing sends no marker change. Each needs this build on both computers (lib/marks.lua): on 0.65.5 it stops at once, "needs this build".
+editing sends no marker change (since rt-c2 also the update to marker numbers, hv 15: no marker goes out for it). f (rt-c2): markers added at
+once on both get the same numbers on both, and a renumbering on one reaches the other. Each needs this build on both computers
+(lib/marks.lua): on 0.65.5 it stops at once, "needs this build"; f needs rt-c2's (marks.numbers).
 The markers are named with the scenario's prefix and deleted after it; the tempo is put back to 120. Nothing is saved."""
 import time
 from live import scenario, Fail, Skip, lua_str, NAMES
@@ -46,14 +48,14 @@ return LV.out(true)""")
 
 
 def marks(ctx, w):
-    """The scenario's markers on w: { short name: { pos, end, qn, region, n (how many of that name) } }."""
+    """The scenario's markers on w: { short name: { pos, end, qn, region, num, n (how many of that name) } }."""
     r = ctx.do(w, f"""local out = {{}}
 for i = 0, reaper.CountProjectMarkers(P) - 1 do
-  local _, rgn, pos, rend, name = reaper.EnumProjectMarkers3(P, i)
+  local _, rgn, pos, rend, name, num = reaper.EnumProjectMarkers3(P, i)
   if name:sub(1, {len(ctx.prefix)}) == {lua_str(ctx.prefix)} then
     local k = name:sub({len(ctx.prefix) + 1})
     local was = out[k]
-    out[k] = {{ pos = pos, ["end"] = rend, qn = reaper.TimeMap2_timeToQN(P, pos), region = rgn, n = (was and was.n or 0) + 1 }}
+    out[k] = {{ pos = pos, ["end"] = rend, qn = reaper.TimeMap2_timeToQN(P, pos), region = rgn, num = num, n = (was and was.n or 0) + 1 }}
   end
 end
 return LV.out(out)""")
@@ -153,7 +155,7 @@ def updating_quiet(ctx):
         r = ctx.do(w, """local band = LV.lib(); local cfg, b = band.settings(), band.binding(P)
 local mirror, marks = require('mirror'), require('marks')
 local n, ids, recs, old = 0, 0, 0, 0
-for _, x in ipairs(marks.read(P)) do
+for _, x in ipairs(marks.read(P, nil, true)) do
   n = n + 1
   if x.oid then ids = ids + 1; if x.oid:find('^K%-OLD') then old = old + 1 end; local _, h = mirror.known(P, x.oid); if h == x.hash then recs = recs + 1 end end
 end
@@ -176,3 +178,47 @@ local most = 0; for _, c in pairs(per) do if c > most then most = c end end
 return LV.out(most)""")
     ctx.note(f"the room's conversions: at most {conv} first version(s) of one marker (one per computer that converted it at once)")
     ctx.check(conv <= 3, f"a converted marker has {conv} first versions: more than one per computer")
+
+
+@scenario("f the same marker numbers on every computer", "rt-c2", needs=("d", "x"))
+def numbers_alike(ctx):
+    needs_build(ctx)
+    for w in ctx.on:
+        if not ctx.do(w, "LV.lib(); return LV.out(require('marks').numbers ~= nil)"):
+            raise Skip(f"{NAMES[w]}'s StudioSync numbers markers its own way: needs rt-c2's build (marks.numbers)")
+    # (both at one moment, each REAPER's next free number: the same one, asked for twice)
+    ctx.at_once({
+        "d": f"reaper.AddProjectMarker2(P, false, 50, 50, {lua_str(T(ctx, 'N1'))}, -1, 0) return true",
+        "x": f"reaper.AddProjectMarker2(P, false, 52, 52, {lua_str(T(ctx, 'N2'))}, -1, 0) return true",
+    })
+    last = {}
+
+    def alike(names, extra=lambda m: True):
+        def ok():
+            nonlocal last
+            last = {w: marks(ctx, w) for w in ctx.on}
+            if not all(all(last[w].get(k, {}).get("n") == 1 for k in names) and extra(last[w]) for w in ctx.on):
+                return False
+            return all(len({last[w][k]["num"] for w in ctx.on}) == 1 for k in names)
+        return ok
+    try:
+        ctx.wait("N1 and N2 once each, numbered alike on both and apart", alike(("N1", "N2"), lambda m: m["N1"]["num"] != m["N2"]["num"]), timeout=120, every=3)
+    except Fail:
+        raise Fail("numbers: " + "; ".join(f"{NAMES[w]} {last.get(w)}" for w in ctx.on))
+    ctx.note("numbers: " + ", ".join(f"{NAMES[w]} N1 {last[w]['N1']['num']} N2 {last[w]['N2']['num']}" for w in ctx.on))
+    sleep(SETTLE)
+    # a person's renumbering on LinuxBox: N2 to 90, which travels
+    ctx.do("x", f"""local name = {lua_str(T(ctx, 'N2'))}
+for i = 0, reaper.CountProjectMarkers(P) - 1 do
+  local _, rgn, _, _, n = reaper.EnumProjectMarkers3(P, i)
+  if not rgn and n == name then
+    local m = reaper.GetRegionOrMarker(P, i, "")
+    if m then LV.block(P, "Edit marker", function() reaper.SetRegionOrMarkerInfo_Value(P, m, "I_NUMBER", 90) end) end
+    break
+  end
+end
+return LV.out(true)""")
+    try:
+        ctx.wait("N2 numbered 90 on both", alike(("N1", "N2"), lambda m: m["N2"]["num"] == 90), timeout=90, every=3)
+    except Fail:
+        raise Fail("renumbering: " + "; ".join(f"{NAMES[w]} {last.get(w)}" for w in ctx.on))

@@ -505,11 +505,13 @@ if TL.tempo then
     end
   end
 end
-if TL.markers then
+if TL.markers then -- (an object's place is in quarter notes where it keeps its beats: on the map then, now in. histhear.markers_then, rt-c2)
   for i = reaper.CountProjectMarkers(proj) - 1, 0, -1 do reaper.DeleteProjectMarkerByIndex(proj, i) end
   for _, m in ipairs(TL.markers) do
-    local pos = tonumber(m.pos) or 0
-    reaper.AddProjectMarker2(proj, m.region == true, pos, tonumber(m['end']) or pos, tostring(m.name or ''), math.tointeger(tonumber(m.num)) or -1, 0)
+    local a, b = tostring(m.at or ''):match('^(%S+)%s*(%S*)$')
+    local pos, rend = tonumber(a) or tonumber(m.pos) or 0, tonumber(b) or tonumber(m['end'])
+    if m.beat == 1 then pos = reaper.TimeMap2_QNToTime(proj, pos); rend = rend and reaper.TimeMap2_QNToTime(proj, rend) end
+    reaper.AddProjectMarker2(proj, m.region == true, pos, rend or pos, tostring(m.name or ''), math.tointeger(tonumber(m.num)) or -1, tonumber(m.color) or 0)
   end
 end
 ]==]
@@ -648,6 +650,37 @@ function histhear.moves_since(entries, upto)
   end
   return out
 end
+-- The markers and regions as they stood at entries[upto], for prep (TL.markers): marker objects (rt-sync3a) by the plan (oid -> the version
+-- then, false: not there then; not in it: as today), from today's (`today`: { oid, state } each, marks.read's) and those gone since. A point
+-- before any marker object (an older song's, before this build converted its markers) has the old timeline's list then (tl.markers), when
+-- one is kept. Each { region, at, beat, name, color (native: colour_in), num (by marks.numbers' rule, so then's numbers are the room's) },
+-- in oid order. Pure (colour_in: band.color_in, or nil for none).
+function histhear.markers_then(today, plan, entries, upto, tl, colour_in)
+  local objects = false
+  for i = 1, math.min(upto or 0, #(entries or {})) do if entries[i].obj == "marker" then objects = true; break end end
+  if not objects and tl and type(tl.markers) == "table" and #tl.markers > 0 then return tl.markers end
+  local states, seen = {}, {}
+  for _, x in ipairs(today or {}) do
+    local ev = x.oid and plan[x.oid]
+    if x.oid then seen[x.oid] = true end
+    if ev == nil then states[#states + 1] = { oid = x.oid or "", st = x.state }
+    elseif ev and type(ev.state) == "table" then states[#states + 1] = { oid = x.oid, st = ev.state } end
+  end
+  for oid, ev in pairs(plan or {}) do
+    if oid:sub(1, 1) == "K" and not seen[oid] and ev and type(ev.state) == "table" then states[#states + 1] = { oid = oid, st = ev.state } end
+  end
+  table.sort(states, function(a, b) return a.oid < b.oid end)
+  local rule = {}
+  for k, x in ipairs(states) do rule[k] = { oid = x.oid ~= "" and x.oid or nil, region = tonumber(x.st.region) == 1, ask = math.tointeger(tonumber(x.st.num)) } end
+  local nums = require("marks").numbers(rule)
+  local out = {}
+  for k, x in ipairs(states) do
+    local st = x.st
+    out[k] = { region = tonumber(st.region) == 1, at = tostring(st.at or ""), beat = tonumber(st.beat) == 1 and 1 or nil, name = tostring(st.name or ""),
+      color = colour_in and st.color and colour_in(st.color) or 0, num = nums[k] }
+  end
+  return out
+end
 -- What prep does with the tempo map, from the map then (timeline_at), today's (`now`, the copy's own) and the map each item put in from
 -- History was made under (rebuild's `placed`). Seconds are only right on their own map: an item made under another is moved onto the map
 -- then the way REAPER moves it when a map lands (by its timebase), and so is everything already in the copy, from today's.
@@ -685,7 +718,7 @@ function histhear.settle(plan, here)
   local mirror, out = require("mirror"), {}
   for oid, ev in pairs(plan) do
     local item = mirror.KIND[oid:sub(1, 1)] == "item"
-    local trk = ev and oid:sub(1, 1) ~= "T" and (ev.track or (not item and ("T" .. oid:sub(2)))) or nil -- (a part's track is in its own id)
+    local trk = ev and oid:sub(1, 1) ~= "T" and oid:sub(1, 1) ~= "K" and (ev.track or (not item and ("T" .. oid:sub(2)))) or nil -- (a part's track is in its own id; a marker sits on none, rt-c2)
     if trk and trk ~= mirror.MASTER and plan[trk] == false then
       if item then out[oid] = false end
     elseif trk and trk ~= mirror.MASTER and plan[trk] == nil and here and not here(trk) then -- (left out)
@@ -912,6 +945,12 @@ local function copy_at(proj, cfg, b, upto, dir)
     guid = function() return reaper.genGuid("") end, moves = entries and histhear.moves_since(entries, upto), map_of = entries and histhear.map_of(entries),
     then_map = tl and tl.tempo or band.capture_tempo(proj) })
   info.tl = histhear.tempo_plan(info.placed, tl, band.capture_tempo(proj), info.envplaced) -- (today's map: what the copy was saved with)
+  if upto then -- (the markers then: objects since rt-sync3a, the copy has today's. rt-c2)
+    local today = {}
+    for _, x in ipairs(require("marks").read(proj, nil, true)) do today[#today + 1] = { oid = x.oid, state = x.state } end
+    info.tl = info.tl or {}
+    info.tl.markers = histhear.markers_then(today, plan, entries, upto, tl, band.color_in)
+  end
   return out, info, tl
 end
 -- One job: the copy saved, rebuilt, its prep and the hidden REAPER started. -> nil, or why not.

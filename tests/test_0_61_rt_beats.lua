@@ -331,16 +331,16 @@ do
   print("rt-sync2f 5: updating sends nothing: hash version 11 records of format-1 versions are the band's, read in beats")
 end
 
--- ---- 6. format 3 (rt-sync3a's markers as objects), hash version 14 (rt-fixlive2's stretch markers), level 15 -------------------------------------
+-- ---- 6. format 3 (rt-sync3a's markers as objects), hash version 15 (rt-c2's marker numbers), level 16 -------------------------------------
 do
-  assert(band.FORMAT == 3 and mirror.HV == 14 and sync.LEVEL == 15 and sync.LEVEL >= mirror.HV, "format 3, hash version 14, level 15")
+  assert(band.FORMAT == 3 and mirror.HV == 15 and sync.LEVEL == 16 and sync.LEVEL >= mirror.HV, "format 3, hash version 15, level 16")
   local was = band.FORMAT
   band.FORMAT = 1 -- (a StudioSync from before: format 1)
   local too_new = sync.too_new({ type = "obj", obj = "item", format = 2, lv = 12 })
   band.FORMAT = was
   assert(too_new, "a StudioSync on format 1 holds a format-2 change as too new: it can't read beats")
   assert(not sync.too_new({ type = "obj", obj = "item", format = 1, time = "2026-11-25T10:00:00Z" }), "history in format 1 is read here")
-  print("rt-sync2f 6: format 3, hash version 14, level 15")
+  print("rt-sync2f 6: format 3, hash version 15, level 16")
 end
 
 -- ---- 7. History's preview puts a version in beats on the map then ---------------------------------------------------------------------------

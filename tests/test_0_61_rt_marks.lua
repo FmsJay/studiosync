@@ -1,7 +1,7 @@
 -- rt-sync3a (docs/rt/rt-sync3a.md): markers and regions as objects (lib/marks.lua). Lua 5.4, from the repo root. Each part fails without its
 -- piece:
---  1. (pure) a marker's state: its place in quarter notes where the project's timebase keeps it on its beats, its number never compared or
---     hashed, a bandmate's state checked field by field.
+--  1. (pure) a marker's state: its place in quarter notes where the project's timebase keeps it on its beats, its number hashed (rt-c2),
+--     a bandmate's state checked field by field.
 --  2. An existing song's markers get the same oids on two computers that convert at once (K-OLD<k>-<num>-<region>, k counting repeats), and
 --     a marker made after that a new oid of its maker's.
 --  3. marks.apply: a marker added (its number asked for), changed (moved and renamed) and deleted by its oid; a region's render row.
@@ -42,7 +42,8 @@ do
   local n = {}
   for k, v in pairs(s1) do n[k] = v end
   n.num = 7
-  assert(marks.hash(n) == marks.hash(s1), "its number isn't hashed: each computer's own")
+  assert(marks.hash(n) ~= marks.hash(s1), "its number is hashed: a renumbering travels (rt-c2)")
+  n.num = s1.num
   n.name = "Bridge"
   assert(marks.hash(n) ~= marks.hash(s1), "its name is")
   local a, b = marks.place(A.proj, s1)
@@ -54,7 +55,7 @@ do
   end
   assert(sync.readable({ type = "obj", obj = "marker", oid = "K-X", rev = 1, state = s1 }) and not sync.readable({ type = "obj", obj = "marker", oid = "K-X", rev = 1, state = { region = 9 } }),
     "sync.readable checks a marker's state")
-  print("rt-sync3a 1: a marker's state, in beats, its number its own, checked as bandmate data")
+  print("rt-sync3a 1: a marker's state, in beats, its number hashed, checked as bandmate data")
 end
 
 -- ---- 2. conversion: the same oids on two computers --------------------------------------------------------------------------------------------
@@ -95,12 +96,12 @@ do
   local ok, h = marks.apply(B.proj, { oid = "K-JAMES-1-1", state = { region = 0, at = "40.000000", beat = 1, name = "Hook", num = 9 } })
   local hook = find("Hook")
   assert(ok and hook and math.abs(hook.pos - 20) < 1e-9 and hook.num == 9, "added at quarter note 40 (20 s), its number as asked")
-  assert(h == marks.hash({ region = 0, at = "40.000000", beat = 1, name = "Hook" }), "the hash it reads as here")
+  assert(h == marks.hash({ region = 0, at = "40.000000", beat = 1, name = "Hook", num = 9 }), "the hash it reads as here")
   ok = marks.apply(B.proj, { oid = "K-JAMES-1-1", state = { region = 0, at = "44.000000", beat = 1, name = "Hook 2", num = 9 } })
   assert(ok and find("Hook 2") and math.abs(find("Hook 2").pos - 22) < 1e-9 and not find("Hook"), "moved and renamed: the same marker")
-  -- a number taken here: REAPER gives the next free one
+  -- a number taken here: never doubled; the lower oid keeps it (rt-c2: K-CEE < K-JAMES), the other takes the lowest free
   marks.apply(B.proj, { oid = "K-CEE-1-2", state = { region = 0, at = "50.000000", beat = 1, name = "Other", num = 9 } })
-  assert(find("Other") and find("Other").num ~= 9, "a number taken here isn't doubled")
+  assert(find("Other") and find("Other").num == 9 and find("Hook 2").num ~= 9, "a number asked for twice: the lower oid keeps it")
   -- a region's render row
   local tr = B.add_track("Keys")
   reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_oid", "T-KEYS", true)

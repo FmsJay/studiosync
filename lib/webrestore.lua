@@ -97,7 +97,9 @@ function webrestore.undo_words(entries, i, me, describe, others)
   local words = "Undo " .. describe(entries[i]) .. (together > 1 and string.format(", and the %d other change(s) made with it", together - 1) or "") ..
     ". Everything else stays; the undo goes to the others as a new change."
   if #others > 0 then
-    words = words .. " " .. table.concat(others, ", ") .. " changed it after this: undoing it takes " .. (#others == 1 and mine and "your" or "their") .. " change back too."
+    -- (only what they changed that this change changed too goes back: Undo from ancestry, lib/undo.lua. rt-sync2i Rec 4, rt-c2)
+    words = words .. " " .. table.concat(others, ", ") .. " changed it after this: what " .. (#others == 1 and mine and "you" or "they") ..
+      " changed stays, unless this change changed it too."
   end
   return words
 end

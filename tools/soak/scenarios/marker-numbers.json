@@ -1,0 +1,46 @@
+{
+ "name": "marker-numbers",
+ "what": "rt-c2: marker numbers by one rule everywhere. James and Bee, apart, each add a marker (both get number 2 from REAPER): once together the lower oid keeps 2 and the other is 3 on every computer, and moving it off 2 isn't sent as anybody's renumbering. Then Cee renumbers the Cue marker to 7 (a person's renumbering: it travels), and Bee deletes hers (K-BEE before K-JAMES: hers held 2): James's moves down to 2 everywhere, which it only does if its move to 3 wasn't sent as a renumbering. Before rt-c2 each computer kept its own numbers (Ja 2 on James's, Be 2 on Bee's) and a renumbering stayed where it was made.",
+ "phase": "rt-c2",
+ "today": "passes",
+ "seed": 1,
+ "faults": "clean",
+ "mode": "everyone",
+ "undo_probe": false,
+ "net": [
+  {
+   "t": 24,
+   "until": 60,
+   "offline": "Bee"
+  }
+ ],
+ "edits": [
+  {
+   "t": 30.0,
+   "node": "James",
+   "lua": "reaper.AddProjectMarker2(F.proj, false, 20, 20, 'Ja', -1, 0); return 'added Ja at 20 s'"
+  },
+  {
+   "t": 30.1,
+   "node": "Bee",
+   "lua": "reaper.AddProjectMarker2(F.proj, false, 24, 24, 'Be', -1, 0); return 'added Be at 24 s'"
+  },
+  {
+   "t": 80.0,
+   "node": "Cee",
+   "lua": "local function mk(name) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name then return { i = i, num = num, region = r } end end end; local c = mk('Cue'); reaper.SetRegionOrMarkerInfo_Value(F.proj, reaper.GetRegionOrMarker(F.proj, c.i, ''), 'I_NUMBER', 7); return 'renumbered Cue ' .. c.num .. ' to 7'"
+  },
+  {
+   "t": 100.0,
+   "node": "Bee",
+   "lua": "local function mk(name) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name then return { i = i, num = num, region = r } end end end; local j = mk('Be'); reaper.DeleteProjectMarker(F.proj, j.num, false); return 'deleted Be (' .. j.num .. ')'"
+  }
+ ],
+ "checks": [
+  {
+   "on": "all",
+   "what": "Cue is 7, Ja is 2, no Be, the regions 1 and 2",
+   "lua": "local function mk(name) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name then return { i = i, num = num, region = r } end end end; local c, b = mk('Cue'), mk('Ja'); assert(c and c.num == 7, 'Cue ' .. tostring(c and c.num)); assert(b and b.num == 2, 'Ja ' .. tostring(b and b.num)); assert(not mk('Be'), 'Be is here'); assert(mk('Verse').num == 1 and mk('Chorus').num == 2, 'regions ' .. mk('Verse').num .. ' ' .. mk('Chorus').num)"
+  }
+ ]
+}

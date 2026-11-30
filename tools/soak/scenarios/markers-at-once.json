@@ -1,6 +1,6 @@
 {
  "name": "markers-at-once",
- "what": "rt-sync3a: James, Bee and Cee each add a marker in the same second, Bee and Cee apart. Each picks REAPER's next free number (4 here, on all three), and the timeline, newest wins, kept one of the three lists: two markers lost everywhere. As objects each is its own, with an id of its maker's: all three stand, once each, everywhere (their numbers may differ per computer: REAPER refuses a number taken, so a marker's number is each computer's own).",
+ "what": "rt-sync3a: James, Bee and Cee each add a marker in the same second, Bee and Cee apart. Each picks REAPER's next free number (2 for Ja and Be, 3 for the region Ce), and the timeline, newest wins, kept one of the three lists: two markers lost everywhere. As objects each is its own, with an id of its maker's: all three stand, once each, everywhere. rt-c2: and numbered alike everywhere (the soak compares numbers too): Ja and Be both ask for 2, the lower oid keeps it and the other takes 3, on every computer (before rt-c2 each maker kept 2 for its own).",
  "phase": "rt-sync3a",
  "today": "passes",
  "seed": 1,
@@ -41,6 +41,11 @@
    "on": "all",
    "what": "Ja, Be and the region Ce, once each, and the song's own three",
    "lua": "local function count(name) local c = 0; for i = 0, 40 do local n, _, _, _, nm = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name then c = c + 1 end end; return c end; for _, n in ipairs({ 'Ja', 'Be', 'Ce', 'Verse', 'Chorus', 'Cue' }) do assert(count(n) == 1, n .. ' is here ' .. count(n) .. ' times') end; assert(reaper.CountProjectMarkers(F.proj) == 6, reaper.CountProjectMarkers(F.proj) .. ' markers')"
+  },
+  {
+   "on": "all",
+   "what": "Ja and Be numbered 2 and 3 (one each), the region Ce 3",
+   "lua": "local function mk(name) for i = 0, 40 do local n, r, pos, rend, nm, num = reaper.EnumProjectMarkers3(F.proj, i); if n == 0 then break end; if nm == name then return { i = i, num = num, region = r } end end end; local a, b, c = mk('Ja'), mk('Be'), mk('Ce'); assert(a.num + b.num == 5 and a.num ~= b.num and math.min(a.num, b.num) == 2, 'Ja ' .. a.num .. ', Be ' .. b.num); assert(c.region and c.num == 3, 'Ce ' .. c.num)"
   }
  ]
 }

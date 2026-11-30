@@ -698,6 +698,11 @@ function W.one(w, o)
   -- (a marker from before this build, just given its id, that a bandmate's computer converted first and the room holds as it reads here: that
   -- version is this one, not a second copy of it. lib/marks.lua, rt-sync3a)
   if o.kind == "marker" and not rev and o.oid:find("^K%-OLD") and require("marks").anchor(w.proj, w.room_dir, o) then w.clean[o.oid] = true; return end
+  -- (a marker's record from before its number counted: the version's number is the one it asks for now, nothing goes out. lib/marks.lua, rt-c2)
+  if o.kind == "marker" and rev and (h or "") ~= "" and h ~= o.hash and require("marks").adopt(w.proj, o, event_file(w.room_dir, evid), h) then
+    remember(w.proj, o.oid, rev, o.hash, evid, kord)
+    h = o.hash
+  end
   mirror.asked_of[rk] = nil -- (held for an answer only while this look holds it so again: W.refuse. mirror.apply's track deletion reads it)
   -- (a track whose folder this person didn't change (W.order's refoldered): its parent and depth are the band's version's, whatever REAPER
   -- reads here meanwhile (a folder change landing in pieces, the depths StudioSync works out from the studio's tree, an older StudioSync's

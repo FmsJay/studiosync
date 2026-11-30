@@ -118,7 +118,10 @@ do
   assert(wr.find(es, "a2") == 2 and wr.find(es, "zz") == nil and wr.find(es, 5) == nil, "a change by its id")
   assert(wr.upto(es, { time = "2026-11-27T09:01:30Z" }) == 2 and wr.upto(es, { time = "2026-11-26T00:00:00Z" }) == 0, "where a saved version stands")
   local w = wr.undo_words(es, 1, "James", o.describe, { "Bo", "James" })
-  assert(w:find("^Undo Bo's take on Guitar") and w:find("You, Bo changed it after this: undoing it takes their change back too", 1, true), "undo's words name who changed it after")
+  assert(w:find("^Undo Bo's take on Guitar") and w:find("You, Bo changed it after this: what they changed stays, unless this change changed it too.", 1, true), "undo's words name who changed it after")
+  -- (only what you both changed goes back, not all of theirs: rt-sync2i Rec 4, rt-c2)
+  assert(not w:find("takes their change back", 1, true) and wr.undo_words(es, 1, "James", o.describe, { "James" }):find("You changed it after this: what you changed stays, unless this change changed it too.", 1, true),
+    "the ask says only what you both changed goes back")
 end
 
 -- ---- asks, confirms, yes ------------------------------------------------------------------------------------------------------------------
