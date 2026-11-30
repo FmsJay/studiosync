@@ -16,8 +16,9 @@
 --   owner, beat                 the worker allowed to write (a token), and its heartbeat: token, time, plan, step
 -- One worker writes at a time: it stops before its next step once `owner` names another, and REAPER waits for its heartbeat before starting
 -- one. One stuck on a step (a dead mount) longer than it should take, or gone, is left to stop: what it did is read again from fresh listings.
--- Three failures in a row and passes run on REAPER's thread again for 10 minutes (the old way, slow but sure); ExtState "drive bg" = "off"
--- does that for good.
+-- Three failures in a row and the cloud copy pauses (1 minute, doubling to 10), then a new worker tries again; Health and the log say so.
+-- It never falls back to passes on REAPER's thread: on the Mac 11-29 that fallback listed a Google Drive (File Provider) folder that hung
+-- and froze REAPER for 2 min 44 s (rt-drivefreeze). ExtState "drive bg" = "off" (tests only) still runs them there.
 local band = require("band")
 local bg = {}
 
@@ -29,7 +30,8 @@ bg.BEAT_STALE = 5 -- s an idle worker may go without one
 -- (a worker stops after 240 s with no job (the scripts below; was 60 s): Live sync's rounds are 3 minutes apart, so each started a new
 -- PowerShell on REAPER's thread, 20-35 ms of "submit" on the desktop. rt-drive2, round 7)
 bg.OP_WAIT = 30 -- s the worker may go without a heartbeat on a step (a copy beats each second it makes progress) before it counts as stuck or gone
-bg.GIVE_UP, bg.REST = 3, 600 -- failures in a row before passes run on REAPER's thread again, and for how long
+bg.GIVE_UP = 3 -- failures in a row before the cloud copy pauses
+bg.PAUSE, bg.PAUSE_MAX = 60, 600 -- s the first pause, doubled with each failure after it, at most PAUSE_MAX
 bg.NEED = setmetatable({}, { __tostring = function() return "cloud copy: waiting for the worker's listing" end })
 function bg.is_need(e) return e == bg.NEED end
 
@@ -446,7 +448,7 @@ done
 local inst = nil
 local seq, token, spawned_at = 0, nil, -math.huge
 local job -- in flight: { dir, name, plan, res, ops, started, spawns, checked }
-local fails, rest_until, last_submit = 0, -math.huge, -math.huge
+local fails, paused_until, last_submit, ok_at = 0, -math.huge, -math.huge, -math.huge
 local after = {} -- functions to run once the job they were planned with has finished (drive.date_like after the copies)
 local function sh_q(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
 -- How the worker is started: hidden, never waited for (services.run_hidden). Tests put their own here.
@@ -489,10 +491,21 @@ local function worker_alive(dir)
   return own ~= nil and own == token and now() - spawned_at < bg.START_WAIT
 end
 
--- Whether passes go through the worker now (not after three failures in a row, for 10 minutes; not with ExtState "drive bg" = "off").
-function bg.on() return now() >= rest_until and reaper.GetExtState(band.SECTION, "drive bg") ~= "off" end
+-- Whether passes go through the worker: always, but with ExtState "drive bg" = "off" (tests). A worker that keeps failing pauses the copy
+-- (bg.paused), never sends it back to REAPER's thread.
+function bg.on() return reaper.GetExtState(band.SECTION, "drive bg") ~= "off" end
+-- While the copy is paused: why, in words, else nil.
+function bg.paused()
+  if now() >= paused_until then return nil end
+  return string.format("paused: its background worker stopped answering %d times in a row; a new one tries in %d s", fails, math.ceil(paused_until - now()))
+end
+-- Whether REAPER's thread should keep out of cloud folder `root` itself (drive.root's look): a job is out there, the worker is failing or
+-- paused (the folder may hang a file call for minutes), or it answered in the last 5 minutes (so the folder is there).
+function bg.hands_off(root)
+  return root ~= nil and root == bg.root and (job ~= nil or fails > 0 or now() - ok_at < 300)
+end
 function bg.busy() return job ~= nil end
-function bg.ready() return job == nil and now() - last_submit >= bg.GAP end
+function bg.ready() return job == nil and now() - last_submit >= bg.GAP and now() >= paused_until end
 function bg.after(fn) if plan then plan.after = plan.after or {}; plan.after[#plan.after + 1] = fn end end
 
 -- Start planning in cloud folder `root`: cloud reads and every write go through bg.C (bg.planned) until bg.submit.
@@ -626,12 +639,16 @@ local function fail(j, why)
   L = {} -- (what it did is unknown: every cloud folder is listed again before anything more is planned)
   fails = fails + 1
   local msg = "the cloud copy's background worker " .. why
-  if fails >= bg.GIVE_UP then
-    rest_until = now() + bg.REST
-    fails = bg.GIVE_UP - 1
-    msg = msg .. ": passes run in REAPER again for " .. math.floor(bg.REST / 60) .. " minutes"
-  end
+  local wait
+  if fails >= bg.GIVE_UP then -- (paused, never back on REAPER's thread: rt-drivefreeze)
+    wait = math.min(bg.PAUSE * 2 ^ (fails - bg.GIVE_UP), bg.PAUSE_MAX)
+    paused_until = now() + wait
+    msg = msg .. string.format(" (%d times in a row): the cloud copy is paused for %d s, then a new worker tries again; REAPER doesn't wait for it", fails, wait)
+  else msg = msg .. ": a new worker starts with the next job" end
   band.log(msg)
+  -- (for Health: drive.health_row)
+  pcall(function() reaper.SetExtState(band.SECTION, "drive worker", band.json_encode({ at = os.time(), fails = fails, why = why,
+    paused_until = wait and math.floor(os.time() + wait) or nil }), false) end)
   job = nil
   return { moved = 0, landed = {}, err = msg }
 end
@@ -644,7 +661,11 @@ function bg.poll()
     local _, whole = bg.parse_result(text)
     if whole then
       os.remove(j.res)
-      job, fails = nil, 0
+      if fails > 0 then
+        band.log("the cloud copy's background worker answers again: the cloud copy carries on")
+        pcall(reaper.SetExtState, band.SECTION, "drive worker", "", false)
+      end
+      job, fails, paused_until, ok_at = nil, 0, -math.huge, now()
       return collect(j, text)
     end
   end
@@ -671,7 +692,8 @@ function bg.poll()
 end
 -- (tests)
 function bg.reset()
-  L, F, dirty, plan, missing, job, fails, rest_until, last_submit, token, spawned_at = {}, {}, {}, nil, false, nil, 0, -math.huge, -math.huge, nil, -math.huge
+  L, F, dirty, plan, missing, job, fails, paused_until, last_submit, token, spawned_at = {}, {}, {}, nil, false, nil, 0, -math.huge, -math.huge, nil, -math.huge
+  ok_at = -math.huge
   notwhole = {}
   bg.C = direct
 end

@@ -5,7 +5,7 @@
 --  3. a stand-in slow drive (each cloud call 25 ms): the old pass holds REAPER that long per call, the planned one never touches it;
 --  4. the real worker scripts (PowerShell on Windows, /bin/sh elsewhere; Git's sh here too when it's installed), started as Live sync starts
 --     them: the protocol on real folders, a slow drive (main thread stays under 20 ms a tick), a worker stuck on a step, one killed part-way,
---     one that never starts, and three failures in a row putting passes back on REAPER's thread.
+--     one that never starts, and three failures in a row pausing the copy (rt-drivefreeze: never back on REAPER's thread).
 package.path = "lib/?.lua;" .. package.path
 local json = require("json")
 
@@ -1000,7 +1000,7 @@ do
   clock = clock + 200
   bg_pass()
   check(#(band.ext_json(band.SECTION, "session_media Song") or { 1 }) == 0, "and it leaves the list once the cloud's listing has it")
-  -- the worker off (three failures, or "drive bg" off): the old way, here
+  -- "drive bg" off (tests only; three failures pause the copy instead: rt-drivefreeze): the old way, here
   ext["drive bg"] = "off"
   band.set_ext_json(band.SECTION, "session_media Song", { { from = FROM, to = TO .. "2" } })
   check(sf3.catch_up("Song", 1.5) == 0 and fs[TO .. "2"] == fs[FROM], "with the worker off, copied here as before")
@@ -1177,7 +1177,7 @@ local function run_worker_suite(kind, sh_path)
   res = wait_job(30)
   check(res and res.err and res.err:find("stopped answering", 1, true), kind .. ": a worker gone mid-job is noticed: " .. tostring(res and res.err))
   B.OP_WAIT = 30
-  -- one that never starts; and three failures in a row put passes back on REAPER's thread
+  -- one that never starts; and three failures in a row pause the copy (never back on REAPER's thread: rt-drivefreeze)
   new_worker()
   B.spawn = function() end
   B.START_WAIT, B.GAP = 0.3, 0
@@ -1187,7 +1187,7 @@ local function run_worker_suite(kind, sh_path)
     res = wait_job(30)
     check(res and res.err and res.err:find("didn't start", 1, true), kind .. ": a worker that never starts: " .. tostring(res and res.err))
   end
-  check(not B.on() and res.err:find("passes run in REAPER again", 1, true), kind .. ": after three, passes run on REAPER's thread for a while")
+  check(B.on() and B.paused() and res.err:find("the cloud copy is paused", 1, true) and not B.ready(), kind .. ": after three, the copy pauses, still the worker's")
 end
 
 local ok_suite, why = pcall(function()

@@ -728,8 +728,8 @@ function P.save_drive(t)
   local drive_quiet = sync.drive_quiet(now, changed_at, direct_in_at, drive_at, drive.EVERY)
   local drive_due = droot and drive_quiet and reaper.GetPlayStateEx(proj) == 0 and mirror_at ~= now and drive.pass_due(now, drive_at, drive_more, drive_soon_at, require("streams").cloud_due)
   -- (rt-drivebg: the cloud drive's listing, comparing and copying go to a background worker, lib/drivebg.lua; this thread plans from its
-  -- listings, under 10 ms a tick, and reads its results, so a pass that has started carries on tick by tick until it's done. Where the worker
-  -- fails three times running, or ExtState "drive bg" is "off", the pass below runs here as before)
+  -- listings, under 10 ms a tick, and reads its results, so a pass that has started carries on tick by tick until it's done. A worker that
+  -- fails three times running pauses the copy, never sends it here (rt-drivefreeze); only ExtState "drive bg" = "off" (tests) runs the pass below)
   local drive_busy = drive.bg_busy()
   sub_lap("drive/due, busy")
   if droot and drive.bg_on() and reaper.GetPlayStateEx(proj) == 0 and (drive_due or drive_busy) then

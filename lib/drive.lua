@@ -163,7 +163,9 @@ function drive.root(cfg)
   local chosen = drive.service()
   if reaper.time_precise() - l.at >= 300 then
     local seen = reaper.GetExtState(band.SECTION, key)
-    if seen ~= "" and (chosen == "" or drive.service_of(seen) == chosen) and exists(seen) then
+    -- (not looked at on REAPER's thread while the cloud copy's worker vouches for it or is stuck in it: a stuck Google Drive folder can
+    -- hold one listing for minutes. rt-drivefreeze)
+    if seen ~= "" and (chosen == "" or drive.service_of(seen) == chosen) and (require("drivebg").hands_off(seen) or exists(seen)) then
       l.at, l.found, l.missing, l.away, l.other = reaper.time_precise(), seen, nil, nil, nil
     elseif reaper.GetPlayState() ~= 0 then
       l.at = reaper.time_precise() - 270 -- (looked for again in half a minute)
@@ -818,6 +820,18 @@ function drive.health_row(st, now, label)
   if type(st) ~= "table" or not tonumber(st.at) then return nil end
   local ago = now - st.at
   local when = ago < 90 and "under a minute ago" or string.format("%d minutes ago", math.floor(ago / 60))
+  -- (its background worker failing, lib/drivebg.lua: paused after three in a row, said plainly. rt-drivefreeze)
+  local okw, w = pcall(function() return band.json_decode(reaper.GetExtState(band.SECTION, "drive worker")) end)
+  if okw and type(w) == "table" and tonumber(w.at) and now - w.at < 60 * 60 then
+    local why = " Its background worker " .. tostring(w.why or "stopped answering") .. " (" .. tostring(w.fails or 1) .. " time" .. ((w.fails or 1) == 1 and "" or "s") ..
+      " in a row). That's usually " .. label .. "'s own folder not answering: stuck syncing, offline, or signed out. REAPER doesn't wait for it, and everything still syncs between you."
+    local left = tonumber(w.paused_until) and w.paused_until - now
+    if left and left > 0 then
+      return { "cloud copy", false, "yellow", label .. " copy paused: its worker keeps stopping", label .. " copy: paused, a new worker tries in " ..
+        (left < 90 and (math.ceil(left) .. " s") or (math.ceil(left / 60) .. " minutes")) .. "." .. why }
+    end
+    return { "cloud copy", false, "yellow", label .. " copy: restarting its worker", label .. " copy: starting a new worker with the next pass." .. why }
+  end
   if st.err then
     return { "cloud copy", false, "yellow", label .. ": last pass failed", label .. " copy: the last pass (" .. when .. ") failed: " .. tostring(st.err) ..
       ". Everything still syncs between you; it tries again each pass." }
@@ -1321,6 +1335,9 @@ function drive.bg_step(cfg, droot, song, rooms, budget)
   if not watch or table.concat(watch.dirs, "\0") ~= table.concat(dirs, "\0") then watch = { dirs = dirs, user = cfg.user, u = (cfg.user or ""):gsub("[^%w%-_]", "_"), n = {}, mine = {}, mt = {}, at = {}, moved = {} }; own_new() end
   local quick = quick_due
   quick_due = false
+  -- (the worker keeps failing: the copy waits, nothing planned or touched in the cloud folder here. rt-drivefreeze)
+  local paused = not round and J.paused()
+  if paused then return 0, false, paused end
   if not round and not quick and reaper.time_precise() < drive.rest_until then return r and r.moved, r and false, r and r.err end -- (resting)
   if not round or round.song ~= song or round.root ~= droot then
     if round and round.pulling then pull_said(round, droot, false) end -- (another song opened: its pull isn't this one's)
