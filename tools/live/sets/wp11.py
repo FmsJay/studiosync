@@ -142,7 +142,7 @@ return LV.out({ calls = calls, errs = errs, wrapped = n })""")
 def pages_load(ctx):
     for w in ctx.on:
         need_wp11(ctx, w)
-        with page(ctx, w, "studio") as p:
+        with page(ctx, w, "studio/overview") as p:  # (a tab's route is its default sub's: "studio" shows as studio/overview, rt-people2)
             routes = p.ev("() => ssTabs.list().filter((t) => t.ok).flatMap((t) => t.subs.filter((s) => s.ok).map((s) => t.name + '/' + s.name))")
             ctx.check(len(routes) >= 20, f"{NAMES[w]}: only {len(routes)} pages listed: {routes}")
             shown = []
