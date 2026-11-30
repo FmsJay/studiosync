@@ -270,6 +270,12 @@ own Play tap then sat in "writing" with 0 frames (later "failed"), which is why 
 ASIO driver stopped or something holds REAPER's audio thread (REAPER's or the extension's) can't be told from here; **the desktop's REAPER
 audio is still stopped** and needs a look (an audio reset or a restart; this check didn't restart James's main REAPER).
 
+**Cause (orchestrator, 11-30 09:0x):** the System log has an RTX 4080 fault burst (nvlddmkm 13, with 153 GPU resets at 08:16:00, 08:16:15,
+08:16:36 and 08:18:15) from 08:15:47 to 08:20:19, the known FECS faults; the audio stopped inside it (08:16:21). The Focusrite device
+stayed OK. `Audio_Quit()` + `Audio_Init()` brought the callbacks back at once (~172/s); `max_us` 222407 is the stalled callback.
+So the GPU driver's resets stalled the ASIO stream, not the extension. Item 1 below is answered; a long relay run should watch
+the GPU fault log (a reset mid-run is not a product fault).
+
 ### Second round's harness fixes
 - `ears.py read_wav`: a tap copied before its header was finished (RIFF and data sizes 0; relay gate g02) is read to the file's end
   (it read as empty and the compare crashed). Test `test_read_unfinished_tap`. The gate script (scratch) also fetched the WAV before the
