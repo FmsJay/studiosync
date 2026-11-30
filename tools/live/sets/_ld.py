@@ -114,7 +114,7 @@ def to_lua(v):
     if isinstance(v, list):
         return "{" + ",".join(to_lua(x) for x in v) + "}"
     if isinstance(v, dict):
-        return "{" + ",".join(f"[{lua_str(k)}]={to_lua(x)}" for k, x in v.items()) + "}" if v else "{}"
+        return "{" + ",".join(f"[ {lua_str(k)} ]={to_lua(x)}" for k, x in v.items()) + "}" if v else "{}"
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, (int, float)):
