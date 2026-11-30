@@ -260,16 +260,31 @@ LV.load_into(P, own) return LV.out(true)""", timeout=60)
     ctx.quiet(timeout=120)
     sleep(SETTLE)
     # 2. a knob from a control surface (no undo point) and track 1 deleted within the same second: the knob reaches the others
+    # (a computer without the plug-in (TONEX: on the laptop and the desktop, not LinuxBox) can't show the knob: REAPER keeps the plug-in's
+    # saved state there as text, so the knob reached it when that text changed after the turn. Not compared with the sender's: TONEX writes
+    # its state anew at every read (53,451 chars, then 53,450, on the laptop alone). rt-l8: the knob read 0 on LinuxBox and timed out)
+    def knob(w):
+        return ctx.do(w, f"""local c = LV.track(P, {lua_str(T(ctx, 'Chain'))})
+if not c then return LV.out({{ v = -1 }}) end
+local st = select(2, reaper.GetTrackStateChunk(c, "", false)):match("\\n%s*<VST[^\\n]*\\n(.-)\\n%s*>") or ""
+return LV.out({{ v = math.floor(reaper.TrackFX_GetParamNormalized(c, 0, 0) * 1000 + 0.5), state = st }})""")
+    lacks = {w for w in ctx.on if w != B(ctx) and plug and not ctx.do(w, f"""
+local f = io.open(reaper.GetResourcePath() .. "/reaper-vstplugins64.ini"); local s = f and f:read("a") or ""; if f then f:close() end
+return LV.out(s:find({lua_str(plug)}, 1, true) ~= nil)""")}
+    before = {w: knob(w).get("state") for w in lacks}
     ctx.do(B(ctx), f"""
 local c = LV.track(P, {lua_str(T(ctx, 'Chain'))}); local top = reaper.GetTrack(P, 0)
 reaper.TrackFX_SetParamNormalized(c, 0, 0, 0.123)
 LV.block(P, "Remove tracks", function() reaper.DeleteTrack(top) end)
 return LV.out(true)""")
-    def knob(w):
-        return ctx.do(w, f"local c = LV.track(P, {lua_str(T(ctx, 'Chain'))}); return LV.out(c and math.floor(reaper.TrackFX_GetParamNormalized(c, 0, 0) * 1000 + 0.5) or -1)")
     for w in [w for w in ctx.on if w != B(ctx)]:
-        ctx.wait(f"the knob on {NAMES[w]}", lambda w=w: knob(w) == 123, timeout=60)
-    ctx.note("knob + deletion of track 1 in one second: the knob reached " + ", ".join(NAMES[w] for w in ctx.on if w != B(ctx)))
+        if w in lacks:
+            ctx.wait(f"the plug-in's saved state changed on {NAMES[w]} (it lacks {plug})",
+                     lambda w=w: (lambda k: k.get("state") and k["state"] != before[w])(knob(w)), timeout=60)
+        else:
+            ctx.wait(f"the knob on {NAMES[w]}", lambda w=w: knob(w)["v"] == 123, timeout=60)
+    ctx.note("knob + deletion of track 1 in one second: the knob reached " + ", ".join(
+        NAMES[w] + (f" (its saved state: no {plug} there)" if w in lacks else "") for w in ctx.on if w != B(ctx)))
     raise Skip("parts 1-2 pass (above); part 3 ('turn a knob, save, and open the file again') needs saving the project, which these checks never do")
 
 
@@ -562,3 +577,136 @@ def undo_brings_take(ctx):
     ctx.note("20 s later: " + " | ".join(f"{k}: {v.replace(ctx.prefix, '')}" for k, v in left.items()))
     extra = [k for k, v in left.items() if "(yours, not sent)" in v]
     ctx.check(not extra, f"a '(yours, not sent)' copy of the take is left beside the brought-back track on: {', '.join(extra)}")
+
+
+# ---- remaining-2026-11-29 L8 (docs/rt/rt-l8.md) ----
+
+def _copy_file(ctx, w, tag, tempo120=False):
+    """A copy of the song's own file on w beside it (`<file>.<tag>.rpp`), byte for byte, or with its tempo one marker of 120 bpm (the TEMPO
+    line set, the tempo envelope left out: a file saved before any tempo change). The song's own file is never written. -> (copy, own)."""
+    return ctx.do(w, f"""
+local own; for i = 0, 99 do local q, fn = reaper.EnumProjects(i); if q == P then own = fn end end
+if not own or own == "" then error("the song's tab has no file", 0) end
+local h = assert(io.open(own, "rb")); local s = h:read("a"); h:close()
+if {'true' if tempo120 else 'false'} then
+  local out, skip = {{}}, 0
+  for l in (s .. "\\n"):gmatch("([^\\n]*)\\n") do
+    if skip > 0 then
+      if l:match("^%s*<") then skip = skip + 1 elseif l:match("^%s*>%s*$") then skip = skip - 1 end
+    elseif l:match("^%s*<TEMPOENVEX") then skip = 1
+    elseif l:match("^%s*TEMPO ") then out[#out + 1] = (l:match("^(%s*)")) .. "TEMPO 120 4 4"
+    else out[#out + 1] = l end
+  end
+  s = table.concat(out, "\\n")
+end
+local copy = own:gsub("%.[Rr][Pp][Pp]$", "") .. ".{tag}.rpp"
+local h2 = assert(io.open(copy, "wb")); h2:write(s); h2:close()
+return LV.out({{ copy, own }})""")
+
+
+@scenario("c13 same-tab reopen of a file older than a tempo change", "rt-fixlive1 Recommendation 3", needs=("d", "x"), wants=("l",))
+def older_tempo_same_tab(ctx):
+    """The desktop puts a 100 bpm marker at 4 s; LinuxBox then opens, in the song's tab, a file of the song saved before it (one 120 bpm
+    marker). The timeline's "opened behind the song" look goes by the master track, which REAPER keeps through a same-tab open, so the old
+    tempo could be read as LinuxBox's own change. It must not go out: LinuxBox comes back on the room's map and the desktop keeps it."""
+    from sets.sync2f import tmap, set_tempo, force_120, tempo_back, events, mark_time, agree
+    force_120(ctx)
+    ctx.cleanups.append(tempo_back(ctx))
+    add(ctx, "d", "Keep")
+    ctx.quiet()
+    copy, own = _copy_file(ctx, "x", "lv-oldtempo", tempo120=True)
+    ctx.cleanups.append(_x_home(ctx, own, copy))
+    sleep(SETTLE)
+    set_tempo(ctx, "d", (-1, 4, 100, False))
+    agree(ctx, "the desktop's 100 bpm marker everywhere", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 90)
+    ctx.quiet()
+    sleep(SETTLE)
+    t0 = mark_time()
+    ctx.do("x", f"LV.load_into(P, {lua_str(copy)}); return LV.out(true)")
+    t1 = time.time()
+    ctx.note(f"LinuxBox's map just after the older file loaded: {[(m['time'], m['bpm']) for m in tmap(ctx, 'x')]}")
+    try:
+        agree(ctx, "LinuxBox back on the room's map after the older file", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 120)
+        ctx.note(f"LinuxBox on the room's map {time.time() - t1:.0f} s after the older file loaded")
+    except Fail:
+        ctx.note(f"LinuxBox's map: {tmap(ctx, 'x')}; the desktop's: {tmap(ctx, 'd')}")
+        raise
+    ctx.wait("Keep back on LinuxBox", lambda: order(ctx, "x") == ["Keep"], timeout=120, every=2)
+    ctx.quiet(timeout=90)
+    sleep(10)
+    evs = events(ctx, t0)
+    ctx.note("events since the load: " + "; ".join(f"{NAMES[w]}: {[(e.get('type'), e.get('obj'), e.get('name')) for e in es]}" for w, es in evs.items()))
+    tl = [e for e in evs["x"] if e.get("type") == "timeline"]
+    ctx.check(not tl, f"LinuxBox sent the older file's tempo as a change: {tl}")
+    gone = [e for e in evs["x"] if e.get("gone")]
+    ctx.check(not gone, f"LinuxBox sent deletion(s) from the opening: {gone}")
+    d = tmap(ctx, "d")
+    ctx.check(len(d) == 2 and abs(d[1]["bpm"] - 100) < 1e-9, f"the desktop's map isn't the room's (100 bpm at 4 s) any more: {d}")
+
+
+BIG_N = 80  # tracks with a MIDI item each: the song made bigger so Live sync's look takes longer
+
+
+@scenario("c14 delete a track and save within a second (scratch copy)", "rt-fixlive1 Recommendation 4", needs=("d", "x"), wants=("l",))
+def delete_and_save(ctx):
+    """rt-fixlive1 bug 2's save case on real REAPER: LinuxBox deletes a track and saves (REAPER's own File: Save project, Ctrl+S) in the same
+    main-thread slice, so Live sync's next look sees the deletion only after the save has settled the load guard again: the worst case any
+    song size gives. The deletion must still reach the others and the track must not come back. Never a real file: LinuxBox's song tab first
+    loads a byte copy of its own file (`.lv-save.rpp`, beside it), the save writes that copy, and the copy (and any backup REAPER made of it)
+    is deleted after, the tab back on its own file. The song is made bigger first (BIG_N tracks with a MIDI item each)."""
+    shorts = [f"T{i:02d}" for i in range(1, BIG_N + 1)]
+    ctx.do("d", f"""
+LV.add_tracks(P, {names(ctx, *shorts)})
+LV.block(P, "Insert new MIDI item", function()
+  for _, t in ipairs(LV.tracks_named(P, {names(ctx, *shorts)})) do reaper.CreateNewMIDIItemInProj(t, 0, 8, false) end
+end)
+return LV.out(true)""", timeout=60)
+    ctx.quiet(timeout=240)
+    copy, own = _copy_file(ctx, "x", "lv-save")
+    ctx.check(copy != own and copy.endswith(".lv-save.rpp"), f"harness: the scratch copy's path {copy!r}")
+
+    def scrub():
+        ctx.raw("x", f"""
+local copy = {lua_str(copy)}
+local dir, base = copy:match("^(.*)[/\\\\]([^/\\\\]+)$")
+local n = 0
+for _, d in ipairs({{ dir, dir .. "/Backups" }}) do
+  local list, i = {{}}, 0
+  while true do local f = reaper.EnumerateFiles(d, i); if not f then break end; list[#list + 1] = f; i = i + 1 end
+  for _, f in ipairs(list) do if f:find(".lv-save", 1, true) then os.remove(d .. "/" .. f); n = n + 1 end end
+end
+return LV.out(n)""")
+    ctx.cleanups.append(scrub)
+    ctx.cleanups.append(_x_home(ctx, own, copy))
+    ctx.do("x", f"LV.load_into(P, {lua_str(copy)}); return LV.out(true)", timeout=60)
+    ctx.wait("LinuxBox caught up in the scratch copy", lambda: len(order(ctx, "x")) == BIG_N, timeout=240, every=3)
+    ctx.quiet(timeout=120)
+    sleep(SETTLE)
+    t0 = int(time.time())
+    victim = T(ctx, "T07")
+    r = ctx.do("x", f"""
+local fn; for i = 0, 99 do local q, f = reaper.EnumProjects(i); if q == P then fn = f end end
+if fn ~= {lua_str(copy)} then error("the song's tab isn't on the scratch copy (" .. tostring(fn) .. "): not saving", 0) end
+reaper.SelectProjectInstance(P)
+local t0 = reaper.time_precise()
+LV.delete_tracks(P, {{ {lua_str(victim)} }})
+reaper.Main_OnCommand(40026, 0) -- (File: Save project, Ctrl+S)
+local secs = reaper.time_precise() - t0
+local h = io.open(fn, "rb"); local s = h and h:read("a") or ""; if h then h:close() end
+local fn2; for i = 0, 99 do local q, f = reaper.EnumProjects(i); if q == P then fn2 = f end end
+return LV.out({{ secs = secs, saved_has = s:find({lua_str(victim)}, 1, true) ~= nil, bytes = #s, dirty = reaper.IsProjectDirty(P), file = fn2 == {lua_str(copy)} }})""", timeout=90)
+    ctx.note(f"LinuxBox: deleted {victim.replace(ctx.prefix, '')} and saved in {r['secs']:.2f} s; the scratch copy is {r['bytes']} bytes, "
+             f"{'still has' if r['saved_has'] else 'without'} the track; dirty after the save: {r['dirty']}")
+    ctx.check(r["file"] and not r["saved_has"] and r["secs"] < 1.0 and not r["dirty"],
+              f"harness: the delete and save didn't go as meant: {r}")
+    for w in [w for w in ctx.on if w != "x"]:
+        try:
+            ctx.wait(f"T07 gone on {NAMES[w]}", lambda w=w: "T07" not in order(ctx, w), timeout=90, every=2)
+        except Fail:
+            raise Fail(f"the deletion saved within a second didn't reach {NAMES[w]} (still there after 90 s)")
+    sleep(30)
+    back = [NAMES[w] for w in ctx.on if "T07" in order(ctx, w)]
+    ctx.check(not back, f"T07 came back after the save on: {', '.join(back)}")
+    gone = [e for e in ctx.do("x", f"return LV.out(LV.events_since(SONG, 'LinuxBox', {t0}))") if e.get("gone")]
+    ctx.note(f"LinuxBox's deletion events since: {len(gone)}")
+    ctx.check(len(order(ctx, "d")) == BIG_N - 1, f"the desktop has {len(order(ctx, 'd'))} of the scenario's tracks, not {BIG_N - 1}")

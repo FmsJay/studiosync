@@ -628,6 +628,33 @@ function LV.env_points(p, name)
   end
   return out
 end
+-- A plug-in parameter's automation written the way a script does (rt-fixlive2 Recommendation 3): `fx` added first when the track has no
+-- plug-in ("Add FX"), then GetFXEnvelope(track, 0, 0, create) and its points ("Add point"), values raw (0-1). -> whether REAPER counts the
+-- envelope as one of the track's.
+function LV.fx_env_add(p, name, fx, pts)
+  local t = LV.track(p, name); if not t then error("no track " .. name, 0) end
+  if reaper.TrackFX_GetCount(t) == 0 then block(p, "Add FX", function() reaper.TrackFX_AddByName(t, fx, false, -1) end) end
+  local env
+  block(p, "Add point", function()
+    env = reaper.GetFXEnvelope(t, 0, 0, true)
+    if not env then error("no envelope for " .. fx .. " on " .. name, 0) end
+    for _, q in ipairs(pts) do reaper.InsertEnvelopePoint(env, q[1], q[2], 0, 0, false, true) end
+    reaper.Envelope_SortPoints(env)
+  end)
+  return counted(t, env)
+end
+-- The first plug-in's parameter 0 automation: [{ t, v, qn }] ([] with none).
+function LV.fx_env_points(p, name)
+  local t = LV.track(p, name); if not t then error("no track " .. name, 0) end
+  local env = reaper.TrackFX_GetCount(t) > 0 and reaper.GetFXEnvelope(t, 0, 0, false) or nil
+  local out = {}
+  if not env then return out end
+  for k = 0, reaper.CountEnvelopePoints(env) - 1 do
+    local _, tt, v = reaper.GetEnvelopePoint(env, k)
+    out[#out + 1] = { t = tt, v = v, qn = reaper.TimeMap2_timeToQN(p, tt) }
+  end
+  return out
+end
 -- `user`'s claims file in the song's room, as text ("" when there's none).
 function LV.claims_text(song, user, room)
   local f = io.open(LV.studio_root() .. "/" .. song .. "/rooms/" .. (room or "main") .. "/claims/" .. user:gsub("[^%w%-_ ]", "") .. ".json", "rb")

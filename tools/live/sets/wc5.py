@@ -239,6 +239,168 @@ def count_away(ctx):
         p.no_errors()
 
 
+SIDE_TAB = """
+local function side_tab(name)
+  for i = 0, 99 do
+    local q = reaper.EnumProjects(i); if not q then return nil end
+    local _, s = reaper.GetProjExtState(q, "BandSync", "song"); local _, r = reaper.GetProjExtState(q, "BandSync", "room")
+    if s == b.song and r == name then return q end
+  end
+end
+"""
+
+
+@scenario("k8 Rooms: Bring into with a change unticked", "rt-chathist rooms 2 (L9)", needs=())
+def bring_ticks(ctx):
+    """A side room of main with three new tracks in it (History > Changes > Open in side room, as k4; the tracks added in the side room's tab
+    with its Live sync running), then Session > Rooms on the page: Bring into main…, untick the second track's change, Bring into main,
+    Bring in. Main gets the two ticked tracks and not the unticked one, which stays in the side room. Clean-up as k4 (the side room's tab
+    closed without saving, the room archived); the brought tracks go with the scenario's own."""
+    w = solo(ctx)
+    add(ctx, w, "Base")
+    ctx.quiet()
+    sleep(3)
+    names_of = "local o = {} for _, r in ipairs(require('rooms').list(cfg, b.song)) do o[#o + 1] = r.name end return LV.out(o)"
+    rooms0 = set(lv(ctx, w, names_of) or [])
+    made = []
+
+    def tidy():
+        for name in made:
+            lv(ctx, w, SIDE_TAB + f"""
+local q = side_tab({lua_str(name)})
+if q then LV.load_into(q, LV.empty_rpp()); reaper.SelectProjectInstance(q); reaper.Main_OnCommand(40860, 0) end
+reaper.SelectProjectInstance(P)
+require("rooms").bin(cfg, b.song, {lua_str(name)}, cfg.user)
+return LV.out(true)""", timeout=60)
+    ctx.cleanups.append(tidy)
+    with page(ctx, w, "history/changes") as p:
+        p.wait("the changes", "() => document.querySelectorAll('.hclist .hcrow').length > 0", timeout=90)
+        p.pg.locator(".hclist .hchead").first.click()
+        p.pg.click(".hcopts button:has-text('Open in side room')")
+        name = ctx.wait("a new Check room", lambda: next((n for n in (lv(ctx, w, names_of) or []) if n not in rooms0 and n.startswith("Check ")), None),
+                        timeout=60, every=2)
+        made.append(name)
+    ctx.note(f"side room {name!r} of main")
+    ctx.wait("the side room's tab with Live sync", lambda: lv(ctx, w, SIDE_TAB + f"local q = side_tab({lua_str(name)}) return LV.out(q ~= nil and LV.live_running(q))"),
+             timeout=90, every=2)
+    sleep(5)
+    lv(ctx, w, SIDE_TAB + f"""
+local q = side_tab({lua_str(name)})
+reaper.SelectProjectInstance(q)
+LV.add_tracks(q, {{ {lua_str(T(ctx, 'One'))}, {lua_str(T(ctx, 'Two'))}, {lua_str(T(ctx, 'Three'))} }})
+return LV.out(true)""")
+    sleep(10)  # (the side room's Live sync publishes them to that room alone)
+    # (whoever is in control of main brings into it: the song's host when nobody took control. This computer takes control of main for the
+    # check, through sync.set_driver as Take control does, and main's driver.json is put back as it was after)
+    drv = lv(ctx, w, """local f = sync.room_dir(cfg, b.song, "main") .. "/driver.json"
+local was = band.read_json(f)
+local d = sync.driver(cfg, b.song, "main", band.read_json(band.session_path(cfg, b.song)))
+if d ~= cfg.user then sync.set_driver(cfg, b.song, "main", cfg.user) end
+return LV.out({ was = was and LV.json(was) or "", driver = d or "", me = cfg.user })""")
+    if drv["driver"] != drv["me"]:
+        ctx.note(f"{NAMES[w]} took control of main for the check (it was {drv['driver']}'s)")
+
+        def driver_back():
+            lv(ctx, w, f"""local f = sync.room_dir(cfg, b.song, "main") .. "/driver.json"
+local was = {lua_str(drv['was'])}
+if was == "" then os.remove(f) else band.write_json(f, band.json_decode(was)) end
+return LV.out(true)""")
+        ctx.cleanups.append(driver_back)
+    in_main = lambda: set(lv(ctx, w, "local o = {} for i = 0, reaper.CountTracks(P) - 1 do o[#o + 1] = select(2, reaper.GetTrackName(reaper.GetTrack(P, i))) end return LV.out(o)") or [])
+    ctx.check(not ({T(ctx, s) for s in ("One", "Two", "Three")} & in_main()), "the side room's tracks reached main before Bring into")
+    with page(ctx, w, "session/rooms") as p:
+        p.wait("Bring into main…", "() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Bring into main…')", timeout=60)
+        p.pg.locator("button", has_text="Bring into main…").first.click()
+        ticks = p.wait("a tick per change", "() => { const l = [...document.querySelectorAll('.pticks label')]; return l.length ? l.map((x) => [x.textContent.trim(), x.querySelector('input').checked]) : null; }", timeout=60)
+        ctx.note(f"the ticks: {ticks}")
+        mine = [t for t in ticks if any(s in t[0] for s in ("One", "Two", "Three"))]
+        ctx.check(len(mine) == 3 and all(t[1] for t in mine), f"a ticked change for each of the three tracks: {ticks}")
+        ctx.check(p.ev("() => { const b = [...document.querySelectorAll('button.pgo')].find((x) => x.textContent === 'Bring into main'); return !!b && !b.disabled; }"),
+                  "Bring into main isn't on offer (someone else in control of main?)")
+        p.pg.locator(".pticks label", has_text=T(ctx, "Two")).locator("input").uncheck()
+        p.pg.wait_for_timeout(11000)  # (a redraw or two: the untick is kept across them)
+        ctx.check(not p.ev("(n) => [...document.querySelectorAll('.pticks label')].find((x) => x.textContent.includes(n)).querySelector('input').checked", T(ctx, "Two")),
+                  "the untick didn't survive the page's redraws")
+        p.pg.locator("button.pgo", has_text="Bring into main").first.click()
+        q = p.wait("the ask", "() => { const a = document.querySelector('.pask'); return a && !a.hidden ? a.textContent : null; }", timeout=10)
+        ctx.note(f"the ask: {q!r}")
+        ctx.check(q.startswith(f"Bring {len(ticks) - 1} change(s)"), f"the ask counts the ticked ones ({len(ticks) - 1}): {q!r}")
+        p.pg.locator(".pask button", has_text="Bring in").click()
+        said = p.wait("the page to say what happened", "() => { const s = [...document.querySelectorAll('.psaid')].map((x) => x.textContent).find((t) => t && !t.startsWith('compared')); return s || null; }", timeout=30)
+        ctx.note(f"the page says: {said!r}")
+        ctx.check("brought 2 change(s)" in said, f"the page's words after Bring in: {said!r}")
+        p.no_errors()
+    got = ctx.wait("One and Three in main", lambda: (lambda m: m if {T(ctx, 'One'), T(ctx, 'Three')} <= m else None)(in_main()), timeout=60, every=2)
+    sleep(5)
+    ctx.check(T(ctx, "Two") not in in_main(), "the unticked Two came into main too")
+    side = lv(ctx, w, SIDE_TAB + f"local q = side_tab({lua_str(name)}) local o = {{}} for i = 0, reaper.CountTracks(q) - 1 do o[#o + 1] = select(2, reaper.GetTrackName(reaper.GetTrack(q, i))) end return LV.out(o)")
+    ctx.check(T(ctx, "Two") in side, f"Two isn't in the side room any more: {side}")
+    lv(ctx, w, "reaper.SelectProjectInstance(P) return LV.out(true)")
+
+
+@scenario("k9 a client link in the desktop's cloud folder: comments into Notes", "rt-chathist history 3 (L9)", needs=("d",))
+def client_link(ctx):
+    """A test mix (a generated 2 s WAV named as Render current mix names one) in the song's mixes folder, a client link made for it in the
+    desktop's real cloud folder (review.make through the hook: the page's Make a client link also opens the folder in Explorer, a window over
+    James's work, so it isn't pressed), a comment added to comments.txt as a client does, then History > Mixes on the desktop's page: the link
+    listed as ours, Look for comments pressed, the comment in Notes with the client's name and studio-notes.txt written. Everything it made
+    is deleted after: the link's folder, its record, the mix and the note."""
+    import pathlib, shutil
+    w = "d"
+    mix = time.strftime("%Y-%m-%d %H%M%S") + " wc5test.wav"
+    r = lv(ctx, w, f"""
+local drive = require("drive")
+if not drive.root(cfg) then return LV.out({{ none = true }}) end
+local dir = band.song_dir(cfg, b.song) .. "/mixes"
+reaper.RecursiveCreateDirectory(dir, 0)
+LV.write_wav(dir .. "/" .. {lua_str(mix)}, 2)
+return LV.out({{ mix = dir .. "/" .. {lua_str(mix)}, cloud = drive.name(cfg) }})""")
+    if r.get("none"):
+        raise Skip("the desktop has no cloud folder for this studio (Settings > Options)")
+    made = {}
+
+    def tidy():
+        ids = made.get("ids") or []
+        if ids:
+            drop_events(ctx, w, ids)()
+        info = lv(ctx, w, f"""
+local review = require("review")
+local link = {{ name = review.link_name(b.song, {lua_str(mix)}) }}
+return LV.out({{ folder = review.folder(cfg, link) or "", rec = band.song_dir(cfg, b.song) .. "/clients/" .. link.name .. ".json", name = link.name }})""")
+        f = pathlib.Path(info["folder"]) if info["folder"] else None
+        if f and f.name == info["name"] and f.name.endswith("wc5test") and f.parent.name == "_Client review" and f.is_dir():
+            shutil.rmtree(f)
+        for p in (info["rec"], r["mix"]):
+            pathlib.Path(p).unlink(missing_ok=True)
+    ctx.cleanups.append(tidy)
+    m = lv(ctx, w, f"""
+local review = require("review")
+local folder, link = review.make(cfg, b, {lua_str(mix)})
+if not folder then return LV.out({{ why = tostring(link) }}) end
+local f = assert(io.open(folder .. "/comments.txt", "ab")); f:write("Name: wc5 client\\n0:01 {MARK} the bass is quiet here {STAMP}\\n"); f:close()
+return LV.out({{ name = link.name, has_mix = reaper.file_exists(folder .. "/" .. {lua_str(mix)}) }})""")
+    ctx.check("name" in m and m.get("has_mix"), f"review.make in the cloud folder: {m}")
+    ctx.note(f"a client link made in the desktop's {r['cloud']} folder for the test mix, a comment added as the client")
+    with page(ctx, w, "history/mixes") as p:
+        p.wait("the link listed as ours", "(n) => [...document.querySelectorAll('.hclist .hcrow')].some((li) => li.textContent.startsWith(n) && [...li.querySelectorAll('button')].some((b) => b.textContent === 'Look for comments' && !b.disabled))",
+               mix, timeout=60)
+        p.pg.locator(".hclist .hcrow", has_text=mix).locator("button", has_text="Look for comments").click()
+        said = p.wait("the page says one came in", "() => { const s = [...document.querySelectorAll('p')].find((x) => /new client comment/.test(x.textContent)); return s ? s.textContent : null; }", timeout=30)
+        ctx.note(f"the page says: {said!r}")
+        ctx.check(said.startswith("1 new client comment"), f"one comment came in: {said!r}")
+        p.no_errors()
+    notes = [e for e in my_events(ctx, w, "note") if STAMP in (e.get("text") or "") and "bass is quiet" in (e.get("text") or "")]
+    made["ids"] = [e["id"] for e in notes]
+    ctx.check(len(notes) == 1, f"the client's comment as one note: {notes}")
+    sn = lv(ctx, w, f"""
+local review = require("review")
+local d = review.data(cfg, b.song, {{ name = {lua_str(m['name'])}, mix = {lua_str(mix)}, room = b.room }})
+local f = d and io.open(d.folder .. "/studio-notes.txt", "rb"); local s = f and f:read("a") or ""; if f then f:close() end
+return LV.out(s)""")
+    ctx.check("wc5 client (client)" in sn, f"studio-notes.txt doesn't list the client's note: {sn[:300]!r}")
+    ctx.note("studio-notes.txt names the client's note")
+
+
 def _remote_url(ctx):
     tok = ctx.do("d", "local ok, s = pcall(reaper.StudioSync_WebUIStatus); return LV.out(ok and type(s) == 'string' and s:match('\"token\":\"(%x+)\"') or '')")
     if not tok:

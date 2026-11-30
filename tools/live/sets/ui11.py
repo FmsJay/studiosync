@@ -144,3 +144,57 @@ def classic_button(ctx):
         ctx.check(r["docked"] and r["live"], f"{NAMES[w]}: both open, Live sync still running: {r}")
         close_panel(ctx, w)
         ctx.note(f"{NAMES[w]}: the Classic panel opened beside the web view and closed again")
+
+
+@scenario("ui4 the strip's open on Windows (L9)", "rt-ui11 Untested: Strip", needs=("l",))
+def strip_open(ctx):
+    """StudioSync_WebUIDock(2) on the laptop (Windows; the desktop is James's): the window opens full, then becomes the strip (380 x 36) once
+    its page loads (`pending`), so a brief flash was expected. Measured without looking at the screen: a defer loop in REAPER samples the
+    window's size (js_ReaScriptAPI) every tick for 8 s. The main window is docked unless "web ui docked" is "0", and a docked view has no strip,
+    so that ExtState is set to "0" for the check (not kept: REAPER's session only) and put back with the window as it was."""
+    w = "l"
+    st = lv(ctx, w, 'return LV.out({ js = reaper.JS_Window_Find ~= nil, api = reaper.StudioSync_WebUIDock ~= nil, open = docked(), '
+                    'pref = reaper.GetExtState("BandSync", "web ui docked"), os = reaper.GetOS() })')
+    if not (st["js"] and st["api"]):
+        raise Skip(f"{NAMES[w]} lacks js_ReaScriptAPI or the docked web view: {st}")
+    ctx.check(st["os"].startswith("Win"), f"{NAMES[w]} isn't Windows: {st['os']}")
+
+    def back():
+        lv(ctx, w, f"""reaper.StudioSync_WebUIDock(0)
+if {lua_str(st['pref'])} ~= "" then reaper.SetExtState("BandSync", "web ui docked", {lua_str(st['pref'])}, false) else reaper.DeleteExtState("BandSync", "web ui docked", false) end
+if {str(bool(st['open'])).lower()} then reaper.StudioSync_WebUIDock(1) end
+return LV.out(true)""")
+    ctx.cleanups.append(back)
+    lv(ctx, w, """reaper.StudioSync_WebUIDock(0) reaper.SetExtState("BandSync", "web ui docked", "0", false)
+reaper.SetExtState("rt-live", "strip", "", false) return LV.out(true)""")
+    ctx.wait(f"{NAMES[w]}: the web view closed", lambda: not lv(ctx, w, "return LV.out(docked())"), timeout=15, every=1)
+    lv(ctx, w, """
+local t0, seen, last = reaper.time_precise(), {}, nil
+local function size()
+  local h = reaper.JS_Window_Find("StudioSync", true)
+  if not h then return "none" end
+  local ok, l, t, r, b = reaper.JS_Window_GetRect(h)
+  return ok and string.format("%dx%d", math.abs(r - l), math.abs(b - t)) or "?"
+end
+local function poll()
+  local s, ms = size(), math.floor((reaper.time_precise() - t0) * 1000)
+  if s ~= last then seen[#seen + 1] = { ms = ms, size = s }; last = s end
+  if ms < 8000 then reaper.defer(poll) else reaper.SetExtState("rt-live", "strip", LV.json(seen), false) end
+end
+reaper.StudioSync_WebUIDock(2)
+poll()
+return LV.out(true)""")
+    import json
+    got = json.loads(ctx.wait(f"{NAMES[w]}: 8 s of the window's sizes", lambda: (lambda s: s or None)(lv(ctx, w, 'return LV.out(reaper.GetExtState("rt-live", "strip"))')),
+                              timeout=30, every=2))
+    ctx.note(f"{NAMES[w]}: the window's sizes after StudioSync_WebUIDock(2): " + ", ".join(f"{g['size']} at {g['ms']} ms" for g in got))
+    final = got[-1]["size"] if got else "none"
+    ctx.check(final != "none", f"{NAMES[w]}: no StudioSync window after Dock(2): {got}")
+    fw, fh = (int(x) for x in final.split("x"))
+    ctx.check(fh < 100 and fw < 800, f"{NAMES[w]}: the window didn't end as the strip (380 x 36 at its DPI): {final}")
+    full = [g for g in got if g["size"] not in ("none", final)]
+    if full:
+        ms = next(g["ms"] for g in got if g["size"] == final) - full[0]["ms"]
+        ctx.note(f"{NAMES[w]}: shown at {full[0]['size']} for {ms} ms before it became the strip (the flash rt-ui11 expected)")
+    else:
+        ctx.note(f"{NAMES[w]}: opened straight as the strip, no full-size frame seen")

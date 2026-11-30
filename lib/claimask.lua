@@ -405,10 +405,22 @@ end
 -- panel's bar (never a modal box: lib/undo.lua's reason), the deletion held meanwhile as a claim ask holds an edit. No, or no answer in
 -- BIG_WAIT s, puts the tracks back with what was on them. mirror.watch's W.gone asks through opts.big_delete; Live sync passes this.
 claimask.BIG_WAIT = 30
+-- (a Yes covers its tracks for this long: Live sync sends a big deletion over several passes (look.lua's 0.25 s budget a pass), and each
+-- pass's rest is a new set of tracks. It asked again ("Delete 44 of the project's 44 tracks?"), nobody expected a second ask, and its no
+-- answer put 44 of the 79 tracks the person had said Yes to back for everyone: live check c14's clean-up, rt-l8. No still asks again: its
+-- default keeps the tracks anyway, and a remembered No would silently undo a deliberate second deletion.)
+claimask.BIG_YES_FOR = 15
 local big = {} -- tostring(proj) -> { key, id, text, at, answer }
+local big_yes = {} -- tostring(proj) -> { at, oids = { [oid] = true } }: the tracks the last Yes covered
 -- n tracks of the song's total about to go; key names which (another set is another ask). -> true: Yes; false: No or no answer; nil: waiting.
 function claimask.big_delete(proj, n, total, key)
   local pk, now = tostring(proj), reaper.time_precise()
+  local y = big_yes[pk]
+  if y and now - y.at <= claimask.BIG_YES_FOR then
+    local all = true
+    for oid in tostring(key):gmatch("[^,]+") do if not y.oids[oid] then all = false; break end end
+    if all then return true end -- (the rest of a deletion already said Yes to)
+  end
   local q = big[pk]
   if not q or q.key ~= key then
     seq = seq + 1
@@ -421,6 +433,11 @@ function claimask.big_delete(proj, n, total, key)
   if yes == nil and now - q.at > claimask.BIG_WAIT then yes = false end
   if yes == nil then require("mirror").unsettled = true; return nil end -- (Live sync looks again soon)
   big[pk] = nil
+  if yes then
+    local oids = {}
+    for oid in tostring(q.key):gmatch("[^,]+") do oids[oid] = true end
+    big_yes[pk] = { at = now, oids = oids }
+  end
   reaper.DeleteExtState(band.SECTION, "delete ask " .. pk, false)
   band.log(yes and string.format("deleting %d tracks for everyone", n) or string.format("kept the %d tracks: they're back, and nothing went to the others", n))
   return yes

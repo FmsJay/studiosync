@@ -421,3 +421,146 @@ def updating(ctx):
     ctx.note("events in the 120 s: " + "; ".join(f"{NAMES[w]}: {len(es)}" for w, es in evs.items()))
     objs = no_obj(ctx, evs)
     ctx.check(not objs, f"obj events with nobody editing: {objs[:10]}")
+
+
+# ---- remaining-2026-11-29 L8 (docs/rt/rt-l8.md) ----
+
+def _x_restart(ctx):
+    """LinuxBox's REAPER closed without saving (SIGTERM) and started again on a new project; StudioSync's Autostart opens the song again by
+    itself (else Open session does, as the Projects page), live audio muted and deafened first. Only LinuxBox: the desktop is James's.
+    (Started with an older file instead, as c1.1 does, the song comes back in a tab of its own from its own file and the older one is "a
+    second copy of the project, and isn't synced": rt-l8.)"""
+    from live import _x_ip, SSH, NoAnswer
+    # (the other test songs open there now, opened again after: WC Checks' sets expect it)
+    others = ctx.raw("x", """local o = {}
+for i = 0, 99 do local q = reaper.EnumProjects(i); if not q then break end
+  local s = select(2, reaper.GetProjExtState(q, "BandSync", "song")); if s ~= "" and s ~= SONG and LV.proj(s) == q then o[#o + 1] = s end end
+return LV.out(o)""") or []
+    r = subprocess.run(SSH + [f"studio@{_x_ip()}", "pkill -TERM -x reaper; for i in $(seq 1 30); do pgrep -x reaper >/dev/null || break; sleep 1; done; "
+                       "sleep 21; ~/start-reaper.sh -new"], capture_output=True, text=True, timeout=200)
+    ctx.note("LinuxBox restarted: " + ((r.stdout.strip().splitlines() or ["(nothing said)"])[-1]))
+    def back():
+        try:
+            return ctx.raw("x", "return LV.out(true)", timeout=10)
+        except NoAnswer:
+            return None
+    ctx.wait("LinuxBox's REAPER and hook back", back, timeout=180, every=5)
+    sleep(10)  # (Autostart's own reopen first)
+    ctx.note("LinuxBox: " + str(ctx.raw("x", 'reaper.SetExtState("BandSync", "live audio deaf", "1", true) reaper.SetExtState("BandSync", "live audio mute", "1", true) '
+                                        "return LV.out(LV.open_song(SONG))", timeout=90)))
+    for s in others:
+        ctx.note(f"LinuxBox: {s} opened again: " + str(ctx.raw("x", f"return LV.out(LV.open_song({lua_str(s)}))", timeout=90)))
+    ctx.raw("x", "local p = LV.proj(SONG) if p then reaper.SelectProjectInstance(p) end return LV.out(true)")
+    ctx.wait("Live sync running in the song on LinuxBox",
+             lambda: ctx.raw("x", "local p = LV.proj(SONG) return LV.out(p and LV.live_running(p) or false)") or None, timeout=90, every=3)
+
+
+def _disk_tempo(ctx, w):
+    """The tempo points in the song's own file on w (what a reopen starts from): ['<s>s <bpm>', ...]."""
+    return ctx.do(w, """local own; for i = 0, 99 do local q, fn = reaper.EnumProjects(i); if q == P then own = fn end end
+local h = io.open(own or "", "rb"); local s = h and h:read("a") or ""; if h then h:close() end
+local pts = {}; for t, b in (s:match("<TEMPOENVEX(.-)\n%s*>") or ""):gmatch("\n%s*PT ([%d%.]+) ([%d%.]+)") do pts[#pts + 1] = string.format("%gs %g", tonumber(t), tonumber(b)) end
+return LV.out(pts)""")
+
+
+@scenario("f10 the timeline after a restart", "rt-fixlive2 Recommendation 2 (rt-sync2g Recommendation 7)", needs=("d", "x"), wants=("l",))
+def restart_timeline(ctx):
+    """The room's newest timeline change is LinuxBox's own (a marker at 4 s, of a bpm its file has never had: 101-119, picked per run), and
+    LinuxBox's REAPER is then closed without saving: its file lacks the marker. After the restart (StudioSync reopens the song by itself) it
+    must come back on the room's map, its own change, and send nothing: neither its file's old tempo as a change nor anything else."""
+    import random
+    force_120(ctx)
+    ctx.cleanups.append(tempo_back(ctx))
+    sleep(SETTLE)
+    bpm = random.randint(101, 119)
+    before = _disk_tempo(ctx, "x")
+    ctx.check(not any(p.endswith(f" {bpm}") for p in before), f"harness: LinuxBox's file already has a {bpm} bpm marker: {before}")
+    set_tempo(ctx, "x", (-1, 4, bpm, False))
+    agree(ctx, f"LinuxBox's {bpm} bpm marker everywhere", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 90)
+    ctx.quiet()
+    sleep(5)
+    disk = _disk_tempo(ctx, "x")
+    ctx.note(f"LinuxBox's file on disk before the restart: tempo points {disk} (the room's: 120, then {bpm} at 4 s)")
+    ctx.check(not any(p.endswith(f" {bpm}") for p in disk), f"harness: LinuxBox's file has the {bpm} bpm marker before the restart, so it proves nothing: {disk}")
+    t0 = mark_time()
+    _x_restart(ctx)
+    t1 = time.time()
+    try:
+        agree(ctx, "LinuxBox back on the room's map after the restart", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 120)
+        ctx.note(f"LinuxBox on the room's map {time.time() - t1:.0f} s after Live sync started")
+    except Fail:
+        ctx.note(f"LinuxBox's map: {tmap(ctx, 'x')}; the desktop's: {tmap(ctx, 'd')}")
+        raise
+    ctx.quiet(timeout=90)
+    sleep(10)
+    evs = events(ctx, t0)
+    ctx.note("events since the restart: " + "; ".join(f"{NAMES[w]}: {[(e.get('type'), e.get('obj'), e.get('name')) for e in es]}" for w, es in evs.items()))
+    tl = [e for e in evs["x"] if e.get("type") == "timeline"]
+    ctx.check(not tl, f"LinuxBox sent its file's tempo as a change after the restart: {tl}")
+    d = tmap(ctx, "d")
+    ctx.check(len(d) == 2 and abs(d[1]["bpm"] - bpm) < 1e-9, f"the desktop's map isn't the room's ({bpm} bpm at 4 s) any more: {d}")
+
+
+@scenario("f11 a script-made plug-in parameter envelope through a tempo change", "rt-fixlive2 Recommendation 3", needs=("d",), wants=("l", "x"))
+def fx_env(ctx):
+    """ReaEQ on Drums with its first parameter's envelope made by a script (GetFXEnvelope(..., create) then points, no envelope shown by
+    hand), at 0, 4, 8, 12 s on 120 bpm; then a 110 bpm marker at 2 s. REAPER should move the points onto their beats on every computer
+    (QN 0, 8, 16, 24) and only the timeline should go out: mirror.realise_envs looks only at the track's own envelopes."""
+    prep(ctx, drums=False)
+    pts = "{" + ",".join("{%r,%r}" % (float(t), v) for t, v in DRUMS) + "}"
+    counted = ctx.do("d", f"return LV.out(LV.fx_env_add(P, {lua_str(T(ctx, 'Drums'))}, 'ReaEQ', {pts}))")
+    ctx.note(f"REAPER counts the script-made plug-in envelope as one of the track's: {counted}")
+    ctx.quiet(timeout=150)
+    fxpts = lambda w: ctx.do(w, f"return LV.out(LV.fx_env_points(P, {lua_str(T(ctx, 'Drums'))}))") or []
+    agree(ctx, "Drums' ReaEQ automation on every computer", lambda w: [(round(p["t"], 6), round(p["v"], 4)) for p in fxpts(w)], 1e-6, 150)
+    sleep(SETTLE)
+    t0 = mark_time()
+    set_tempo(ctx, "d", (-1, 2, 110, False))
+    agree(ctx, "the 110 bpm marker everywhere", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 90)
+    ctx.quiet()
+    sleep(10)
+    got = agree(ctx, "Drums' ReaEQ points after the tempo change", lambda w: [round(p["qn"], 5) for p in fxpts(w)], 1e-5, 90)
+    for w, qn in got.items():
+        ctx.check(qn == [0.0, 8.0, 16.0, 24.0], f"{NAMES[w]}: Drums' ReaEQ points left their beats (QN {qn}): REAPER kept them in seconds")
+    evs = events(ctx, t0)
+    ctx.check([e.get("type") for e in evs["d"]] == ["timeline"], f"the desktop sent {[(e.get('type'), e.get('obj')) for e in evs['d']]}, not one timeline event")
+    objs = no_obj(ctx, evs)
+    ctx.check(not objs, f"obj events went after the tempo change: {objs}")
+
+
+@scenario("f12 a take's own stretch markers at rate 1.5 through tempo changes", "rt-fixlive2 Recommendation 4", needs=("d", "x"), wants=("l",))
+def stretch_rate(ctx):
+    """f5's case at a take rate other than 1 (rt-fixlive2 problem 4 assumes the source runs 1:1 in take time past the outer markers, measured
+    at rate 1 only): Gtr's take at rate 1.5 with two markers of its own, then a 90 bpm marker inside the item and that marker to 80 bpm.
+    Nothing but the timeline may go out, and the item must play the same on every computer."""
+    prep(ctx, drums=False)
+    item_set(ctx, "d", None, {"D_PLAYRATE": 1.5})
+    agree(ctx, "Gtr's take at rate 1.5 everywhere", lambda w: round(item(ctx, w)["r"], 9), 0, 90)
+    ctx.do("d", f"LV.stretch_add(P, {lua_str(T(ctx, 'Gtr'))}, {{{{1.5}}, {{4.5, 4.0}}}}); return LV.out(true)")
+    sm = agree(ctx, "the two stretch markers everywhere", lambda w: item(ctx, w)["sm"], 1e-9, 120)
+    ctx.note("rate 1.5, stretch markers (pos, srcpos): " + ", ".join(f"{m['pos']:.6f}/{m['srcpos']:.6f}" for m in sm["d"]))
+    ctx.quiet()
+    sleep(SETTLE)
+    fails = []
+    for step, edit in (("90 bpm at 12 s", (-1, 12, 90, False)), ("that marker to 80 bpm", (1, 12, 80, False))):
+        t0 = mark_time()
+        set_tempo(ctx, "d", edit)
+        agree(ctx, f"the tempo map after {step}", lambda w: [(m["time"], m["bpm"]) for m in tmap(ctx, w)], 1e-6, 90)
+        sleep(10)
+        evs = events(ctx, t0)
+        now = item(ctx, "d")
+        ctx.note(f"{step}: the desktop's take rate {now['r']:.9f}, {len(now['sm'])} stretch marker(s): "
+                 + ", ".join(f"{m['pos']:.6f}/{m['srcpos']:.6f}" for m in now["sm"]))
+        if [e.get("type") for e in evs["d"]] != ["timeline"]:
+            fails.append(f"{step}: the desktop sent {[(e.get('type'), e.get('obj'), e.get('name')) for e in evs['d']]}, not one timeline event")
+        objs = no_obj(ctx, evs)
+        if objs:
+            fails.append(f"{step}: obj events went: {objs}")
+        try:
+            def plays(w):
+                it = item(ctx, w)
+                return {"p": it["p"], "l": it["l"], "sm": [{"t": m["pos"] / it["r"], "src": m["srcpos"]} for m in it["sm"]]}
+            agree(ctx, f"Gtr's item after {step} (p, l, stretch markers as played)", plays, 1e-6, 60)
+        except Fail as e:
+            fails.append(str(e))
+    ctx.check(not fails, " / ".join(fails))

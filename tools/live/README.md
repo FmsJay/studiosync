@@ -58,7 +58,10 @@ Exactly one reaper.exe per computer. The desktop's StudioSync actions run from i
   answering asks, so in Claims mode an edit to what another computer just changed asks for its auto-claim and is put back 30 s later
   (sync2i ran in "SS Test Project 112326", a Claims room, until rt-fixlive3: a set that doesn't import `SONG` now runs in "LV Checks").
 - **Never saves a project.** A tab is left with `Main_openProject("noprompt:...")` (an empty project of this tool's, then the clean tab
-  closed); an "older file" is a copy beside the song's own file with a track taken out, deleted afterwards.
+  closed); an "older file" is a copy beside the song's own file with a track taken out, deleted afterwards. The one exception is `sync2c`
+  c14, which runs REAPER's own Save on LinuxBox into a byte copy of the test song's file (`.lv-save.rpp`, refused unless the tab is on it)
+  and deletes it after. (StudioSync itself saves a tab when a lot of the others' changes came in at once: "saved the project: a lot of the
+  others' changes came in". A scenario that adds many tracks, c14's 80, makes the test song's own file save that way on the receivers.)
 - **Cleans up after itself.** Every scenario's tracks are named `LV <scenario> <name>`; after each scenario (pass or fail) they're deleted on
   the first computer, the deletion is waited for everywhere (90 s), and anything still left is deleted where it is. Registered clean-ups
   (Syncthing resumed, the VM's network rules undone, transport stopped, metronome put back) run first.
@@ -120,5 +123,6 @@ Live sync's version is in its log ("the panel opened (StudioSync x.y.z ...)").
 | `sets/floor.py` | rt-floor's Live checks (docs/rt/rt-floor.md); refuses to run below the floor build; deletes any test floor file first and after |
 | `sets/ld1.py` ... `ld4.py`, `sets/_ld.py` | remaining-2026-11-29 L1-L4: loading, people, follow, borrow a plug-in (docs/rt/rt-livechk.md) |
 | `sets/l6.py`, `sets/_win.py` | remaining-2026-11-29 L6, the screen share (docs/rt/rt-l6.md): injects into the desktop's REAPER only after 5 idle minutes there (James's OK); `L6_NO_INJECT=1` stops each scenario at its first gate |
+| L8 / L9 additions (docs/rt/rt-l8.md) | `sync2f` f10-f12 (the timeline after a restart, a script-made plug-in envelope, own stretch markers at rate 1.5), `sync2c` c13-c14 (an older-tempo file in the same tab; delete and Ctrl+S in a scratch copy, the only scenario that saves, and only its own `.lv-save.rpp` copy), `wc5` k8-k9 (Bring into's ticks; a client link in the desktop's cloud folder), `ui11` ui4 (the strip's open on Windows, measured by window size) |
 | `start_laptop.ps1` | the laptop's REAPER and hook, quietly (`-Restart`) |
 | `restart/` | the desktop's restart (`restart_desktop.ps1`, ReaPersona's restart pair from the 11-19/20 rounds: unsaved test projects discarded, never saved) |
