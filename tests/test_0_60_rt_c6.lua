@@ -155,6 +155,7 @@ do
   assert(app:find("Sync off: no studio project open here", 1, true) and app:find("t.env.front.live", 1, true), "app.js: the pill reads env.front.live")
   assert(tabs:find("ssStream.shared ? 7 : 5", 1, true) and not tabs:find("'plugins/try': HERE", 1, true), "tabs.js: seven pages with a shared stream; Try shows on another device")
   assert(tabs:find("n.pop === true && canPop(r)", 1, true), "tabs.js: a nav can pop a page out")
+  assert(tabs:find("locks.request('studiosync-page-' + pid", 1, true) and tabs:find("locks.query()", 1, true), "tabs.js: pages counted by their held locks, not by answers in time (c6 e2)")
   assert(shell:find("function viewOnly()", 1, true) and shell:find("ssviewonly", 1, true) and shell:find("ssNotes.first", 1, true) and shell:find("T.env.front.live", 1, true), "shell.js: View only on the top bar, the strip names the first note, Sync on only while a Live sync answers")
   assert(notes:find("first: () => asks().find(answerable)", 1, true), "notes.js: the first note that needs an answer")
   assert(call:find("f.popB.hidden = !canPop()", 1, true) and call:find("addEventListener('ss-win'", 1, true) and shell:find("new CustomEvent('ss-win')", 1, true), "call.js: a watched share's Pop out shows once the REAPER window says it opens pop-outs")

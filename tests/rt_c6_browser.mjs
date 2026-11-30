@@ -178,7 +178,12 @@ ok(streams() === 1, 'still one stream');
 // pop-outs: REAPER's limit (the main window and six) with a shared stream
 ok(await fr(0, '(w) => w.ssTabs.room()') === false, 'eight pages open: no room for another window');
 ok(await fr(0, '(w) => (w.document.getElementById("sspagelimit") || {}).textContent') === 'Close a popped-out window first: at most six at once.', 'and it says so');
-await ev('(() => { const fs = document.querySelectorAll("iframe"); fs[fs.length - 1].remove(); fs[fs.length - 2].remove(); return 1; })()');
+await ev('(() => { const fs = document.querySelectorAll("iframe"); fs[fs.length - 1].remove(); return 1; })()');
+await sleep(300);
+// (a page that can't answer in time, hidden or busy, still counts: the browser's own list of held locks, not answers. c6 e2 in REAPER)
+await fr(6, '(w) => { w.BroadcastChannel.prototype.postMessage = function () {}; return 1; }');
+ok(await fr(0, '(w) => w.ssTabs.room()') === false, 'seven pages, one of them not answering: still no room');
+await ev('(() => { const fs = document.querySelectorAll("iframe"); fs[fs.length - 1].remove(); return 1; })()');
 await sleep(300);
 ok(await fr(0, '(w) => w.ssTabs.room()') === true, 'six pages: room for a seventh');
 

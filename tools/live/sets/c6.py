@@ -156,11 +156,12 @@ def reaper_windows(ctx):
     now = clients_now(ctx, w)
     ctx.note(f"connections: {before} with the view closed, {now} with the docked view and six pop-outs")
     ctx.check(now - before == 1, f"seven REAPER windows should hold one event stream, not {now - before}")
-    # (a seventh pop-out is refused by the page: REAPER's own limit is six)
+    # (a seventh pop-out is refused by the page: REAPER's own limit is six, and past it REAPER hands the window to the browser. A route not
+    # popped yet: chat/chat again would name the first pop-out's window, which the page would load afresh if it were let through)
     s0 = status(ctx, w)[1]
-    publish(ctx, "nav", {"page": "chat", "sub": "chat", "at": int(ctx.raw(w, "return LV.out(os.time())")), "id": f"lvc6{STAMP}x", "pop": True})
+    publish(ctx, "nav", {"page": "plugins", "sub": "find", "at": int(ctx.raw(w, "return LV.out(os.time())")), "id": f"lvc6{STAMP}x", "pop": True})
     time.sleep(6)
-    ctx.check(status(ctx, w)[1] - s0 < 10, "a seventh pop-out loaded a page: the page's limit should have refused it")
+    ctx.check(status(ctx, w)[1] - s0 < 10, "a seventh pop-out loaded a page (in REAPER, or in the browser REAPER handed it to): the page's limit should have refused it")
 
 
 @scenario("e3 a screen-control ask on the strip and the bell", "rt-c6 screen-control asks (rt-notes 'Untested / left')", needs=("d",), wants=("l",))

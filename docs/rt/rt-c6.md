@@ -40,6 +40,20 @@ Now a browser's pages share one stream:
 - The server answers everything except streams with `Connection: close`, so with a shared stream a browser holds one connection plus
   whatever is in flight. This also keeps a studio with several browsers under the server's own `MAX_CLIENTS` (16).
 
+### Live fix: e2, the seventh pop-out (0.67.2)
+
+c6 e2 failed in REAPER: with the docked view and six pop-outs open, a seventh nav-pop loaded a page.
+- **Cause (product).** `ssTabs.room()` counted pages by their answers on a BroadcastChannel within 250 ms. One of the six REAPER pop-outs
+  (hidden behind a docker tab, or busy) answered late, so the count came out at six and the window opened. REAPER's window then has no slot
+  left (`POPS`) and hands the window to the browser, where the page loaded: that is what e2's `served` count saw.
+- **Fix.** Where Web Locks are, each page holds a lock of its own (`studiosync-page-<pid>`) for as long as it lives, and `room()` counts the
+  held ones with `navigator.locks.query()`. That is the browser's own list, so no page has to answer in time. Without Web Locks the channel
+  count stays as before (rt_uifix1_browser checks it).
+- **The check.** The seventh pop now uses a route not popped yet (`plugins/find`). `chat/chat` again would name the first pop-out's window,
+  which a let-through `window.open` would load afresh: the same symptom for another reason.
+- **Test.** rt_c6_browser: seven pages with one page's channel muted still leave no room.
+- **Left (C++, not changed):** past six, REAPER hands a pop-out to the browser. Refusing it there too would need an extension release.
+
 ## Files
 
 Mine:
