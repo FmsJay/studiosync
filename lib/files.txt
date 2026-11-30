@@ -1,4 +1,4 @@
-version 0.67.0
+version 0.67.1
 StudioSync - Autostart.lua	25537	0d8caa95230c8f63
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	32728	4829ad6e9c90bb01
@@ -8,7 +8,7 @@ StudioSync - Live audio deafen.lua	718	1ebe0bf446b4139f
 StudioSync - Live audio hold to talk.lua	823	9ca847974df2ee11
 StudioSync - Live audio mute me.lua	739	2aebac4be01e3c87
 StudioSync - Live audio talkback.lua	732	52116d361b0bd7f9
-StudioSync - Live sync.lua	123221	1d3e34b742047ea7
+StudioSync - Live sync.lua	123265	cf13073c9bd412b9
 StudioSync - Local mixing.lua	887	941a400b2bb7ddbd
 StudioSync - Offload track FX.lua	1392	3073681a9ffd1dc0
 StudioSync - Open page.lua	1738	d9b8f59477611c68
@@ -30,7 +30,7 @@ lib/ai.lua	39137	fa7add6a928574ea
 lib/alerts.lua	4596	ae1d213e1d8bdda3
 lib/api.lua	7468	84d09019c89740f6
 lib/audience.lua	20816	11f23accecec96e4
-lib/band.lua	133066	1ce346bbac022fca
+lib/band.lua	133066	4b7d3359682a45c3
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40012	fe8c91cbdbdc10fc
@@ -46,12 +46,12 @@ lib/content.lua	12141	aacd3e04c8a4d609
 lib/controllers.lua	24744	50bcb1adfeb50f63
 lib/dawedit.lua	19115	316cdfadb36b2751
 lib/dawmidi.lua	32412	740d53f4a565b74a
-lib/dawview.lua	47302	1c3e1775f864de45
+lib/dawview.lua	47648	50112034acd4ec13
 lib/debugmode.lua	16339	e67172630461b8c9
 lib/direct.lua	59376	9fdb8a5a2c5463aa
 lib/double.lua	40256	1cd4467570115d82
-lib/drive.lua	96154	51298885df9d1b58
-lib/drivebg.lua	34473	68a6c235ff55c2d6
+lib/drive.lua	97773	82605f70ebb066be
+lib/drivebg.lua	36274	31518de71d8cf402
 lib/drummap.lua	5670	2ecb27fb5111bd2a
 lib/evindex.lua	4047	7b21b1071fda0871
 lib/export.lua	7574	8f4f3036b03a0b09
@@ -133,7 +133,7 @@ lib/startup.lua	17891	e8e1faacfe852f94
 lib/status.lua	5580	482c652e945637d1
 lib/streams.lua	74022	984f72ca130c8e04
 lib/suggest.lua	15893	d91c705ad606e507
-lib/sync.lua	170374	845c8ff59cee785a
+lib/sync.lua	171314	6efdf16555b06261
 lib/together.lua	16159	405347bba08c97a5
 lib/tools.lua	37141	3d754dd0ceb2c9e6
 lib/trim.lua	14640	7d84a47b10a91cb8
@@ -169,7 +169,7 @@ sha256 50e4222c8c74f449e73f395ca51a486b0a71a018a131004b4826a1e3359822ed StudioSy
 sha256 1a2d7f7708b7f2279afcb8858b9c9750f6d5ab2430cbd346a3db560945fcfcaf StudioSync - Live audio hold to talk.lua
 sha256 89ed77cd26225ed6784eae1951b5fe794f34cb8be81c8f1cef92d2871910387a StudioSync - Live audio mute me.lua
 sha256 b65f91c6053c5d996acb2fa4743ffd462c565c8648ebe0dae951d8a4249e92f5 StudioSync - Live audio talkback.lua
-sha256 132f3aaa89088d047dc5a4dba2ff9a9fc56612d097568bf51765ecc9113e3a96 StudioSync - Live sync.lua
+sha256 49540822234422e123b95036f637855d2fc923ab42486b22d2afbb61626f7cfd StudioSync - Live sync.lua
 sha256 2dc70591a5874646fca24b5890613ec822a1e5839091ac18124ca5dd3ae17243 StudioSync - Local mixing.lua
 sha256 d70f807dfb5ef7e1a1e93d05700fb6f55cd38b27708346d36b9eccfa423348ef StudioSync - Offload track FX.lua
 sha256 523788d7ceb81d6e819026a30560d673299d81c74aec66d8e26e70c6dfeaa274 StudioSync - Open page.lua
@@ -191,7 +191,7 @@ sha256 63a1df86559775622bdf0bbb611876b41e98db0608b4e7229154b0c75aa8e943 lib/ai.l
 sha256 1bc102cb6cdb7f56514688d27665c4bbeae82ceb8c735337684f67dfb9f3a8d9 lib/alerts.lua
 sha256 46ab67d26e2c8b8dedc1c822f8eb17f3213f971a885a8bd30b2b75e6047c1981 lib/api.lua
 sha256 c900d9f44a758adbc415d53c6758e10d3dfdfea466869535ef3323b6c285d732 lib/audience.lua
-sha256 18634e1bd614187726dfaa869c70e553f882e4073e01047d93242da11d3ebeea lib/band.lua
+sha256 f0a33345972d0eeef46fc27c9e4198945171d0cf05780e5b9b1641fd740fd971 lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 b77dfdbf187f43260a4eb7f3c263237054cc0260c77549143864c1e04dfc9275 lib/bounces.lua
@@ -207,12 +207,12 @@ sha256 39b999658c21efb955c0846dc388a275874f53ced46419edf0081d2b84db9316 lib/cont
 sha256 3ef04c03d8737af70f6c6e8920934a28889f4e0024bd3b2611b7812e60091402 lib/controllers.lua
 sha256 188c2dedcbf60bebe7160431f0a6756615d298a6ca38cdff7341f8f60cfae312 lib/dawedit.lua
 sha256 707c898de2b9572b930c39037c5862baf65dc04f99d93a085731a7e7125f8715 lib/dawmidi.lua
-sha256 4f3ecbe3846e460aeb1a25c60bf8d273075e2568c0ff94180138475554f70497 lib/dawview.lua
+sha256 a2f3fe04e41951bdf2e79a9573f573dd41ba0e469840387b404fbc42da35d82e lib/dawview.lua
 sha256 01db395fc256fb4b75c378e4203146db9be44babf574cb74c69a7b65f0e0e9bd lib/debugmode.lua
 sha256 45bf924905e897faf58dce69915f2f9108a5276ceb183d6b7f69585374e2e225 lib/direct.lua
 sha256 458c252e8991b761f46e92e3a431adcbed3412e615aef0d4bbdca99920edcafb lib/double.lua
-sha256 3732dfaf9d1ef998080575dfaa5ed65b3169971652ed3c651cf0e80db55b3d6f lib/drive.lua
-sha256 c54249b38e311f40a29f1fcf7b10530cd892927249a0f8b353f80d63ddbee6eb lib/drivebg.lua
+sha256 999310d4fb09156b910d524d0156dd02dd7859db767606586cd8b0f5c738536c lib/drive.lua
+sha256 a90a9ff3d2fb634f591188fb3a10b405f17ccdcaf46c9f207def8bb68a7d0b17 lib/drivebg.lua
 sha256 460c5c76b72f7b0431cc3f33ac4682b6f87cab3e547fbca0dda3174f37b8c296 lib/drummap.lua
 sha256 b9cca9c4630a9cb0c13ccd2a6c212f059166608dc5bcadaf816e3baf785718bb lib/evindex.lua
 sha256 a7516ff88b5bd21ca3cf676924056d101c88493e57d3d166c54762a6be21a03c lib/export.lua
@@ -294,7 +294,7 @@ sha256 ae8b58f16ff5471e2a5c1ee06f3a72a6b6cc60d76976ceb4b2148706609e0de8 lib/star
 sha256 4ebe9dc5903fefac7750588c2277eadddb4a6f938e7215fd03eb2c00862db1dc lib/status.lua
 sha256 7ab6441f6b417d02666682831d6f07c551043af9c8de5854c3ef3441a90bffd0 lib/streams.lua
 sha256 35e7754542adce66b9e773a13e41346176b4ea0e0694296140bff73b27d71832 lib/suggest.lua
-sha256 84033ad14b8016bf3b9c5b891d64ee51c1d15a098d7a5b84258bf3285971b5d5 lib/sync.lua
+sha256 568918b76dd2ccdce212016b3699a8ce4596797dc6cb93ba62158d0fb6851e38 lib/sync.lua
 sha256 66e6998ed7dd4bf46464525e9f275afbb004b77a8a9cc8b6fbb57165bba3ed67 lib/together.lua
 sha256 43084e0eb87f9444c680af9f7984318bdff4f3992e207b562d4337d7575d9196 lib/tools.lua
 sha256 42e2d95fe369f6bc8eb72be154caed10b2c067ecf5f39c598b13bd53c7f2da15 lib/trim.lua
