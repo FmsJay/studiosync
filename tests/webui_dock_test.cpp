@@ -128,6 +128,11 @@ int main(int argc, char **argv)
   CHECK(webui_dock_port("{\"listening\":true,\"port\":70000}") == 0 && webui_dock_port("{\"listening\":true}") == 0, "no port out of range or missing");
   CHECK(webui_dock_port(nullptr) == 0 && webui_dock_port("") == 0, "no port from nothing");
 
+  // REAPER's load boxes and the button that answers each (Linux, StudioSync_AnswerLoadBoxes: rt-linuxstart)
+  CHECK(!strcmp(webui_dock_load_box_button("Project Load Warning"), "OK"), "Project Load Warning: OK");
+  CHECK(!strcmp(webui_dock_load_box_button("Replace missing file..."), "Ignore all missing files"), "Replace missing file...: Ignore all");
+  CHECK(!webui_dock_load_box_button("Save project?") && !webui_dock_load_box_button(nullptr), "no other box is answered");
+
   // the address
   CHECK(webui_dock_url(47281, true) == "http://127.0.0.1:47281/?host=docked", "docked address");
   CHECK(webui_dock_url(5000, false) == "http://127.0.0.1:5000/?host=floating", "floating address");

@@ -210,6 +210,17 @@ function startup.find_exe(d, exists, subdirs)
 end
 startup.HAND_OVER_WAIT = 20 -- seconds for a project to arrive; after that it's opened the ordinary way, and its box waits for someone
 
+-- A tab opened the ordinary way. A band song's load boxes are answered by the extension where it can (Linux: StudioSync_AnswerLoadBoxes),
+-- as the Windows helper does: there was nothing to answer them, so a song with a plug-in or file this computer lacks left REAPER at
+-- "(loading)" behind a Project Load Warning nobody saw, every start (LinuxBox, 2026-11-29: docs/rt/rt-linuxstart.md).
+function startup.open_tab(t)
+  local answer = t.band and reaper.StudioSync_AnswerLoadBoxes
+  if answer then answer(1) end
+  local ok, err = pcall(reaper.Main_openProject, t.path)
+  if answer then answer(0) end
+  if not ok then error(err, 0) end
+end
+
 -- The tabs one at a time, a pass at a time: REAPER opens a handed-over project between passes, so this can't wait in a loop.
 local function hand_over_tabs(tabs, first, open, finish)
   local i, since = 0, nil
@@ -220,7 +231,7 @@ local function hand_over_tabs(tabs, first, open, finish)
       if not front_is(t.path) and reaper.time_precise() - since < startup.HAND_OVER_WAIT then return reaper.defer(step) end
       if not front_is(t.path) then
         band.log("REAPER didn't take " .. t.path .. " quietly: opening it the ordinary way")
-        reaper.Main_openProject(t.path)
+        startup.open_tab(t)
       end
       since = nil
       local here = reaper.EnumProjects(-1)
@@ -242,7 +253,7 @@ local function hand_over_tabs(tabs, first, open, finish)
         return reaper.defer(step)
       end
     end
-    reaper.Main_openProject(t.path) -- (a project of your own says what's wrong with it, as it always has)
+    startup.open_tab(t) -- (a project of your own says what's wrong with it, as it always has)
     return reaper.defer(step)
   end
   step()

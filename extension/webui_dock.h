@@ -37,6 +37,7 @@ std::string webui_dock_win_json(int mode, bool focus, bool docked, bool pop);
 // strip (James's default, 2026-11-27) or the button, stay as it is, go behind REAPER, or fade to 25 % till the mouse is over it.
 enum { DOCK_FOCUS_STRIP, DOCK_FOCUS_BUTTON, DOCK_FOCUS_STAY, DOCK_FOCUS_BEHIND, DOCK_FOCUS_FADE };
 int webui_dock_focus_rule(const char *v);     // "strip" (and anything unknown), "button", "stay", "behind", "fade"
+const char *webui_dock_load_box_button(const char *title); // REAPER's load box -> the button that answers it (StudioSync_AnswerLoadBoxes), or null
 int webui_dock_button_px(const char *v);      // the button's size (ExtState "web ui button size"): 22, 28, 40 or 56; else 28
 // The strip (380 x 36) or the button (px square), in screen pixels at `scale` (the display's: 1.5 at 150 %). Others: 0 x 0.
 void webui_dock_shape(int mode, int button_px, double scale, int *w, int *h);

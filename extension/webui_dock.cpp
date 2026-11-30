@@ -121,6 +121,16 @@ int webui_dock_focus_rule(const char *v)
   return DOCK_FOCUS_STRIP;
 }
 
+// REAPER's two boxes as a project opens, and the button that answers each as lib/startup.lua's Windows helper does: Project Load Warning
+// (plug-ins this computer lacks) -> OK; Replace missing file... -> Ignore all missing files (left offline). Else null. (rt-linuxstart)
+const char *webui_dock_load_box_button(const char *title)
+{
+  if (!title) return nullptr;
+  if (!strcmp(title, "Project Load Warning")) return "OK";
+  if (!strcmp(title, "Replace missing file...")) return "Ignore all missing files";
+  return nullptr;
+}
+
 int webui_dock_button_px(const char *v)
 {
   const int n = v ? atoi(v) : 0;
@@ -657,6 +667,25 @@ void dock_view_destroy(void *)
   if (g_bridge) DestroyWindow(g_bridge);
   g_plug = g_view = nullptr;
   g_bridge = g_vhwnd = nullptr;
+}
+
+// StudioSync_AnswerLoadBoxes: REAPER's load boxes answered while lib/startup.lua opens a band song at REAPER's start. Linux has neither the
+// Windows helper nor the Mac's -ignoreerrors hand-over, so the box waited with nobody there and REAPER sat at "(loading)" for good (LinuxBox,
+// 2026-11-29: docs/rt/rt-linuxstart.md). A SWELL timer: SWELL runs every timer inside a box's own loop, where no script can run.
+static UINT_PTR g_answer;
+static void answer_tick(HWND, UINT, UINT_PTR, DWORD)
+{
+  for (const char *title : { "Project Load Warning", "Replace missing file..." }) {
+    HWND box = FindWindowEx(nullptr, nullptr, nullptr, title);
+    HWND btn = box ? FindWindowEx(box, nullptr, nullptr, webui_dock_load_box_button(title)) : nullptr;
+    if (btn) SendMessage(box, WM_COMMAND, MAKEWPARAM(GetWindowLong(btn, GWL_ID), BN_CLICKED), (LPARAM)btn);
+  }
+}
+int dock_answer_load_boxes(int on)
+{
+  if (on && !g_answer) g_answer = SetTimer(nullptr, 0, 250, answer_tick);
+  if (!on && g_answer) { KillTimer(nullptr, g_answer); g_answer = 0; }
+  return g_answer ? 1 : 0;
 }
 #endif // (SWELL_PROVIDED_BY_APP; without it, tests/webui_dock_test.cpp's pure parts)
 
@@ -1313,6 +1342,10 @@ int webui_dock_lit() { return g_main.h ? 1 : 0; }
 
 static int api_dock(int mode) { return show(mode); }
 static void *va_dock(void **a, int n) { return (void *)(INT_PTR)api_dock(n > 0 ? (int)(INT_PTR)a[0] : 1); }
+#if !defined(_WIN32) && !defined(__APPLE__)
+int dock_answer_load_boxes(int on); // (the Linux view's part, above)
+static void *va_answer(void **a, int n) { return (void *)(INT_PTR)dock_answer_load_boxes(n > 0 ? (int)(INT_PTR)a[0] : 0); }
+#endif
 
 void webui_dock_register(reaper_plugin_info_t *rec)
 {
@@ -1346,6 +1379,13 @@ void webui_dock_register(reaper_plugin_info_t *rec)
     "on Linux, no WebView2 runtime, the web UI not started; "
     "ExtState BandSync \"web ui dock error\" says why): open the browser instead.");
   rec->Register("APIvararg_StudioSync_WebUIDock", (void *)va_dock);
+#if !defined(_WIN32) && !defined(__APPLE__)
+  rec->Register("API_StudioSync_AnswerLoadBoxes", (void *)dock_answer_load_boxes);
+  rec->Register("APIdef_StudioSync_AnswerLoadBoxes", (void *)"int\0int\0on\0"
+    "Linux only: 1 answers REAPER's Project Load Warning (OK) and Replace missing file... (Ignore all missing files) as they come up, 0 stops. "
+    "lib/startup.lua's band songs at REAPER's start only. Returns 1 while answering.");
+  rec->Register("APIvararg_StudioSync_AnswerLoadBoxes", (void *)va_answer);
+#endif
 }
 
 void webui_dock_shutdown() { close_window(g_main); }
