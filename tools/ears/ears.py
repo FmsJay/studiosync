@@ -692,11 +692,21 @@ def compare_wav(ref, got, sr, meta=None, exact=False, rates=None, gain=1.0):
     if not exact:  # (a live path: its delay must hold still through the recording, LAT_IQR_MS / LAT_JUMP_MS as env's)
         sl = steady_lags(ref, got, sr, lag)
         ms = [x[1] / sr * 1000 for x in sl if x[2] >= 0.8]  # (a window matched less well than that: a repeat in the music, left out)
+        ms, odd = drop_lone(ms)
         if len(ms) >= 3:
             res["steady"] = {"windows": len(ms), "min_ms": round(min(ms), 1), "max_ms": round(max(ms), 1),
-                             "jump_ms": round(max(abs(b - a) for a, b in zip(ms, ms[1:])), 1)}
+                             "jump_ms": round(max(abs(b - a) for a, b in zip(ms, ms[1:])), 1), "outliers": odd}
             res["pass"]["steady"] = max(ms) - min(ms) <= LAT_JUMP_MS
     return res
+
+
+def drop_lone(ms):
+    """-> (ms without its lone windows, how many): a window off from both neighbours by more than LAT_JUMP_MS while they agree with each
+    other is the click train matched a click off, not a step (a step moves every later window too). rt-l5: one window at 132 ms between
+    windows at 41 ms failed a run with no gap and no resync."""
+    odd = {i for i in range(1, len(ms) - 1) if abs(ms[i - 1] - ms[i + 1]) <= LAT_JUMP_MS / 4
+           and min(abs(ms[i] - ms[i - 1]), abs(ms[i] - ms[i + 1])) > LAT_JUMP_MS}
+    return [v for i, v in enumerate(ms) if i not in odd], len(odd)
 
 
 def steady_lags(ref, got, sr, base_lag, win_s=0.5, search_ms=200.0, min_rms_db=-50.0):
@@ -842,6 +852,8 @@ def main(argv):
         elif a.stamps:  # (each device's rate while its WAV's sound was recorded, not the whole tap's)
             rates = (stamp_rate(a.ref, sound_span(ref), sr), stamp_rate(a.got, sound_span(got), sr))
         known = bool(rates and rates[0] and rates[1])
+        if known and sr != sr2:  # (got is on ref's nominal rate already: its device's rate in those samples. rt-l5: 44.1 kHz -> 48 kHz read 8.8 % slow)
+            rates = (rates[0], rates[1] * sr / sr2)
         res = compare_wav(ref, got, sr, meta, exact=a.exact, rates=rates if known else None, gain=a.gain)
         if not known and not a.exact:
             res["rates_note"] = "the devices' real rates aren't known (no cbs in the stamps, no --polls or --rates): speed is judged against 1, which is wrong for a device off its nominal rate"

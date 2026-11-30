@@ -243,6 +243,34 @@ class EarsTest(unittest.TestCase):
         self.assertEqual(ears.sound_span(x), (10 * SR, int(19.7 * SR) - 1))
         self.assertIsNone(ears.sound_span(np.zeros(100)))
 
+    def test_wav_two_nominal_rates(self):
+        # rt-l5: the desktop at 44.1 kHz, the Mac at 48 kHz. `wav` puts got on ref's nominal rate first; the devices' rates then counted
+        # 48/44.1 a second time and a receiver in step read "speed_error 1.088, aligned false, 1000 ms of gaps"
+        import contextlib
+        import io
+        import json
+        import tempfile
+        from scipy.io import wavfile
+        d = tempfile.mkdtemp()
+        ref = np.concatenate([np.zeros(44100), signal.resample_poly(self.x, 147, 160), np.zeros(44100 // 2)])
+        got = signal.resample_poly(np.concatenate([np.zeros(int(0.1 * 44100)), ref]), 160, 147)  # (in step, 100 ms late, at 48 kHz)
+        rp, gp = os.path.join(d, "ref.wav"), os.path.join(d, "got.wav")
+        wavfile.write(rp, 44100, ref.astype(np.float32))
+        wavfile.write(gp, 48000, got.astype(np.float32))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ears.main(["wav", rp, gp, "--rates", "44100", "48000"])
+        r = json.loads(buf.getvalue())
+        self.assertAlmostEqual(r["speed_error"], 1.0, delta=0.002, msg=r)
+        self.assertEqual(r["gap_ms"], 0, r)
+        self.assertAlmostEqual(r["lag_ms"], 100.0, delta=2.0, msg=r)
+
+    def test_drop_lone(self):
+        # rt-l5: one window matched a click off (132 ms between 41s) is left out; a real step (every later window) is not
+        self.assertEqual(ears.drop_lone([41.2, 41.1, 132.4, 39.6, 39.6]), ([41.2, 41.1, 39.6, 39.6], 1))
+        self.assertEqual(ears.drop_lone([300.0, 300.0, 200.0, 200.0]), ([300.0, 300.0, 200.0, 200.0], 0))
+        self.assertEqual(ears.drop_lone([41.0, 132.0]), ([41.0, 132.0], 0))
+
     def _env(self, latency, block_s=512, block_r=128, gain=1.0, drops=(), offset_ms=0.0):
         sig = np.concatenate([np.zeros(SR), self.x, np.zeros(SR)])
         s_rows = polls(sig, 1000.0, block_s, seed=3)

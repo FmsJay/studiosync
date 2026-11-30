@@ -1,6 +1,7 @@
 -- StudioSync "ears", REAPER's side (docs/rt/rt-ears.md). GPL-3.0-or-later.
 -- Run through a dev eval hook with a table EARS = { mode = ..., ... } set first; returns one line of text. Every REAPER call is pcall-wrapped
--- and given all its arguments (a wrong count shows a modal "ReaScript Error" even inside pcall). Works only in the song "Cross Test".
+-- and given all its arguments (a wrong count shows a modal "ReaScript Error" even inside pcall). Works only in the song song=<name> names
+-- (default "Cross Test"; rig.sh passes SONG). rt-l5
 --  load      f32=<pattern.f32>                  the pattern into gmem "StudioSyncEars" for tools/ears/ears.jsfx
 --  track     add=true|false [note=N] [instrument=FX] [capture=true]
 --                                               the test track "XT Ears": this computer's own (band_local "yours": never sent, feeds Play),
@@ -15,8 +16,14 @@
 --                                               live audio's status read every ~2 ms for N s, one JSON line a read (tools/ears/ears.py env);
 --                                               with hub_*, who mixes is asked again (and noted) whenever it isn't that: Live sync asks for
 --                                               its own plan when the room changes, which would end a hub test early
---  live      role=send|recv|restore volume=V    the sound test's settings: send (Play only, not muted or deafened), recv (Mute me, not
---                                               deafened), restore (Deafen on, the rest as it was); live audio volume V
+--  live      role=send|recv|restore volume=V [guard=N]
+--                                               the sound test's settings: send (Play only, not muted or deafened), recv (Mute me, not
+--                                               deafened), restore (Deafen on, the rest as it was); live audio volume V. guard=N (send):
+--                                               restore by itself N s later, if the caller dies first (an unattended run. rt-l5)
+--  relay     json=<StudioSync_LiveAudioRelay json> [secs=N]
+--                                               the relay straight to the extension (on, all, order: docs/rt/rt-audio4.md); with secs, told
+--                                               again every second for N s (Live sync tells it only when its own answer changes), then
+--                                               after=<json> if given. -> the status's relay block. rt-l5
 --  hub       peer=<name:port> serve=0|1         who mixes, straight to the extension (Live sync asks again only when its own plan changes)
 --  capread   slot=1 out=<file.wav>              a capture slot into a 32-bit float WAV
 --  tap       peer=<name:port>|"" stream=talk|play|hub secs=N out=<file.wav> [wait=N] [over=X]
@@ -37,7 +44,7 @@ local function cross_test()
   for i = 0, 50 do
     local q = reaper.EnumProjects(i)
     if not q then break end
-    if select(2, reaper.GetProjExtState(q, S, "song")) == "Cross Test" then return q end
+    if select(2, reaper.GetProjExtState(q, S, "song")) == (E.song or "Cross Test") then return q end
   end
 end
 local function find_track(p, name)
@@ -79,7 +86,7 @@ function modes.load()
 end
 
 function modes.track()
-  local p = assert(cross_test(), "no Cross Test tab")
+  local p = assert(cross_test(), "no " .. (E.song or "Cross Test") .. " tab")
   local tr = find_track(p, "XT Ears")
   if E.add then
     if tr then return "already there" end
@@ -211,6 +218,15 @@ function modes.poll()
   return "polling " .. secs .. " s into " .. E.out
 end
 
+local function live_restore()
+  la_put("deaf", "1")
+  if reaper.HasExtState(S, "live audio ears saved") then
+    la_put("volume", reaper.GetExtState(S, "live audio ears volume"))
+    la_put("source", reaper.GetExtState(S, "live audio ears source"))
+    la_put("mute", reaper.GetExtState(S, "live audio ears mute"))
+    for _, k in ipairs({ "saved", "volume", "source", "mute" }) do reaper.DeleteExtState(S, "live audio ears " .. k, true) end
+  else la_put("mute", nil) end
+end
 function modes.live()
   local role = E.role
   if role == "send" or role == "recv" then
@@ -223,16 +239,46 @@ function modes.live()
     la_put("volume", string.format("%.4f", tonumber(E.volume) or 0))
     if role == "recv" then la_put("mute", "1"); la_put("deaf", nil)
     else la_put("source", "play"); la_put("mute", nil); la_put("deaf", nil) end
+    if tonumber(E.guard) then -- (the watchdog: this send's own stamp, so a later send or restore makes it stand down)
+      local stamp, at = tostring(reaper.time_precise()), reaper.time_precise() + tonumber(E.guard)
+      reaper.SetExtState(S, "live audio ears guard", stamp, false)
+      local function watch()
+        if reaper.GetExtState(S, "live audio ears guard") ~= stamp then return end
+        if reaper.time_precise() < at then reaper.defer(watch); return end
+        reaper.DeleteExtState(S, "live audio ears guard", false)
+        live_restore()
+      end
+      reaper.defer(watch)
+    end
   elseif role == "restore" then
-    la_put("deaf", "1")
-    if reaper.HasExtState(S, "live audio ears saved") then
-      la_put("volume", reaper.GetExtState(S, "live audio ears volume"))
-      la_put("source", reaper.GetExtState(S, "live audio ears source"))
-      la_put("mute", reaper.GetExtState(S, "live audio ears mute"))
-      for _, k in ipairs({ "saved", "volume", "source", "mute" }) do reaper.DeleteExtState(S, "live audio ears " .. k, true) end
-    else la_put("mute", nil) end
+    reaper.DeleteExtState(S, "live audio ears guard", false)
+    live_restore()
   else return "role?" end
   return string.format("%s: deaf=%s mute=%s source=%s volume=%s", role, la("deaf"), la("mute"), la("source"), la("volume"))
+end
+
+function modes.relay()
+  assert(reaper.StudioSync_LiveAudioRelay, "needs the StudioSync extension with the relay (1.0.41+)")
+  local function block() return ((reaper.StudioSync_LiveAudioStatus() or ""):match('"relay":(%b{})') or "{}") end
+  local r = reaper.StudioSync_LiveAudioRelay(tostring(E.json))
+  if tonumber(E.secs) then
+    local t_end, json, after = reaper.time_precise() + tonumber(E.secs), tostring(E.json), E.after
+    local next_at = reaper.time_precise() + 1
+    reaper.SetExtState(S, "ears relay hold", tostring(t_end), false)
+    local function hold()
+      if reaper.GetExtState(S, "ears relay hold") ~= tostring(t_end) then return end -- (a newer hold, or relay secs=0, took over)
+      local now = reaper.time_precise()
+      if now >= t_end then
+        reaper.DeleteExtState(S, "ears relay hold", false)
+        if after then pcall(reaper.StudioSync_LiveAudioRelay, tostring(after)) end
+        return
+      end
+      if now >= next_at then next_at = now + 1; pcall(reaper.StudioSync_LiveAudioRelay, json) end
+      reaper.defer(hold)
+    end
+    reaper.defer(hold)
+  end
+  return "relay asked -> " .. tostring(r) .. " " .. block()
 end
 
 function modes.hub()
@@ -336,7 +382,7 @@ function modes.tap()
 end
 
 function modes.jamset()
-  local p = assert(cross_test(), "no Cross Test tab")
+  local p = assert(cross_test(), "no " .. (E.song or "Cross Test") .. " tab")
   local function px(k) return select(2, reaper.GetProjExtState(p, S, k)) end
   if E.on then
     if not reaper.HasExtState(S, "ears jam saved") then
@@ -361,7 +407,7 @@ function modes.jamset()
 end
 
 function modes.transport()
-  local p = assert(cross_test(), "no Cross Test tab")
+  local p = assert(cross_test(), "no " .. (E.song or "Cross Test") .. " tab")
   if E.play then
     reaper.SetExtState(S, "ears cursor", tostring(reaper.GetCursorPositionEx(p)), false)
     reaper.SetEditCurPos2(p, tonumber(E.pos) or 60, false, false)
@@ -375,7 +421,7 @@ function modes.transport()
 end
 
 function modes.jamwatch()
-  local p = assert(cross_test(), "no Cross Test tab")
+  local p = assert(cross_test(), "no " .. (E.song or "Cross Test") .. " tab")
   local f = assert(io.open(E.out, "w"))
   local t_end = reaper.time_precise() + (tonumber(E.secs) or 30)
   local last = {}
