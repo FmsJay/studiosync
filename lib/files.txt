@@ -1,4 +1,4 @@
-version 0.67.4
+version 0.67.5
 StudioSync - Autostart.lua	25537	0d8caa95230c8f63
 StudioSync - Claim selected tracks.lua	858	f61336e6247a82eb
 StudioSync - Draw.lua	32728	4829ad6e9c90bb01
@@ -30,7 +30,7 @@ lib/ai.lua	39137	fa7add6a928574ea
 lib/alerts.lua	4596	ae1d213e1d8bdda3
 lib/api.lua	7468	84d09019c89740f6
 lib/audience.lua	20822	b37a9d8f6ba42e04
-lib/band.lua	133066	4e36140392a0e8e6
+lib/band.lua	133066	19321a599fa74b3f
 lib/beats.lua	23675	b5aaade29f92b65a
 lib/bgrender.lua	40501	09bd0b354f29763b
 lib/bounces.lua	40018	29d7e202338561c0
@@ -98,7 +98,7 @@ lib/needlist.lua	29009	cea228e654e217ec
 lib/objrec.lua	2987	ab5108b3bac3bb9b
 lib/pack.lua	7657	b4cac73941f036c8
 lib/page_chat.lua	49350	02992a1bbbc7ce48
-lib/page_health.lua	32944	df2d4e906f530e63
+lib/page_health.lua	33075	12a67457b575236a
 lib/page_plugins.lua	6094	e9c7812995a4a091
 lib/page_restore.lua	7912	56d08b6f2fab0bbd
 lib/paneldo.lua	8931	5ac67204f45a56d5
@@ -191,7 +191,7 @@ sha256 63a1df86559775622bdf0bbb611876b41e98db0608b4e7229154b0c75aa8e943 lib/ai.l
 sha256 1bc102cb6cdb7f56514688d27665c4bbeae82ceb8c735337684f67dfb9f3a8d9 lib/alerts.lua
 sha256 46ab67d26e2c8b8dedc1c822f8eb17f3213f971a885a8bd30b2b75e6047c1981 lib/api.lua
 sha256 a1ade72213a7defac3b3619f693a3827bb4f344aa2d64a92f340f44ab2205525 lib/audience.lua
-sha256 0a3855bc85bcdc3e9eb6977e7377d79983f22fb73dbd6c261a2aee7e917c93ba lib/band.lua
+sha256 6b41824963c04c03d1b0181c16377114d784bf8c7ab946bd481cb8ef251f671f lib/band.lua
 sha256 1d09372a68a0cacde04d2f858404a662ba7f2da5af6af996d4772c6d549d5131 lib/beats.lua
 sha256 c024cf380f415eb6655a1145c692477a638712225cba9c4dddb6f5047f61f304 lib/bgrender.lua
 sha256 fea4a8dddd4ae07c18d2a665fc4e092b4e54432b55df6190d5f74f26c5afc1dd lib/bounces.lua
@@ -259,7 +259,7 @@ sha256 6d8bae9ecab19a366e0682103cc5d20e16cd5024b3fff6e552bf6052dbcdb50c lib/need
 sha256 ec3658dfc02449a28f059df3a2c64f8720f443db8c17025cc9dd1970a3ac4aed lib/objrec.lua
 sha256 b994bb3cb3d547e44c818bb0bf4f56e8afc25dbaae2414ad82abf9c0875e4a1b lib/pack.lua
 sha256 0b76254efcfdba26fe424de0956f21f0df81625a7b280a1d53e7107080c1d6be lib/page_chat.lua
-sha256 cf4ef0eddd3bf70af03e116bb7fc3e1a3a12a6fc8a6c2468aef2bf62a7a5414d lib/page_health.lua
+sha256 547b007a6cbf3a0108ca551e35f0ff4410acc2f967e7da32b30d50c841c73f13 lib/page_health.lua
 sha256 11689b93651528f91da7d68057fa1fe5f11496a804b20e01f8a34a048201a477 lib/page_plugins.lua
 sha256 5ab9b2b1e8608d13f7ffd4a3dcd5b1a5027c9b57a4128d5fe8e94a604b7d8aea lib/page_restore.lua
 sha256 efd41bd100c2833e0b000bb376772430fc1d5e52a4cb3d3a3ac966473ecf2b25 lib/paneldo.lua
