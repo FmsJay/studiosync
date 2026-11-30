@@ -11,7 +11,7 @@ from live import Fail, Skip, NoAnswer, NAMES, SSH
 
 CHROME_ARGS = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--mute-audio", "--autoplay-policy=user-gesture-required"]
 LOCAL = "http://127.0.0.1:47281/"
-PORT = {"l": 47291, "x": 47293}  # the desktop-side proxy each remote computer's page is reached on (its tunnel is PORT + 1)
+PORT = {"l": 47291, "x": 47293, "m": 47295}  # the desktop-side proxy each remote computer's page is reached on (its tunnel is PORT + 1)
 
 
 def _free(port):
@@ -110,8 +110,8 @@ def reach(w):
     pport, tport = PORT[w], PORT[w] + 1
     if not (_free(pport) and _free(tport)):
         raise NoAnswer(f"{NAMES[w]}: ports {pport}/{tport} on the desktop are in use (another run's tunnel?)")
-    if w == "l":
-        dest = ["laptop"]
+    if w in ("l", "m"):
+        dest = ["laptop" if w == "l" else "mac"]
     else:
         from live import _x_ip
         dest = [f"studio@{_x_ip()}"]

@@ -486,6 +486,20 @@ function LV.at(at, fn)
   return { scheduled = at, now = LV.now() }
 end
 function LV.timed_result() return reaper.GetExtState(SEC, "tm") end
+-- When a track named `name` (or, with `gone`, its absence) shows in p: the shared-clock time, in ExtState rt-live/seen ("timeout" after
+-- 180 s). Deferred, so the hook answers at once; read back with LV.seen(). (rt-mac: how long an edit takes to reach another computer)
+function LV.watch(p, name, gone)
+  reaper.SetExtState(SEC, "seen", "", false)
+  local t0 = reaper.time_precise()
+  local function look()
+    if (LV.track(p, name) ~= nil) ~= (gone == true) then reaper.SetExtState(SEC, "seen", string.format("%.4f", LV.now()), false)
+    elseif reaper.time_precise() - t0 < 180 then reaper.defer(look)
+    else reaper.SetExtState(SEC, "seen", "timeout", false) end
+  end
+  look()
+  return LV.now()
+end
+function LV.seen() return reaper.GetExtState(SEC, "seen") end
 
 -- ---- times in beats (docs/rt/rt-sync2f.md): the tempo map, an item's inner times, stretch markers, automation, claims ----
 -- The tempo map: [{ time, bpm, num, denom, linear }].

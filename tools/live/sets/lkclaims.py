@@ -6,7 +6,7 @@ import time
 from live import scenario, Skip, Fail, lua_str, NAMES
 from sets._lv import T, names, add, order, sleep, B, USER, ask_of, answer
 from sets._lk import (SONG, setup, SETTLE, set_mode, in_mode, claim, owner_of, incoming, waiting, bar_answer, put_back, item, drop_claims,
-                      log_find)
+                      log_find, mode_now)
 from sets._web import page
 
 ASK_WAIT = 30  # claimask.ASK_WAIT
@@ -265,7 +265,14 @@ return LV.out(true)""")
     ctx.do("d", f"""local band = LV.lib(); local sync = require("sync"); local cfg = band.settings()
 local c = sync.my_claims(cfg, SONG, "main"); c.regions = c.regions or {{}}; c.regions[#c.regions + 1] = {lua_str(rname)}; sync.set_claims(cfg, SONG, "main", c)
 return LV.out(true)""")
-    ctx.wait(f"{NAMES[b]} to read 35 s as {USER['d']}'s", lambda: _owner_at(ctx, b, "A", 35) == USER["d"], timeout=90, every=2)
+    try:
+        ctx.wait(f"{NAMES[b]} to read 35 s as {USER['d']}'s", lambda: _owner_at(ctx, b, "A", 35) == USER["d"], timeout=90, every=2)
+    except Fail:
+        for w in ("d", b):  # (evidence: where each computer has the region, and what it reads at 35 s and 15 s. rt-mac)
+            ctx.note(f"{NAMES[w]}: region {ctx.do(w, f'''local out = {{}}
+for i = 0, reaper.CountProjectMarkers(P) - 1 do local _, rgn, p0, p1, n = reaper.EnumProjectMarkers3(P, i); if n == {lua_str(rname)} then out[#out + 1] = {{ rgn = rgn, from = p0, to = p1 }} end end
+return LV.out(out)''')}, 35 s {_owner_at(ctx, w, 'A', 35)}, 15 s {_owner_at(ctx, w, 'A', 15)}, room {mode_now(ctx, w)}")
+        raise
     for w in ("d", b):
         at35, at15 = _owner_at(ctx, w, "A", 35), _owner_at(ctx, w, "A", 15)
         ctx.note(f"{NAMES[w]}: 35 s {at35}, 15 s {at15}")

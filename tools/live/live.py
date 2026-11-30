@@ -14,7 +14,11 @@ LUA = HERE / "lua" / "live.lua"
 DEV_D = "J:/Portable Workstation/DAW/REAPER/Scripts/MIDI Control Center/midi_control_center/dev"
 DEV_L = "D:/Portable Workstation/DAW/REAPER/Scripts/MIDI Control Center/midi_control_center/dev"
 DEV_X = "/home/studio/REAPER/Scripts/MIDI Control Center/midi_control_center/dev"
-NAMES = {"d": "desktop", "l": "laptop", "x": "LinuxBox"}
+DEV_M = "/Users/chilio/Library/Application Support/REAPER/Scripts/MIDI Control Center/midi_control_center/dev"
+NAMES = {"d": "desktop", "l": "laptop", "x": "LinuxBox", "m": "Mac"}
+ORDER = ("d", "l", "x", "m")
+STANDIN = False  # True in a run where the Mac takes LinuxBox's place (`--on d,m`): sets/_lv.py skips cutting LinuxBox off then
+MAC = "mac"  # ssh host: James's Mac (user chilio), the one computer off the home network (rt-mac)
 # Where each computer runs StudioSync's actions from (Open session, Undo, Redo...): the desktop from its main checkout; the others from the
 # studio folder's _tools/studiosync (None). SS_DESKTOP_SCRIPTS overrides the desktop's.
 SCRIPTS = {"d": os.environ.get("SS_DESKTOP_SCRIPTS", "J:/Portable Workstation/Agent Workspace/Projects/Music/StudioSync/studiosync")}
@@ -148,17 +152,22 @@ def _push(w):
                 tmp.unlink(missing_ok=True)
                 raise NoAnswer(f"laptop: copy failed: {r.stderr.strip()[:200]}")
         tmp.unlink(missing_ok=True)
-    elif w == "x":
-        ip = _x_ip()
-        r = subprocess.run(SSH + [f"studio@{ip}", f"cat > '{DEV_X}/live.lua'"], input=body, capture_output=True)
-        r2 = subprocess.run(SSH + [f"studio@{ip}", f"cat > '{DEV_X}/live_eval.sh'"], input=SH_EVAL.encode(), capture_output=True)
+    elif w in ("x", "m"):
+        host, dev = _sh_host(w)
+        r = subprocess.run(SSH + [host, f"cat > '{dev}/live.lua'"], input=body, capture_output=True)
+        r2 = subprocess.run(SSH + [host, f"cat > '{dev}/live_eval.sh'"], input=SH_EVAL.encode(), capture_output=True)
         if r.returncode or r2.returncode:
-            raise NoAnswer("LinuxBox: copy failed")
+            raise NoAnswer(f"{NAMES[w]}: copy failed")
     _pushed[w] = key
 
 
+def _sh_host(w):
+    """-> (ssh destination, dev folder) of a computer reached with live_eval.sh: LinuxBox or the Mac."""
+    return (f"studio@{_x_ip()}", DEV_X) if w == "x" else (MAC, DEV_M)
+
+
 def lua_path(w):
-    return {"d": DEV_D, "l": DEV_L, "x": DEV_X}[w] + "/live.lua"
+    return {"d": DEV_D, "l": DEV_L, "x": DEV_X, "m": DEV_M}[w] + "/live.lua"
 
 
 _blocked = {}
@@ -201,17 +210,18 @@ def raw_eval(w, code, timeout=30):
         out = r.stdout
         if r.returncode and not out.strip():
             raise NoAnswer(f"laptop: ssh failed: {r.stderr.strip()[:200]}")
-    elif w == "x":
+    elif w in ("x", "m"):
         b64 = base64.b64encode(code.encode("utf-8")).decode()
         big = len(b64) > ARG_MAX
+        host, dev = _sh_host(w)
         try:
-            r = subprocess.run(SSH + [f"studio@{_x_ip()}", f"bash '{DEV_X}/live_eval.sh' {'-' if big else b64} {int(timeout)} '{DEV_X}'"],
+            r = subprocess.run(SSH + [host, f"bash '{dev}/live_eval.sh' {'-' if big else b64} {int(timeout)} '{dev}'"],
                                input=b64 if big else None, capture_output=True, text=True, timeout=timeout + 700)
         except subprocess.TimeoutExpired:
-            raise NoAnswer("LinuxBox: ssh timed out")
+            raise NoAnswer(f"{NAMES[w]}: ssh timed out")
         out = r.stdout
         if r.returncode and not out.strip():
-            raise NoAnswer(f"LinuxBox: ssh failed: {r.stderr.strip()[:200]}")
+            raise NoAnswer(f"{NAMES[w]}: ssh failed: {r.stderr.strip()[:200]}")
     else:
         raise ValueError(w)
     out = out.replace("\r", "").strip()
@@ -430,6 +440,8 @@ def cmd_restart(args):
             elif w == "l":
                 r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "start_laptop.ps1"), "-Restart"],
                                    capture_output=True, text=True, timeout=400)
+            elif w == "m":
+                r = _restart_mac()
             else:
                 r = subprocess.run(SSH + [f"studio@{_x_ip()}", "pkill -TERM -x reaper; for i in $(seq 1 30); do pgrep -x reaper >/dev/null || break; sleep 1; done; "
                                    "sleep 21; ~/start-reaper.sh -new"], capture_output=True, text=True, timeout=200)
@@ -444,6 +456,27 @@ def cmd_restart(args):
     for w, s in out.items():
         print(f"{NAMES[w]}: {s}")
     _pushed.clear()
+
+
+MAC_QUIT = """
+local n = 0
+for i = 0, 255 do local p = reaper.EnumProjects(i); if not p then break end; LV.load_into(p, LV.empty_rpp()); n = n + 1 end
+reaper.defer(function() reaper.Main_OnCommand(40004, 0) end) -- (File: Quit REAPER: every tab clean now, so no Save box)
+return LV.out(n)"""
+
+
+def _restart_mac():
+    """The Mac's REAPER quit without saving (every tab's project swapped for this tool's empty one first, noprompt: nothing written; a
+    REAPER that doesn't answer gets SIGTERM, never a save), live audio deafened and muted in its reaper-extstate.ini while it's closed (the
+    Mac has a real microphone), then started as a person would (open -g -a REAPER) and checked to be the only one. restart/restart_mac.sh."""
+    try:
+        lua("m", MAC_QUIT, 20)
+    except (NoAnswer, RuntimeError):
+        pass  # (not running, or not answering: restart_mac.sh waits, then SIGTERM)
+    # (bytes in: text mode on Windows would send CR LF to bash)
+    r = subprocess.run(SSH + [MAC, "bash -s"], input=(HERE / "restart" / "restart_mac.sh").read_bytes(), capture_output=True, timeout=300)
+    r.stdout = r.stdout.decode(errors="replace")
+    return r
 
 
 def cmd_eval(args):
@@ -482,8 +515,13 @@ def cmd_run(args):
     for s in scen:
         meta = s.lv
         prefix = "LV " + "".join(ch for ch in meta["name"] if ch.isalnum())[:14] + " "
+        # (the Mac stands in for LinuxBox, the Mac's own stand-in, in a run that has it and not LinuxBox: `--on d,m`. rt-mac)
+        global STANDIN
+        STANDIN = "m" in on and "x" not in on
+        sub = (lambda w: "m" if w == "x" and STANDIN else w)
+        meta = dict(meta, needs=tuple(map(sub, meta["needs"])), wants=tuple(map(sub, meta.get("wants", ()))))
         want = list(meta["needs"]) + [w for w in meta.get("wants", ()) if w in on]
-        ctx = Ctx([w for w in ("d", "l", "x") if w in want] or on, song, prefix)
+        ctx = Ctx([w for w in ORDER if w in want] or on, song, prefix)
         missing = [w for w in meta["needs"] if w not in on]
         row = {"name": meta["name"], "check": meta["check"], "on": ctx.on}
         print(f"== {meta['name']} ({meta['check']}) on {','.join(ctx.on)}", flush=True)

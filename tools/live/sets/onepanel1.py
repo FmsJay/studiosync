@@ -140,7 +140,7 @@ def radial_realtime(ctx):
     w = solo(ctx)
     panel_closed(ctx, w)
     r = lv(ctx, w, """
-return LV.out({ builtin = require("live").builtin_audio(cfg.root), on = require("streams").in_time_on(P) or require("live").realtime_on(P),
+return LV.out({ builtin = require("live").builtin_audio(cfg.root), on = require("streams").in_time_on(P),  -- (Time-sync, live.realtime_on, went in WP11)
   kind = select(2, reaper.GetProjExtState(P, "BandSync", "rt kind")), listen = reaper.GetExtState("BandSync", "stream listen") })""")
     if not r["builtin"]:
         raise Skip("the studio's own live audio is off: the switch would start SonoBus, whose set-up asks in a box")

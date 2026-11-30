@@ -8,10 +8,15 @@ once on both get the same numbers on both, and a renumbering on one reaches the 
 The markers are named with the scenario's prefix and deleted after it; the tempo is put back to 120. Nothing is saved."""
 import time
 from live import scenario, Fail, Skip, lua_str, NAMES
-from sets._lv import SONG, B, T, sleep, ss_undo
+from sets._lv import SONG, B, T, sleep, ss_undo, USER
 from sets.sync2f import cross
 
 SETTLE = 17  # presence.HOLD is 15 s: a bandmate's edit to what someone changed in the last 15 s is put back by design
+
+
+def X(ctx):
+    """The bandmate: LinuxBox, or the Mac standing in for it in a run without LinuxBox (`--on d,m`, rt-mac)."""
+    return "m" if "m" in ctx.on and "x" not in ctx.on else "x"
 
 
 def needs_build(ctx):
@@ -85,7 +90,7 @@ def agree(ctx, what, fn, timeout=120):
 def marker_vs_tempo(ctx):
     needs_build(ctx)
     undo = cross(ctx)
-    ctx.do("x", "LV.tempo_reset(P, 100); return LV.out(true)")  # (LinuxBox, cut off: the first tempo to 100)
+    ctx.do(X(ctx), "LV.tempo_reset(P, 100); return LV.out(true)")  # (LinuxBox, cut off: the first tempo to 100)
     add_mark(ctx, "d", "Hook", 20)  # (the desktop, at 120: quarter note 40)
     sleep(8)
     undo()
@@ -100,7 +105,7 @@ def markers_at_once(ctx):
     needs_build(ctx)
     ctx.at_once({
         "d": f"reaper.AddProjectMarker2(P, false, 24, 24, {lua_str(T(ctx, 'Desk'))}, -1, 0) return true",
-        "x": f"reaper.AddProjectMarker2(P, false, 26, 26, {lua_str(T(ctx, 'Linux'))}, -1, 0) return true",
+        X(ctx): f"reaper.AddProjectMarker2(P, false, 26, 26, {lua_str(T(ctx, 'Linux'))}, -1, 0) return true",
     })
     agree(ctx, "both markers, once each, on both", lambda m, w: m.get("Desk", {}).get("n") == 1 and m.get("Linux", {}).get("n") == 1)
 
@@ -118,7 +123,7 @@ for i = 0, reaper.CountProjectMarkers(P) - 1 do
   if rgn and n == name then LV.block(P, "Edit region", function() reaper.SetProjectMarker4(P, num, true, pos, rend, {lua_str(T(ctx, 'R2'))}, 0, 0) end); break end
 end
 return LV.out(true)""")
-    ctx.do("x", f"""local name = {lua_str(T(ctx, 'R'))}
+    ctx.do(X(ctx), f"""local name = {lua_str(T(ctx, 'R'))}
 for i = 0, reaper.CountProjectMarkers(P) - 1 do
   local _, rgn, pos, rend, n, num = reaper.EnumProjectMarkers3(P, i)
   if rgn and n == name then LV.block(P, "Move region", function() reaper.SetProjectMarker4(P, num, true, 36, 40, name, 0, 0) end); break end
@@ -166,7 +171,7 @@ return LV.out({ n = n, ids = ids, recs = recs, old = old, converted = select(2, 
     since = int(time.time()) - 1
     sleep(60)  # (nobody edits: the looks that follow send nothing for any marker)
     sent = []
-    for w, user in (("d", "James"), ("x", "LinuxBox")):
+    for w, user in ((w, USER[w]) for w in ctx.on):
         evs = ctx.do(w, f"return LV.out(LV.events_since(SONG, {lua_str(user)}, {since}))")
         sent += [e["id"] for e in (evs or []) if e.get("obj") == "marker"]
     ctx.check(not sent, f"marker changes went out with nobody editing: {sent[:5]}")
@@ -189,7 +194,7 @@ def numbers_alike(ctx):
     # (both at one moment, each REAPER's next free number: the same one, asked for twice)
     ctx.at_once({
         "d": f"reaper.AddProjectMarker2(P, false, 50, 50, {lua_str(T(ctx, 'N1'))}, -1, 0) return true",
-        "x": f"reaper.AddProjectMarker2(P, false, 52, 52, {lua_str(T(ctx, 'N2'))}, -1, 0) return true",
+        X(ctx): f"reaper.AddProjectMarker2(P, false, 52, 52, {lua_str(T(ctx, 'N2'))}, -1, 0) return true",
     })
     last = {}
 
@@ -208,7 +213,7 @@ def numbers_alike(ctx):
     ctx.note("numbers: " + ", ".join(f"{NAMES[w]} N1 {last[w]['N1']['num']} N2 {last[w]['N2']['num']}" for w in ctx.on))
     sleep(SETTLE)
     # a person's renumbering on LinuxBox: N2 to 90, which travels
-    ctx.do("x", f"""local name = {lua_str(T(ctx, 'N2'))}
+    ctx.do(X(ctx), f"""local name = {lua_str(T(ctx, 'N2'))}
 for i = 0, reaper.CountProjectMarkers(P) - 1 do
   local _, rgn, _, _, n = reaper.EnumProjectMarkers3(P, i)
   if not rgn and n == name then

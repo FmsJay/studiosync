@@ -42,13 +42,13 @@ return LV.out({ live = LV.live_running(P), left = left, mode = require("sync").m
         time.sleep(3)
 
 
-USER = {"d": "James", "l": "James-Laptop", "x": "LinuxBox"}
+USER = {"d": "James", "l": "James-Laptop", "x": "LinuxBox", "m": "Chilio-Mac"}
 STALE = "LV "  # every scenario's tracks start so (live.py's prefix): what setup clears
 
 
 def B(ctx):
-    """The bandmate who edits against the desktop: the laptop when it's in the run, else LinuxBox."""
-    return "l" if "l" in ctx.on else "x"
+    """The bandmate who edits against the desktop: the laptop when it's in the run, else LinuxBox, else the Mac."""
+    return "l" if "l" in ctx.on else "x" if "x" in ctx.on else "m"
 
 
 def T(ctx, short):
@@ -122,8 +122,17 @@ def _x(cmd, inp=None):
     return r
 
 
+def _not_standin(taking):
+    """A scenario that cuts LinuxBox off, in a run where the Mac stands in for it (`--on d,m`): skipped, since the cut would land on
+    LinuxBox, not the Mac, and the Mac's own Syncthing and network are never touched (rt-mac)."""
+    import live
+    if taking and live.STANDIN:
+        raise Skip("cuts the bandmate off (Syncthing paused, its link blocked): only inside LinuxBox's VM, never on the Mac")
+
+
 def x_syncthing(paused):
     """Pause or resume every device in LinuxBox's Syncthing (its REST API; approved for tests). -> True when it took."""
+    _not_standin(paused)
     what = "pause" if paused else "resume"
     r = _x('K=$(grep -ho "<apikey>[^<]*" ~/.local/state/syncthing/config.xml ~/.config/syncthing/config.xml 2>/dev/null | head -1 | cut -c9-); '
            f'curl -s -o /dev/null -w "%{{http_code}}" -X POST -H "X-API-Key: $K" localhost:8384/rest/system/{what}')
@@ -145,6 +154,7 @@ def peer_ips():
 def x_cut(on):
     """LinuxBox's direct link to the desktop and the laptop cut (every packet to and from their Tailscale addresses, inside the VM:
     tools/lab/netlab.sh), or every rule taken back (undo)."""
+    _not_standin(on)
     if on:
         for ip in peer_ips():
             subprocess.run(["bash", str(_LAB), "net", "x", "block", ip], capture_output=True, text=True, timeout=60)

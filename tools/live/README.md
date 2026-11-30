@@ -36,6 +36,11 @@ computer worked in before (the desktop's is Chilio's). Then suspend LinuxBox: `t
 | `d` | desktop (James) | the dev hook's folder on J: | already running (never computer-use `open_application`; `bandtest/deskrun.ps1` puts a REAPER on the hidden desktop StudioSyncQA) |
 | `l` | laptop (James-Laptop) | `ssh laptop`, `live_eval.ps1` copied beside the hook | `tools/live/start_laptop.ps1` (`-Restart` to restart it): minimised, no focus, never clicks, the hook with `-nonewinst` once REAPER is up, a stray second REAPER stopped |
 | `x` | LinuxBox (the Mac's stand-in) | `ssh studio@<ip>` (`tools/lab/lab.sh ip x`, or `X_IP`), `live_eval.sh` beside the hook | `tools/lab/lab.sh start x`; REAPER: `pkill -TERM -x reaper; ~/start-reaper.sh -new` (no save); its `__startup.lua` starts the hook |
+| `m` | James's Mac (user chilio), the one computer off the home network | `ssh mac`, `live_eval.sh` beside the hook | `live.py restart --on m` (`restart/restart_mac.sh`): every tab emptied without saving, quit, live audio deafened and muted in `reaper-extstate.ini` while closed, `open -g -a REAPER`, checked to be the only one; its `__startup.lua` starts the hook |
+
+In a run with the Mac and without LinuxBox (`--on d,m`) the Mac takes LinuxBox's place in every scenario's `needs` / `wants`. The Mac has a
+real microphone: never arm a track or record there. Scenarios that cut the bandmate off (`sync2f.cross`) skip on the Mac: its Syncthing
+and network are never touched. See `docs/rt/rt-mac.md`.
 
 Every transport takes the hook's `dev/.evallock` (shared with every other runner on that computer: `bandtest/run.sh`, `lap_eval.sh`,
 `reval.sh`; a lock older than 10 minutes is a dead holder's), waits for a pending `eval.lua`, drops its own with an atomic rename and waits
