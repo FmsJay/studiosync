@@ -24,7 +24,9 @@ for ($i = 0; $i -lt 120; $i++) {
   Start-Sleep 1
 }
 if (-not $new) { "the new REAPER's main window didn't appear (or there are several REAPERs): not starting the hook"; return }
-Start-Sleep 5
+# (25 s, was 5: since 0.67.0 Autostart opens the web view at start, REAPER's main thread is busy a few seconds more, and a -nonewinst launch
+# it didn't take in time became a SECOND REAPER, 48 s after the first: twice on 11-29. 25 s let the hand-over go through.)
+Start-Sleep 25
 Start-Process $exe -ArgumentList '-nonewinst', '"J:\Portable Workstation\DAW\REAPER\Scripts\MIDI Control Center\MIDI Control Center - Dev eval.lua"'
 Start-Sleep 6
 $n = @(Get-Process reaper -ErrorAction SilentlyContinue).Count
