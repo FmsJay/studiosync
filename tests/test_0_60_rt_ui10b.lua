@@ -81,7 +81,6 @@ local modules = {
   { "focus", "fade", function() return ext["BandSync/web ui focus"] end },
   { "button_size", 56, function() return ext["BandSync/web ui button size"] end, "56" },
   { "lock", true, function() return ext["BandSync/web ui lock"] end, "1" },
-  { "ui_web", true, function() return ext["BandSync/ui"] end, "web" },
   { "toolbar_button", true, function() return require("tools").toolbar_button() end },
   { "parts_play", "sound", function() return require("prints").mode() end },
   { "stream_listen", "in_time", function() return require("streams").mode() end },
@@ -93,8 +92,6 @@ local modules = {
   { "talk_kbps", 192, function() return select(3, require("liveaudio").mine()) end },
   { "phone_auto", false, function() return require("phonerec").auto_on() end },
   { "all_actions", true, function() return band.all_actions() end },
-  { "show_advanced", true, function() return ext["BandSync/show advanced"] end, "1" },
-  { "show_play", true, function() return ext["BandSync/show play"] end, "1" },
   { "ai", true, function() return require("groups").ai("S") end },
   { "live_audio", false, function() return require("groups").live_audio("S") end },
   { "direct", false, function() return require("direct").enabled("S") end },
@@ -127,7 +124,6 @@ assert(set("live_hub", 6) and G.live_hub == 6 and row("live_hub").value == 6, "l
 set("live_hub", 4)
 assert(G.live_hub == nil, "the default threshold is written as nothing, as the panel does")
 covered.live_hub, covered.debug_report, covered.public_links, covered.ablink = true, true, true, true
-covered.classic_panel = true -- (a button that opens the Classic panel: tests/test_0_60_rt_ui11.lua)
 for _, r in ipairs(ws.ROWS) do assert(covered[r.id] or r.wp == 6, "a row the round trip doesn't cover: " .. r.id) end -- (WP6's rows: tests/test_0_60_rt_settings2.lua)
 assert(set("debug_report", true) and said().text:match("_debug"), "Save a debug report now runs debugmode.write")
 

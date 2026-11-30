@@ -41,11 +41,14 @@
 static const char *NAME = "ReaPersona", *SCRIPT = "ReaPersona.lua", *CMD = "REAPERSONA_OPEN", *DESC = "ReaPersona: open";
 static const char *SECTION = "ReaPersona", *ICON = "toolbar_reapersona", *ICON_FILE = "toolbar_reapersona.png";
 #else
-static const char *NAME = "StudioSync", *SCRIPT = "StudioSync - Panel.lua", *CMD = "STUDIOSYNC_OPEN", *DESC = "StudioSync"; // (James, 0.58.87: just "StudioSync", it was "StudioSync: open the panel")
+static const char *NAME = "StudioSync", *CMD = "STUDIOSYNC_OPEN", *DESC = "StudioSync"; // (James, 0.58.87: just "StudioSync", it was "StudioSync: open the panel"; it opens the web view: WP11)
 static const char *SECTION = "BandSync", *ICON = "toolbar_studiosync", *ICON_FILE = "toolbar_studiosync.png"; // (StudioSync's settings section kept its first name)
 #endif
 
-static int g_cmd = 0, g_target = 0;
+static int g_cmd = 0;
+#ifdef REAPERSONA
+static int g_target = 0; // (ReaPersona's script's action, once found)
+#endif
 #ifndef REAPERSONA
 // An amber dot on the button while something has stopped syncing (ExtState "sync problem", which StudioSync - Autostart sets and clears), so
 // it's seen with the panel closed: toolbar_studiosync_warn(_on).png beside the others. (1.0.6, StudioSync 0.59.10)
@@ -54,15 +57,10 @@ static int g_warn = -1;
 static bool warn_now() { const char *v = GetExtState(SECTION, "sync problem"); return v && *v; }
 #endif
 static gaccel_register_t g_accel = { { 0, 0, 0 }, nullptr };
-#ifndef REAPERSONA
-// "StudioSync: Classic panel": the ImGui panel, kept for one release after the web view became the UI (rt-ui11, decision D3 of
-// docs/rt/rt-parity.md): its own action, and Extensions > "StudioSync: Classic panel" under StudioSync's. Goes with the panel (WP11).
-static const char *CLASSIC_CMD = "STUDIOSYNC_CLASSIC_PANEL", *CLASSIC_DESC = "StudioSync: Classic panel";
-static int g_classic = 0;
-static gaccel_register_t g_classic_accel = { { 0, 0, 0 }, nullptr };
-#endif
 
+#ifdef REAPERSONA
 // The script's action: an entry in the main section named "<anything>: <SCRIPT>" ("Script: ..." from ReaPack, "Custom: ..." otherwise). -> 0 if none.
+// (ReaPersona's only: StudioSync's button opens the web view, which the extension itself shows. WP11)
 static int find_target()
 {
   KbdSectionInfo *sec = SectionFromUniqueID(0);
@@ -78,6 +76,8 @@ static int find_target()
   return 0;
 }
 
+#endif
+
 #ifndef REAPERSONA
 // REAPER's own "Transport: Play (skip time selection)" (40317), however it was run (its key, a toolbar button, the menu, a script): noted for
 // Live sync, never eaten. ExtState "play skip" = REAPER's time_precise() then, which Lua reads on the same clock when this tab starts playing,
@@ -91,7 +91,8 @@ static void note_play_skip()
 }
 #endif
 
-// The tool's script (StudioSync's Classic panel), or what to do when it isn't installed.
+#ifdef REAPERSONA
+// The tool's script, or what to do when it isn't installed.
 static void run_target()
 {
   if (!g_target) g_target = find_target(); // (once found it stays: a script keeps its command id for the session)
@@ -103,33 +104,30 @@ static void run_target()
     ShowMessageBox(msg, NAME, 0);
   }
 }
+#endif
 
 static bool on_command(int command, int flag)
 {
 #ifndef REAPERSONA
   if (command == PLAY_SKIP_SEL) note_play_skip(); // (not ours: REAPER runs it as ever)
-  if (command && command == g_classic) { run_target(); return true; } // (the Classic panel, whichever UI is chosen. rt-ui11)
-#endif
   if (!command || command != g_cmd) return false;
-#ifndef REAPERSONA
-  // (the web view is the UI unless ExtState "ui" = "panel": its window, not the panel. rt-ui8; the default since rt-ui11)
-  if (webui_dock_is_ui()) { webui_dock_button(); return true; }
-#endif
+  webui_dock_button(); // (StudioSync's window, the web view: its only UI since WP11. rt-ui8)
+#else
+  if (!command || command != g_cmd) return false;
   run_target();
+#endif
   return true;
 }
 
 static int on_toggle(int command)
 {
-#ifndef REAPERSONA
-  if (command && command == g_classic) return g_target && GetToggleCommandState(g_target) == 1 ? 1 : 0;
-#endif
   if (command != g_cmd) return -1;
 #ifndef REAPERSONA
-  if (webui_dock_is_ui()) return webui_dock_lit(); // (lit while the web view is open, in any shape. rt-ui8)
-#endif
+  return webui_dock_lit(); // (lit while the web view is open, in any shape. rt-ui8)
+#else
   if (!g_target) return 0;
   return GetToggleCommandState(g_target) == 1 ? 1 : 0;
+#endif
 }
 
 // The menu's last item: one of these tools (the other extension got there first, and brought the separator), or a separator already?
@@ -173,12 +171,7 @@ static bool toolbar_wanted()
 static void on_menu(const char *id, HMENU menu, int flag)
 {
   if (flag != 0 || !g_cmd || !id || !menu) return;
-  if (!strcmp(id, "Main extensions")) {
-    add_item(menu, false);
-#ifndef REAPERSONA
-    if (g_classic) add_item(menu, false, CLASSIC_DESC, g_classic); // (rt-ui11)
-#endif
-  }
+  if (!strcmp(id, "Main extensions")) add_item(menu, false);
   else if (!strcmp(id, "Main view")) add_item(menu, true);
 }
 
@@ -212,12 +205,17 @@ static int find_button(int *count, bool *old_label, int *old_flags)
 // REAPER's timer (about 30 times a second). The button lit while the tool's window is open, however it was opened: the script's action is
 // looked for here, not only on a click (opened from its own action or at start, the button stayed dark: James, 0.58.83), and the toolbar is
 // told when that changes, about 6 times a second. The button itself, about once a second.
-static int g_lit = -1, g_look = 0, g_search = 0;
+static int g_lit = -1, g_look = 0;
+#ifdef REAPERSONA
+static int g_search = 0;
+#endif
 static void on_timer()
 {
   if (++g_look >= 5) {
     g_look = 0;
+#ifdef REAPERSONA
     if (!g_target && g_search++ % 30 == 0) g_target = find_target(); // (every 5 s until found: it reads the whole Actions list)
+#endif
     const int lit = on_toggle(g_cmd);
     if (lit != g_lit) { g_lit = lit; RefreshToolbar2(0, g_cmd); }
 #ifndef REAPERSONA
@@ -268,10 +266,6 @@ extern "C" REAPER_PLUGIN_DLL_EXPORT int REAPER_PLUGIN_ENTRYPOINT(REAPER_PLUGIN_H
   g_accel.desc = DESC;
   g_accel.accel.cmd = (WORD)g_cmd;
   rec->Register("gaccel", &g_accel);
-#ifndef REAPERSONA
-  g_classic = rec->Register("command_id", (void *)CLASSIC_CMD);
-  if (g_classic) { g_classic_accel.desc = CLASSIC_DESC; g_classic_accel.accel.cmd = (WORD)g_classic; rec->Register("gaccel", &g_classic_accel); }
-#endif
   rec->Register("hookcommand", (void *)on_command);
   rec->Register("toggleaction", (void *)on_toggle);
   rec->Register("hookcustommenu", (void *)on_menu);

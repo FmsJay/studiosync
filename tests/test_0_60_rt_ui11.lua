@@ -1,13 +1,12 @@
--- rt-ui11 (docs/rt/rt-ui11.md, WP10 of docs/rt/rt-parity.md): the switch. The web view is the UI by default; "panel" keeps the Classic
--- panel. Lua 5.4, from the repo root. Runs Autostart's own four open blocks (cut out of StudioSync - Autostart.lua, run with a stand-in
--- REAPER) for each setting (none, "web", "panel") and with no extension:
---  1. the installer's restart ("open panel at start"): the web view on Studio / the Classic panel
---  2. something stopped syncing (say_problem): the web view's strip on Health / the panel's tiny box
---  3. "panel reopen": the Classic panel's own, whatever the setting (only a running panel writes it)
---  4. a StudioSync session opens: the web view on Session / the panel
--- Then: the panel opens nowhere by default; an open window is left as it is; the window that can't open (the server not up yet: waits,
--- then the log; no WebView2: the reason and the browser, once, not while playing); Settings' row and its Classic panel button; Open page's
--- Classic panel item; the extension's default (webui_dock.cpp) and its Classic panel action (reaper_menu.cpp).
+-- rt-ui11 (docs/rt/rt-ui11.md, WP10 of docs/rt/rt-parity.md), as WP11 left it (docs/rt/rt-wp11.md): the web view is StudioSync's only UI.
+-- Lua 5.4, from the repo root. Runs Autostart's own three open blocks (cut out of StudioSync - Autostart.lua, run with a stand-in REAPER) for
+-- each old setting (none, "web", "panel": all the web view now) and with no extension:
+--  1. the installer's restart ("open panel at start"): the web view on Studio
+--  2. something stopped syncing (say_problem): the web view's strip on Health
+--  3. a StudioSync session opens: the web view on Session
+-- Then: the panel opens nowhere; an open window is left as it is; the window that can't open (the server not up yet: waits, then the log;
+-- no WebView2: the reason and the browser, once, not while playing); no Classic panel in Settings, Open page, the pages' words or the
+-- extension; the old panel's settings cleaned from ExtState once.
 package.path = "lib/?.lua;" .. package.path
 local clock, ext, play = 1000, {}, 0
 local ran, docks, msgs, urls, logs = {}, {}, {}, {}, {}
@@ -57,8 +56,8 @@ end
 local BLOCKS = {
   start = cut('if reaper.GetExtState(band.SECTION, "open panel at start") == "1" then', "\nend\n"),
   problem = cut("local function say_problem(words)", "\nend\n") .. "\nsay_problem(...)",
-  reopen = cut('  local reopen = tonumber(reaper.GetExtState(band.SECTION, "panel reopen"))', "\n  end\n"),
   session = cut("  local opened = false", "  local helper = band.read(REQUEST)", true),
+  clean = cut('for _, k in ipairs({ "panel minimized"', "\nend\n"),
 }
 local bound = {}
 local env = setmetatable({ band = band, dir = "D" }, { __index = _G })
@@ -82,84 +81,74 @@ local function open_session(name)
   bound[name] = { song = name }
 end
 
-local SETTINGS = { { nil, "web" }, { "web", "web" }, { "panel", "panel" } }
-for _, s in ipairs(SETTINGS) do
-  local setting, want = s[1], s[2]
+local SETTINGS = { nil, "web", "panel" } -- (an old "panel" means the web view now: WP11)
+for i = 1, 3 do
+  local setting = SETTINGS[i]
   local tag = "ui=" .. tostring(setting)
-  reset(setting)
-  assert(uiopen.which() == want, tag .. ": " .. want)
 
   -- 1. the installer's restart
+  reset(setting)
   ext[S .. "/open panel at start"] = "1"
   run("start")
   assert(ext[S .. "/open panel at start"] == nil, tag .. ": the request is used up")
-  if want == "web" then
-    local n = nav()
-    assert(n and n.page == "studio" and n.sub == nil and n.wake == true, tag .. ": start opens the web view on Studio")
-    assert(#docks == 1 and docks[1] == 1 and #ran == 0, tag .. ": the docked view, full; no panel")
-  else
-    assert(#ran == 1 and ran[1] == "panel" and #docks == 0 and nav() == nil, tag .. ": start opens the Classic panel")
-  end
+  local n = nav()
+  assert(n and n.page == "studio" and n.sub == nil and n.wake == true, tag .. ": start opens the web view on Studio")
+  assert(#docks == 1 and docks[1] == 1 and #ran == 0, tag .. ": the docked view, full; no panel")
 
   -- 2. something stopped syncing
   reset(setting)
   run("problem", "Syncthing isn't running")
   assert(ext[S .. "/sync problem"] == "Syncthing isn't running", tag .. ": the problem is noted (the toolbar's amber dot)")
-  if want == "web" then
-    local n = nav()
-    assert(n and n.page == "health" and not n.wake, tag .. ": the problem opens Health without waking the strip")
-    assert(#docks == 1 and docks[1] == 2 and #ran == 0, tag .. ": as the strip (Dock 2); no panel")
-    assert(ext[S .. "/panel minimized"] == nil and ext[S .. "/panel start small"] == nil, tag .. ": the panel's box keys untouched")
-  else
-    assert(#ran == 1 and ran[1] == "panel" and ext[S .. "/panel minimized"] == "1" and ext[S .. "/panel start small"] == "1", tag .. ": the panel's tiny box")
-    assert(#docks == 0, tag .. ": no web view")
-  end
+  n = nav()
+  assert(n and n.page == "health" and not n.wake, tag .. ": the problem opens Health without waking the strip")
+  assert(#docks == 1 and docks[1] == 2 and #ran == 0, tag .. ": as the strip (Dock 2); no panel")
   docks, ran = {}, {}
   run("problem", "Syncthing isn't running")
   assert(#docks == 0 and #ran == 0, tag .. ": the same words again: nothing more")
 
-  -- 3. panel reopen: the Classic panel's own
-  reset(setting)
-  run("reopen")
-  assert(#ran == 0 and #docks == 0, tag .. ": no reopen asked: nothing")
-  ext[S .. "/panel reopen"] = tostring(clock)
-  run("reopen")
-  assert(#ran == 1 and ran[1] == "panel" and #docks == 0, tag .. ": a running panel's reopen stays the panel's")
-
-  -- 4. a StudioSync session opens
+  -- 3. a StudioSync session opens
   reset(setting)
   open_session("Song")
   run("session")
-  if want == "web" then
-    local n = nav()
-    assert(n and n.page == "session" and n.wake == true, tag .. ": a session opens the web view on Session")
-    assert(#docks == 1 and docks[1] == 1 and #ran == 0, tag .. ": full; no panel")
-  else
-    assert(#ran == 1 and ran[1] == "panel" and #docks == 0 and nav() == nil, tag .. ": a session opens the Classic panel")
-  end
+  n = nav()
+  assert(n and n.page == "session" and n.wake == true, tag .. ": a session opens the web view on Session")
+  assert(#docks == 1 and docks[1] == 1 and #ran == 0, tag .. ": full; no panel")
   docks, ran = {}, {}
   run("session")
   assert(#docks == 0 and #ran == 0, tag .. ": once per opening")
 end
 
--- ---- no extension (not loaded, too old): the Classic panel, as before ---------------------------------------------------------------------
+-- ---- no extension (not loaded, too old): no panel to fall back to; it waits, then the log (Autostart's own box says why) -----------------
 reset(nil)
 have_dock = false
-assert(uiopen.which() == "panel", "no extension's web view: the Classic panel")
 open_session("Song")
 run("session")
-assert(#ran == 1 and ran[1] == "panel", "no extension: a session opens the Classic panel")
+assert(#ran == 0 and #docks == 0 and #msgs == 0, "no extension: no panel, no box from the open")
+clock = clock + uiopen.WAIT + 1
+assert(uiopen.tick() == "failed" and logs[#logs]:find("couldn't open by itself", 1, true), "then the log")
 
--- ---- the panel opens nowhere by default ---------------------------------------------------------------------------------------------------
+-- ---- the old panel's settings go once; others stay --------------------------------------------------------------------------------------
+reset("panel")
+local persisted = {}
+local real_delete = reaper.DeleteExtState
+reaper.HasExtState = function(s2, k) return ext[s2 .. "/" .. k] ~= nil end
+reaper.DeleteExtState = function(s2, k, p2) persisted[k] = p2; ext[s2 .. "/" .. k] = nil end
+ext[S .. "/panel minimized"], ext[S .. "/show advanced"], ext[S .. "/theme"], ext[S .. "/web ui focus"] = "1", "1", "Warm", "strip"
+run("clean")
+assert(ext[S .. "/ui"] == nil and ext[S .. "/panel minimized"] == nil and ext[S .. "/show advanced"] == nil and ext[S .. "/theme"] == nil, "the panel's keys gone")
+assert(persisted.ui == true and ext[S .. "/web ui focus"] == "strip", "from the saved ExtState too; the web view's own kept")
+reaper.DeleteExtState, reaper.HasExtState = real_delete, nil
+
+-- ---- the panel opens nowhere ------------------------------------------------------------------------------------------------------------
 reset(nil)
 ext[S .. "/open panel at start"] = "1"
 run("start")
 run("problem", "Live sync stopped")
 open_session("A"); open_session("B")
 run("session")
-run("reopen")
-assert(#ran == 0, "by default no Autostart block opens the panel: " .. table.concat(ran, ","))
-assert(#docks == 3, "the web view three times instead (start, problem, the sessions together)")
+assert(#ran == 0, "no Autostart block opens the panel: " .. table.concat(ran, ","))
+assert(#docks == 3, "the web view three times (start, problem, the sessions together)")
+assert(not auto:find("Panel.lua", 1, true) and not auto:find("panel alive", 1, true) and not auto:find("panel reopen", 1, true), "Autostart has no panel left")
 
 -- ---- an open window is left as it is (as the panel's opens did nothing while it ran) ------------------------------------------------------
 reset(nil)
@@ -203,49 +192,28 @@ open_session("Song")
 run("session")
 assert(#ran == 0 and #docks == 1, "a session whose window can't open: no panel instead (the browser was offered)")
 
--- ---- Settings: the row and the Classic panel button ---------------------------------------------------------------------------------------
+-- ---- Settings, Open page, the pages' words and the extension: no Classic panel ------------------------------------------------------------
 reset(nil)
 local ws = require("websettings")
-local function row(id) for _, r in ipairs(ws.ROWS) do if r.id == id then return r end end end
-local r = row("ui_web")
-assert(r.get() == true, "no setting: on (the web view is the UI)")
-ext[S .. "/ui"] = "web"; assert(r.get() == true, "web: on")
-ext[S .. "/ui"] = "panel"; assert(r.get() == false, "panel: off")
-assert(r.set(nil, true):find("its window", 1, true) and ext[S .. "/ui"] == "web", "on: web")
-assert(r.set(nil, false):find("Classic panel", 1, true) and ext[S .. "/ui"] == "panel" and uiopen.which() == "panel", "off: the Classic panel, honoured")
-assert(r.label:find("Classic panel", 1, true), "named the Classic panel: " .. r.label)
-local cp = row("classic_panel")
-assert(cp and cp.kind == "button" and cp.sec == "computer" and not cp.studio and cp.label == "Open the Classic panel", "Settings has Open the Classic panel")
-ran = {}
-assert(cp.set() == "the Classic panel opened" and ran[1] == "panel", "it opens the panel")
-panel_running, ran = true, {}
-assert(cp.set() and #ran == 0, "already running: left open (running it again would close it)")
 for _, x in ipairs(ws.ROWS) do
+  assert(x.id ~= "ui_web" and x.id ~= "classic_panel" and x.id ~= "show_advanced" and x.id ~= "show_play", "a panel-only Settings row is left: " .. x.id)
   local l = type(x.label) == "string" and x.label or ""
-  assert(not l:find("the panel", 1, true), "a Settings label still says the panel: " .. l)
+  assert(not l:find("the panel", 1, true) and not l:find("Classic panel", 1, true), "a Settings label still says the panel: " .. l)
 end
-
--- ---- Open page's Classic panel item ----------------------------------------------------------------------------------------------------
-reset(nil)
+assert(uiopen.which == nil and uiopen.panel == nil, "uiopen has no panel choice")
 package.loaded.fromfolder = { handoff = function() return false end }
 local menu
-gfx = { init = function() end, quit = function() end, x = 0, y = 0, showmenu = function(s) menu = s; local n = 0; for _ in (s .. "|"):gmatch("(.-)|") do n = n + 1 end; return n end }
-band.settings = function() error("Classic panel needs no studio settings") end
+gfx = { init = function() end, quit = function() end, x = 0, y = 0, showmenu = function(s2) menu = s2; return 0 end }
 dofile("./StudioSync - Open page.lua")
-assert(menu:match("Classic panel$"), "the last item: Classic panel: " .. tostring(menu))
-assert(ran[1] == "panel" and #docks == 0 and nav() == nil, "it opens the Classic panel, not the web view")
-
--- ---- the names, and the extension ---------------------------------------------------------------------------------------------------------
-for f, words in pairs({ ["lib/webui/ai.js"] = "turn it on in the Classic panel", ["lib/webui/chat.js"] = "(the Classic panel too)",
-    ["lib/webui/daw.js"] = "Opened on the Classic panel’s Restore page", ["lib/webui/home.js"] = "Render stems on the Classic panel." }) do
-  assert(read(f):find(words, 1, true), f .. " names the Classic panel: " .. words)
+assert(menu and not menu:find("panel", 1, true), "Open page has no Classic panel item: " .. tostring(menu))
+for _, f in ipairs({ "lib/webui/ai.js", "lib/webui/chat.js", "lib/webui/daw.js", "lib/webui/home.js", "lib/webui/tabs.js", "lib/live.lua", "StudioSync - Autostart.lua" }) do
+  assert(not read(f):find("Classic panel", 1, true), f .. " still names the Classic panel")
 end
-assert(not read("lib/webui/tabs.js"):find("'the panel’s", 1, true), "tabs.js's placeholders name the Classic panel")
-assert(require("live").PLACES.sync_off:find("Classic panel", 1, true), "live.PLACES.sync_off names the Classic panel")
-local dockc, menuc = read("extension/webui_dock.cpp"), read("extension/reaper_menu.cpp")
-assert(dockc:find('bool webui_dock_is_ui() { return R.GetExtState && strcmp(get("ui"), "panel") != 0; }', 1, true), "the extension: the web view unless \"panel\"")
+for k, v in pairs(require("live").PLACES) do assert(not v:find("panel", 1, true), "live.PLACES." .. k .. " names the panel: " .. v) end
+local dockc, menuc = read("extension/webui_dock.cpp"), (read("extension/reaper_menu.cpp"):gsub("#define EXT_VERSION[^\n]*", "")) -- (its history line names old versions)
+assert(not dockc:find("webui_dock_is_ui", 1, true) and not menuc:find("webui_dock_is_ui", 1, true), "the extension has no UI choice")
 assert(dockc:find("if (strip && w.h) return 1;", 1, true) and dockc:find("w.pending = DOCK_WIN_STRIP", 1, true), "Dock 2: as the strip, left alone when open")
-assert(menuc:find('"STUDIOSYNC_CLASSIC_PANEL"', 1, true) and menuc:find('"StudioSync: Classic panel"', 1, true), "the extension's Classic panel action")
-assert(menuc:find("command == g_classic) { run_target(); return true; }", 1, true), "it runs the panel's script whichever UI is chosen")
-assert(menuc:find("add_item(menu, false, CLASSIC_DESC, g_classic)", 1, true), "in Extensions, under StudioSync")
+assert(not menuc:find("CLASSIC", 1, true) and not menuc:find("Classic panel", 1, true) and not menuc:find("StudioSync - Panel.lua", 1, true), "no Classic panel action or panel script")
+local cmd = menuc:match("static bool on_command%(int command, int flag%)(.-)\n}")
+assert(cmd and cmd:find("webui_dock_button();", 1, true), "the StudioSync action opens the web view")
 print("ok")

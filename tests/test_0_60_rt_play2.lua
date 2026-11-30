@@ -2,7 +2,7 @@
 -- play_action, rt_model; the producer's seat isn't ported, decision D5), and live audio's join / leave, Mute me, Deafen, push-to-talk, Hold to talk,
 -- talkback and Solo (lib/webcall.lua la_press, la_model). Each press goes through the panel's own call (spied here), with the panel's rules,
 -- and a page on another device (StudioSync_WebUIPollHere ~= 1) is refused before any of them. Then the new model functions the panel calls too
--- (liveaudio.set_joined, page_hear.produce, rtmode.KINDS) and the page files' wiring. GPL-3.0-or-later.
+-- (liveaudio.set_joined, rtmode.KINDS; the panel's page_hear.produce went with WP11) and the page files' wiring. GPL-3.0-or-later.
 package.path = "lib/?.lua;" .. package.path
 local ext, pext, clock, here = {}, {}, 1000, 1
 reaper = setmetatable({
@@ -164,15 +164,6 @@ assert(not la.joined() and ext[K("live audio left")] == "1" and logged[#logged]:
 la.set_joined(true)
 assert(la.joined() and ext[K("live audio left")] == nil, "Join")
 assert(la.THEM.left and require("hub").NO_LA.left, "a computer that left: bandmates' Health says so, and it hosts nobody's live mix")
-package.loaded.hear, package.loaded.guest = {}, {}
-package.loaded.page_hear = nil
-local ph = require("page_hear")
-local who
-package.loaded.producer = { who = function() return who end, stop = function() calls[#calls + 1] = { "stop", who }; who = nil end,
-  start = function(_, _, _, n) calls[#calls + 1] = { "start", n }; who = n; return true end }
-reset(); ph.produce(P, cfg, b, "Bo"); assert(who == "Bo" and #calls == 1, "Produce: start")
-reset(); ph.produce(P, cfg, b, "Ann"); assert(who == "Ann" and calls[1][1] == "stop" and calls[2][2] == "Ann", "another: the first stops")
-reset(); ph.produce(P, cfg, b, "Ann"); assert(who == nil and calls[1][1] == "stop", "again: stop")
 
 -- ---- what the Play page is sent, read from the modules (webpages' play_more) ----------------------------------------------------------------
 package.loaded.livex = { offered = function(k) return k end, their_on = function() return true end, nudge = function() return 7 end, NUDGE = 200,
@@ -191,9 +182,8 @@ assert(st.mic and #st.mic.choices == 2 and st.mic.choices[2][2] == "In 2" and st
 
 -- ---- wiring ------------------------------------------------------------------------------------------------------------------------------
 local function src(p) local f = assert(io.open(p, "rb")); local t = f:read("a"); f:close(); return t end
-local panel, hear_src, la_src = src("StudioSync - Panel.lua"), src("lib/page_hear.lua"), src("lib/liveaudio.lua")
-assert(panel:find("local RT_KINDS = rtmode.KINDS", 1, true) and src("lib/rtmode.lua"):find("rt.KINDS = {", 1, true), "the panel's ways are rtmode's")
-assert(hear_src:find("local ok, why = page.produce(proj, cfg, b, name)", 1, true), "the panel's Produce calls page_hear.produce")
+local la_src = src("lib/liveaudio.lua")
+assert(src("lib/rtmode.lua"):find("rt.KINDS = {", 1, true) and not io.open("lib/page_hear.lua", "rb"), "the ways are rtmode's; the panel's Produce went with it (WP11)")
 assert(la_src:find("liveaudio.set_joined(not joined)", 1, true) and la_src:find('not liveaudio.joined() then S.why, S.code = ', 1, true), "the panel's Leave / Join, and the tick stops a computer that left")
 local pj, cj = src("lib/webui/play.js"), src("lib/webui/call.js")
 for _, w in ipairs({ "send({ rt: rtBox.checked })", "send({ rt_kind: k.id })", "send({ nudge:", "ssTabs.act('rtc', Object.assign({ t: 'la' }, o))", "la({ k: 'join', on: !!laNow.left })",

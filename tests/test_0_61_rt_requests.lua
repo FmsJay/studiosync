@@ -3,8 +3,8 @@
 --  1. Every verb runs from Live sync's tick with no panel running: undo, redo, realtime (lib/rtmode.lua on and off), timesync, chat (the page,
 --     and a message), history, restore <file>, hold, localmix (on, and off with the whose-mix menu), claim, keeplocal, takecontrol; an API
 --     request the same way.
---  2. A page shows in the web view (the nav, docked view opened); with no web view, the panel opens on it ("panel show"), as before.
---  3. Once only: the tick takes a request and clears it; a tab behind doesn't take it; the panel's source no longer reads "panel do" or the API.
+--  2. A page shows in the web view (the nav, docked view opened); with no web view, why in a box (the panel it fell back to went, WP11).
+--  3. Once only: the tick takes a request and clears it; a tab behind doesn't take it; the old panel's script is a stub that takes none.
 --  4. Refusals kept: claim in Admins only for a member, nothing selected, a chat message cut to one 500-character line, an unknown API verb,
 --     a request with no studio project in front dropped (Autostart), and the actions start Live sync only for a studio tab that has none.
 package.path = "lib/?.lua;" .. package.path
@@ -65,16 +65,17 @@ package.loaded.recall = { describe = function(e) return e.what .. " to 4.00 s" e
 package.loaded.mirror = { keep_local = function(_, list) calls[#calls + 1] = { "keep_local", list }; return #list, 0, true, 0 end,
   begin_local_mix = rec("begin_local_mix"), end_local_mix = rec("end_local_mix") }
 package.loaded.page_chat = { post = rec("chat.post") }
-package.loaded.webui = { start = function() return true end }
+package.loaded.webui = { start = function() return true end, status = function() return {} end }
+package.loaded.compat = { ext_box = function() return "the extension isn't loaded" end }
+package.loaded.tools = { EXT_WANT = "1.0.42" }
 -- Real time mode's world: built-in live audio, so the switch's way is In time (lib/rtmode.lua)
 local in_time, ts_on = false, false
 package.loaded.live = { sonobus_online = function() return false end, rt_flag = function() return false end, builtin_audio = function() return true end,
   ninjam_master = function() return false end }
 package.loaded.streams = { in_time_on = function() return in_time end, set_in_time = function(_, v) in_time = v; calls[#calls + 1] = { "set_in_time", v } end }
 package.loaded.livex = { their_on = function() return false end }
-package.loaded.page_hear = { their_time_on = function() return false end }
 local pp_env
-package.loaded.page_play = { init = function(env) pp_env = env end, time_sync_on = function() return ts_on end,
+package.loaded.timesync = { init = function(env) pp_env = env end, time_sync_on = function() return ts_on end,
   time_sync = function(on) calls[#calls + 1] = { "time_sync", on }; ts_on = on; return true end }
 local real_dofile = dofile
 dofile = function(path) if path:find("Take control", 1, true) then calls[#calls + 1] = { "takecontrol", path } else return real_dofile(path) end end
@@ -97,7 +98,7 @@ assert(called("undo.step")[2] == true and logged[1] == "redid it", "redo")
 fresh(); ask("realtime"); tick()
 assert(in_time == true and called("set_in_time")[2] == true, "realtime on: the way for the studio's own live audio (In time)")
 assert(pext[FRONT][band.SECTION .. "/rt kind"] == "intime" and ext[band.SECTION .. "/rt kind last"] == "intime", "and kept as the way picked")
-assert(pp_env and pp_env.proj() == FRONT and pp_env.b() == b and pp_env.set_same_room and pp_env.ui, "page_play set up by Live sync for Time-sync")
+assert(pp_env and pp_env.proj() == FRONT and pp_env.b() == b and pp_env.set_same_room, "lib/timesync.lua set up by Live sync for Time-sync")
 fresh(); ask("realtime"); tick()
 assert(in_time == false and called("set_in_time")[2] == false, "realtime again: off")
 fresh(); ask("timesync"); tick()
@@ -131,7 +132,7 @@ assert(called("set_claims") and ext[api.SECTION .. "/request"] == nil, "an API r
 fresh(); reaper.SetExtState(api.SECTION, "request", "keeplocal", false); tick()
 assert(called("keep_local"), "a request written straight to ExtState (EEL, Python) too")
 
--- ---- 2. pages: the web view, else the panel -------------------------------------------------------------------------------------------------
+-- ---- 2. pages: the web view, else why ----------------------------------------------------------------------------------------------------
 local function nav() return band.json_decode(ext[band.SECTION .. "/web nav"] or "null") end
 local docked = 0
 dock = function(m) assert(m == 1, "opened, never toggled"); docked = docked + 1; return 1 end
@@ -142,16 +143,12 @@ assert(nav().page == "history" and nav().sub == "changes" and docked == 2, "hist
 fresh(); ask("restore v1.json"); tick()
 assert(nav().page == "history" and nav().sub == "versions" and ext[band.SECTION .. "/panel show"] == nil, "restore: History > Versions, nothing restored")
 dock = function() return -1 end -- (no WebView2 runtime, say)
+ext[band.SECTION .. "/web ui dock error"] = "WebView2 isn't installed"
 fresh(); ask("restore v1.json"); tick()
-assert(ext[band.SECTION .. "/panel show"] == "restore v1.json" and ran[1] == DIR .. "/StudioSync - Panel.lua", "no web view: the panel's Restore page, as before")
-ext[band.SECTION .. "/panel show"] = nil
+assert(msgs[1] == "WebView2 isn't installed" and #ran == 0 and ext[band.SECTION .. "/panel show"] == nil, "no web view: why, and no panel")
 dock = nil -- (an older extension)
 fresh(); ask("chat"); tick()
-assert(ext[band.SECTION .. "/panel show"] == "chat" and #ran == 1, "no docked view at all: the panel's Chat")
-ext[band.SECTION .. "/panel alive"] = tostring(clock)
-fresh(); ask("history"); tick()
-assert(ext[band.SECTION .. "/panel show"] == "history" and #ran == 0, "the panel running: told, not started again (that would close it)")
-ext[band.SECTION .. "/panel show"], ext[band.SECTION .. "/panel alive"] = nil, nil
+assert(msgs[1] == "the extension isn't loaded" and #ran == 0, "no docked view at all: the extension's problem")
 
 -- ---- 3. once only ---------------------------------------------------------------------------------------------------------------------------
 fresh(); ask("undo")
@@ -164,9 +161,8 @@ assert(n == 1 and ext[band.SECTION .. "/panel do"] == nil, "the tab in front: on
 local fh = assert(io.open("StudioSync - Panel.lua", "rb"))
 local panel_src = fh:read("a")
 fh:close()
-assert(not panel_src:find('"panel do"', 1, true) and not panel_src:find("take_request", 1, true) and not panel_src:find('api").pending', 1, true),
-  "the panel no longer takes requests, so with it open each still runs once")
-assert(panel_src:find('"panel show"', 1, true), "it only shows a page it's asked to")
+assert(not panel_src:find('"panel do"', 1, true) and not panel_src:find("take_request", 1, true) and panel_src:find('require("webenv").open(', 1, true),
+  "the old panel's script only opens the web view, so each request still runs once")
 assert(started_live == 0, "Live sync was running: never started again")
 
 -- ---- 4. refusals ----------------------------------------------------------------------------------------------------------------------------

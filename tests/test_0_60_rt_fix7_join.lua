@@ -102,7 +102,7 @@ local invite = require("invite")
 local h = band.code_hash("abc")
 band.set_ext_json(band.SECTION, "invite redeem", { [h] = { code = "abc", studio = SID, name = "Smiley", host = "james-main.tail9.ts.net", ends = os.time() + 60 } }, true)
 assert(invite.on_token(h, { token = "x" }) == true and asked[1] == R, "an invite link's answer into an old copy: their computer asked (it never was)")
-local pg = assert(io.open("lib/page_groups.lua", "rb")):read("a")
+local pg = assert(io.open("lib/weblobby.lua", "rb")):read("a") -- (the panel's Paste join code went with WP11: the web Studio page's)
 assert(pg:find('code.invite and (why == "back" or not reaper.file_exists(root .. "/_band/band.json"))', 1, true), "Paste join code: the same")
 -- an invite link for a studio whose copy is old here isn't "already in it"
 groups.remember_old(R, "Smiley", SID)

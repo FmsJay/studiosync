@@ -46,17 +46,10 @@ local function ids(list) local t = {}; for i, k in ipairs(list) do t[i] = k[1] e
 assert(ids(live.offered(KINDS, true, nil)) == "intime", "live audio on: only In time")
 assert(ids(live.offered(KINDS, false, nil)) == "my,their,intime", "live audio off: all three, as before")
 assert(ids(live.offered(KINDS, true, "their")) == "their,intime", "Their time still on: shown, so it can be turned off")
-local panel = src("StudioSync - Panel.lua")
-local rtm = src("lib/rtmode.lua") -- (Home's ways live there since rt-play2: the web view's Play page offers the same list)
-assert(rtm:find('{ "my", "My time", [^\n]*sonobus = true }') and rtm:find('{ "their", "Their time", [^\n]*sonobus = true }'), "the panel marks SonoBus's ways")
-assert(panel:find("ipairs(livex.offered(RT_KINDS, builtin, kind))", 1, true), "Home lists the offered ways (rt-sonox: livex.offered adds the built-in Their time)")
-assert(not panel:find('"Time-sync (recommended)"', 1, true) and rtm:find('"In time (NINJAM style)", "Recommended.', 1, true), "Home recommends the built-in In time")
-assert(panel:find('"Show the Play/Jam tab"', 1, true) and not panel:find("outside NINJAM server", 1, true), "Play/Jam under Settings, with no NINJAM server since D2 (rt-wp79)")
--- Chat > Call: SonoBus's Join the call (and its Pop out, its mic and volumes, all under it) only without live audio or while it's on
-assert(panel:find("local sb_call = on or not live.builtin_audio(cfg.root)", 1, true), "the call's SonoBus switch guarded")
-local call_tab = panel:match("function ui%.call_tab%(%)(.-)\nend\n")
-assert(call_tab and call_tab:find("if sb_call then\n  ImGui.BeginDisabled", 1, true) and call_tab:find("elseif sb_call then", 1, true), "Join the call and its words hidden with live audio")
-assert(not panel:find("function ui.settings_buffer()", 1, true), "SonoBus's buffer card is gone (decision D2, rt-wp79)")
+local rtm = src("lib/rtmode.lua") -- (the ways live there since rt-play2: the web view's Play page offers them; the panel's Home went with WP11)
+assert(rtm:find('{ "my", "My time", [^\n]*sonobus = true }') and rtm:find('{ "their", "Their time", [^\n]*sonobus = true }'), "SonoBus's ways are marked")
+assert(src("lib/webpages.lua"):find("offered = livex.offered(rt.KINDS, builtin, kind)", 1, true), "the Play page lists the offered ways (rt-sonox: livex.offered adds the built-in Their time)")
+assert(rtm:find('"In time (NINJAM style)", "Recommended.', 1, true), "the built-in In time is recommended")
 
 -- twice: said once, with a way off
 assert(live.twice_note("P", false, true) == nil and live.twice_note("P", true, false) == nil, "only both at once")
@@ -64,7 +57,6 @@ local n0 = #logged
 local t = live.twice_note("P", true, true)
 assert(t and t:find("hears you twice"), "both on: said")
 assert(live.twice_note("P", true, true) == t and #logged == n0 + 1 and logged[#logged]:find("Turn SonoBus off"), "logged once per tab")
-assert(panel:find('ImGui.SmallButton(ctx, "Turn SonoBus off##sbtwice")', 1, true), "Home offers to turn SonoBus off")
 
 -- Set up everything I can
 package.loaded.services = { ensure_syncthing = function() return true end }

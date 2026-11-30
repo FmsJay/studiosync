@@ -135,16 +135,13 @@ function undo.ask(proj, id, redo, text)
   return say
 end
 -- Words for whoever pressed Undo or Redo, never in a modal box ("You haven't changed anything here yet.", "Nothing to redo ..."): in the
--- log, and by the mouse when the panel isn't showing, as sync.put_back's words (Autostart takes the tooltip away after a few seconds). A box
+-- log, and by the mouse, as sync.put_back's words (Autostart takes the tooltip away after a few seconds). A box
 -- held that REAPER, Live sync and all, until someone answered it (rt-r5). rt-fix9
 function undo.say(text)
   band.log(text)
-  local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
-  if not (beat and reaper.time_precise() - beat < 5 and reaper.GetExtState(band.SECTION, "panel minimized") == "") then
-    local x, y = reaper.GetMousePosition()
-    reaper.TrackCtl_SetToolTip("StudioSync: " .. text, x + 14, y + 14, true)
-    reaper.SetExtState(band.SECTION, "tooltip until", tostring(reaper.time_precise() + 8), false)
-  end
+  local x, y = reaper.GetMousePosition()
+  reaper.TrackCtl_SetToolTip("StudioSync: " .. text, x + 14, y + 14, true)
+  reaper.SetExtState(band.SECTION, "tooltip until", tostring(reaper.time_precise() + 8), false)
 end
 
 -- ---- Undo from ancestry (docs/rt/rt-sync2.md 5a, rt-sync2i) ----------------------------------------------------------------------------

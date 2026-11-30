@@ -13,22 +13,19 @@
 local band = require("band")
 local live = {}
 
--- Where things are in the panel, for the messages that send people there: written once, so a move can't leave a dozen directions
--- pointing at the old place. (Round 1 review, 0.59.45)
+-- Where things are in StudioSync's window (the web view; the panel's places went with it, WP11), for the messages that send people there:
+-- written once, so a move can't leave a dozen directions pointing at the old place. (Round 1 review, 0.59.45)
 live.PLACES = {
-  sync_off = "the red Sync off button at the top of the Classic panel",
-  health = "Settings > Health",
-  setup_all = "Settings > Health > Set up everything I can",
-  cant_hear = "Settings > Health > Can't hear each other?",
-  calls = "Settings > Health > Can't hear each other? (Discord and other call apps)",
-  update = "Settings > Updates > Update StudioSync",
-  cloud = "Settings > Options > Cloud copy",
-  token_admin = "Settings > Studio > Tailscale", -- (the owner and admins; everyone else: token_member)
-  token_member = "Settings > Advanced",
-  volumes = "Each person's volume (Home)",
-  video_call = "a Video call button on Home",
-  console = "Settings > Console",
-  play_tab = "Settings > Advanced > Show the Play/Jam tab",
+  sync_off = "StudioSync - Live sync in REAPER's Actions list (or open the project again)",
+  health = "Health > Checks",
+  setup_all = "Health > Checks > Set up everything I can",
+  cant_hear = "Health > Can't hear?",
+  calls = "Health > Can't hear? (Discord and other call apps)",
+  update = "Health > Updates > Update StudioSync",
+  cloud = "Settings > This computer > Cloud copy",
+  token_admin = "Settings > Advanced > Tailscale", -- (the owner and admins; everyone else: token_member)
+  token_member = "Settings > Advanced > Tailscale",
+  volumes = "SonoBus's own window (its plug-in on the master track)",
 }
 -- Who controls: the modes, and what driving means in each, said one way everywhere (the panel, Take control, Live sync's log, README).
 -- (Moved from the panel, whose main chunk is at Lua's 200 locals. The names on disk are older than these: sync.MODES.)

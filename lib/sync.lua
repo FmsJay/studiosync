@@ -30,13 +30,9 @@ function sync.put_back(text, mine, claim) -- mine: { oid, ev, name } when it was
     if not seen and #list < 200 then list[#list + 1] = mine end
   end
   band.set_ext_json(band.SECTION, "put back", { text = text, n = n, at = os.time(), song = sync.current_song, mine = list, claim = claim }, false)
-  local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
-  local shown = beat and reaper.time_precise() - beat < 5 and reaper.GetExtState(band.SECTION, "panel minimized") == ""
-  if not shown then
-    local x, y = reaper.GetMousePosition()
-    reaper.TrackCtl_SetToolTip("StudioSync: " .. text, x + 14, y + 14, true)
-    sync.tip_at = reaper.time_precise() -- (Live sync takes it away after a few seconds: REAPER leaves it up)
-  end
+  local x, y = reaper.GetMousePosition() -- (by the mouse too: the web view's note may be on the strip, or closed. WP11)
+  reaper.TrackCtl_SetToolTip("StudioSync: " .. text, x + 14, y + 14, true)
+  sync.tip_at = reaper.time_precise() -- (Live sync takes it away after a few seconds: REAPER leaves it up)
 end
 local function ext(proj, sec, key) return select(2, reaper.GetProjExtState(proj, sec, key)) end
 local function setext(proj, sec, key, v) reaper.SetProjExtState(proj, sec, key, v) end

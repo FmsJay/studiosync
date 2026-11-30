@@ -143,7 +143,6 @@ local function src(path) local fh = assert(io.open(path, "rb")); local s = fh:re
 local live = src("StudioSync - Live sync.lua")
 assert(live:find("together.play(proj, transport)", 1, true), "Live sync starts a start's play through together.play")
 -- (rt-follow: the panel's and the web Play page's Play together are gone; REAPER's own Play (skip time selection) goes to followers below)
-assert(not src("lib/page_play.lua"):find('"Play together"', 1, true), "the panel's Play page: Follow only")
 assert(live:find("together.pressed_skip(proj, pos)", 1, true) and live:find("together.skip_jump(side.skip,", 1, true) and live:find("together.restore_own(proj)", 1, true)
   and live:find("if together.play(proj, transport) then side.skip = transport.skip end", 1, true),
   "(round 2) Live sync: a press of REAPER's own action carries the skip, its jump isn't a seek, your own selection comes back")

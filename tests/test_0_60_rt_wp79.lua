@@ -175,11 +175,8 @@ mb_answer = 6
 m = weblobby.build(cfg, T)
 assert(m.templates and m.templates[1] == "Band setup" and m.templates[2] == "Drums only", "the lobby lists the templates")
 
--- ---- the panel and the server call the same model functions ---------------------------------------------------------------------------------------
+-- ---- the server's model functions (the panel that called them too went with WP11) ----------------------------------------------------------------
 local function src(p) local f = assert(io.open(p, "rb")); local s = f:read("a"); f:close(); return s end
-local pg = src("lib/page_groups.lua")
-assert(pg:find("if ch then ss.set_keep_all(cfg, v) end", 1, true), "the panel's Keep every project calls songsync.set_keep_all")
-assert(pg:find('require("weblobby").remove_folder(cfg, f)', 1, true), "the panel's Remove this folder calls weblobby.remove_folder")
 local wh = src("lib/webhome.lua")
 assert(wh:find('if require("weblobby").copy_step() then S.at = -math.huge end', 1, true), "the page's delete is stepped each tick while a page looks")
 assert(wh:find('full = require("songsync").is_here(cfg, song) or nil', 1, true), "each project says whether it's here in full")
@@ -205,25 +202,16 @@ do
 end
 
 -- ---- WP9: the SonoBus and NINJAM UI is gone, and old settings still load -------------------------------------------------------------------------
-local pp_src, ph_src, panel = src("lib/page_play.lua"), src("lib/page_hear.lua"), src("StudioSync - Panel.lua")
-for _, gone in ipairs({ "section_live", "LIVE_MODES", "Copy join link", "Host it here", "Stop server", "Send my audio", "NINJAM click on/off" }) do
-  assert(not pp_src:find(gone, 1, true), "page_play: no " .. gone)
-end
-for _, gone in ipairs({ "function page.realtime", "function page.person", "SonoBus Guest", "Measure their delay", "Line up their takes", "Use a file they recorded" }) do
-  assert(not ph_src:find(gone, 1, true), "page_hear: no " .. gone)
-end
-for _, gone in ipairs({ "studio_private_audio", "settings_buffer", "Invite a SonoBus guest", "section_live", 'require("page_hear").person', 'require("page_hear").realtime' }) do
-  assert(not panel:find(gone, 1, true), "the panel: no " .. gone)
-end
+for _, gone in ipairs({ "lib/page_play.lua", "lib/page_hear.lua" }) do assert(not io.open(gone, "rb"), gone .. " went with the panel (WP11)") end
 assert(not src("lib/groups.lua"):find("set_sonobus_server", 1, true) and not src("lib/live.lua"):find("function live.toggle_click", 1, true)
   and not src("lib/services.lua"):find("function services.stop_ninjam", 1, true) and not src("lib/guest.lua"):find("function guest.line_up", 1, true),
   "what only those controls reached is gone")
 -- kept: what live audio, Time-sync's connect and the radial menu still use
-package.loaded.page_play, package.loaded.page_hear = nil, nil
+package.loaded.timesync, package.loaded.rtmode = nil, nil
 package.loaded.live = { ninjam_master = function() return true end, fx = function() return nil end }
-local pp = require("page_play")
-assert(type(pp.connect) == "function" and type(pp.time_sync) == "function" and type(pp.bars_behind) == "function" and type(pp.section_together) == "function"
-  and type(pp.reset_server) == "function" and pp.section_live == nil, "page_play keeps Follow and Time-sync's connect")
+local pp = require("timesync") -- (Time-sync's connect, moved out of the panel's page_play: WP11)
+assert(type(pp.connect) == "function" and type(pp.time_sync) == "function" and type(pp.bars_behind) == "function" and type(pp.reset_server) == "function"
+  and pp.section_together == nil, "lib/timesync.lua keeps Time-sync's connect, no UI")
 pp.init({ proj = function() return "P1" end, same_room_on = function() return false end, set_same_room = function() end })
 for _, v in ipairs({ "listen", "jam", "sonobus", "SonoBus" }) do -- (the old mode radio's values, or anything else left in live_mode)
   pext.live_mode = v
@@ -232,9 +220,9 @@ for _, v in ipairs({ "listen", "jam", "sonobus", "SonoBus" }) do -- (the old mod
 end
 pext.live_mode = "synced"
 assert(pp.time_sync_on(), "Time-sync still reads as on")
-local ph = require("page_hear")
-assert(ph.realtime == nil and ph.person == nil and type(ph.set_their_time) == "function" and type(ph.their_time_on) == "function" and type(ph.produce) == "function",
-  "page_hear keeps My time / Their time and Produce")
+package.loaded.livex = package.loaded.livex or { THEIR_TIP = "" }
+local ph = require("rtmode")
+assert(type(ph.set_their_time) == "function" and type(ph.their_time_on) == "function", "My time / Their time moved to lib/rtmode.lua")
 -- a band.json still naming SonoBus: its private server (a leftover or a bad value) is read without error, the secret live audio needs kept
 package.loaded.groups = nil
 local groups = require("groups")

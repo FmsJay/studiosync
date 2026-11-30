@@ -9,7 +9,8 @@ panel is waited out that long before a session is "opened" (ui2 on 0.66.12 faile
 On each computer of the run (`--on d,l`). Needs the release that ships lib/uiopen.lua.
   ui1  The default setting (no "ui"): opening the session shows the web view on Session; the panel stays closed (panel alive false).
   ui2  "ui" = "panel" (Settings: off): opening the session opens the Classic panel; the web view stays closed.
-  ui3  The default again, Settings' Open the Classic panel (lib/uiopen.lua panel): the panel opens beside the web view, and closes again."""
+  ui3  The default again, Settings' Open the Classic panel (lib/uiopen.lua panel): the panel opens beside the web view, and closes again.
+ui2 and ui3 skip on a release without the Classic panel (WP11, docs/rt/rt-wp11.md: sets/wp11.py checks an old "ui" = "panel" opens the web view)."""
 from live import scenario, Skip, NAMES, lua_str
 from sets._lv import SONG, setup
 
@@ -35,6 +36,11 @@ local function mark()
   end
 end
 """
+
+
+def no_classic(ctx, w):
+    if not lv(ctx, w, 'return LV.out(require("uiopen").panel ~= nil)'):
+        raise Skip("this release has no Classic panel (WP11): sets/wp11.py checks ui = panel opens the web view")
 
 
 def lv(ctx, w, body, timeout=30):
@@ -116,6 +122,7 @@ def default_web(ctx):
 @scenario("ui2 Classic panel chosen: a session opens the panel", "rt-ui11 2", needs=())
 def classic_chosen(ctx):
     for w in ctx.on:
+        no_classic(ctx, w)
         keep(ctx, w)
         lv(ctx, w, 'reaper.SetExtState("BandSync", "ui", "panel", true) return LV.out(true)')
         open_session(ctx, w)
@@ -128,6 +135,7 @@ def classic_chosen(ctx):
 @scenario("ui3 Settings' Open the Classic panel, beside the web view", "rt-ui11 3", needs=())
 def classic_button(ctx):
     for w in ctx.on:
+        no_classic(ctx, w)
         keep(ctx, w)
         lv(ctx, w, 'reaper.DeleteExtState("BandSync", "ui", true) reaper.StudioSync_WebUIDock(1) return LV.out(true)')
         lv(ctx, w, 'return LV.out(require("uiopen").panel(LV.scripts_dir()))')

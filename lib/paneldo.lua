@@ -1,9 +1,8 @@
 -- What the radial menu and the bindable actions ask for (band.panel_do: ExtState "panel do") and what other scripts ask for (lib/api.lua's
 -- request), carried out by Live sync's tab in front, the panel open or not (docs/rt/rt-onepanel1.md: WP1 of docs/rt/rt-parity.md; this was
 -- the panel's F.page, which only ran while the panel did). Each does what its control does and asks or refuses exactly as it did there. One
--- that shows a page opens the web view on it (lib/webenv.lua's nav); where the web view can't open, the panel opens on its page as before
--- (ExtState "panel show", which is all the panel still takes). The panel calls the shared pieces (claim, keep_local, set_local_mix,
--- describe, part_name) for its own buttons.
+-- that shows a page opens the web view on it (lib/webenv.lua's nav); where the web view can't open, it says why and offers the page in the
+-- browser (the panel it fell back to went with WP11, docs/rt/rt-wp11.md). The ExtState keeps its old name, "panel do": the actions write it.
 local band = require("band")
 local paneldo = {}
 
@@ -64,25 +63,23 @@ function paneldo.set_local_mix(proj, cfg, b, v)
   end
 end
 
--- A page to show: the web view docked in REAPER at page/sub, or (no web view here) the panel at `verb` as before. -> "web" or "panel".
-function paneldo.show(cfg, dir, page, sub, verb)
-  if reaper.StudioSync_WebUIDock and require("webui").start(cfg) and require("webenv").nav_request(page, sub, true) and reaper.StudioSync_WebUIDock(1) >= 0 then return "web" end
-  band.panel_show(dir, verb)
-  return "panel"
+-- A page to show: the web view docked in REAPER at page/sub; where it can't open here, why, and the page in the browser. -> "web", or nil.
+function paneldo.show(cfg, page, sub)
+  if require("webenv").open(cfg, page, sub) then return "web" end
 end
 
--- Real time mode and Time-sync live in lib/rtmode.lua and lib/page_play.lua, which ask their caller for the project, settings and binding.
+-- Real time mode and Time-sync live in lib/rtmode.lua and lib/timesync.lua, which ask their caller for the project, settings and binding.
 local cur = {}
-local env = { proj = function() return cur.proj end, cfg = function() return cur.cfg end, b = function() return cur.b end, ui = {} }
+local env = { proj = function() return cur.proj end, cfg = function() return cur.cfg end, b = function() return cur.b end }
 local function ready(proj, cfg, b)
   cur.proj, cur.cfg, cur.b = proj, cfg, b
   if not env.same_room_on then
     local rt = require("rtmode")
     env.same_room_on, env.set_same_room, env.sb_link = rt.same_room_on, rt.set_same_room, function() return rt.sb_link end
     rt.init(env)
-    require("page_play").init(env)
+    require("timesync").init(env)
   end
-  return require("rtmode"), require("page_play")
+  return require("rtmode"), require("timesync")
 end
 paneldo.ready = ready -- (the web view's Play page switches Real time mode the same way: lib/webpages.lua, rt-play2)
 
@@ -95,9 +92,9 @@ function paneldo.run(proj, cfg, b, want, dir)
   elseif want == "realtime" then -- (as the switch does: the way picked last, or off. Review, 0.59.8)
     local rt = ready(proj, cfg, b)
     rt.switch(not rt.kind())
-  elseif want == "chat" then paneldo.show(cfg, dir, "chat", nil, "chat")
-  elseif want:match("^history") then paneldo.show(cfg, dir, "history", "changes", "history")
-  elseif want:match("^restore ") then paneldo.show(cfg, dir, "history", "versions", want) -- (the web Project page's Restore this…: its buttons ask as ever)
+  elseif want == "chat" then paneldo.show(cfg, "chat")
+  elseif want:match("^history") then paneldo.show(cfg, "history", "changes")
+  elseif want:match("^restore ") then paneldo.show(cfg, "history", "versions") -- (the web Project page's Restore this…: its buttons ask as ever)
   elseif want == "hold" then -- (the API's old verb, or a key bound to the old action: rt-nohold)
     band.log("Hold my changes was removed: to try something without the others getting it, test in a side room (Rooms)")
   elseif want == "localmix" then paneldo.set_local_mix(proj, cfg, b, select(2, reaper.GetProjExtState(proj, band.SECTION, "local_mix")) ~= "1")
@@ -113,9 +110,9 @@ function paneldo.run(proj, cfg, b, want, dir)
   elseif want == "keeplocal" then paneldo.keep_local(proj)
   elseif want == "takecontrol" then dofile(dir .. "/StudioSync - Take control.lua")
   elseif want:match("^timesync") then -- ("timesync" flips it; "timesync on" / "timesync off": a script's, or an action. 0.59.1)
-    local _, page_play = ready(proj, cfg, b)
-    local on = want == "timesync on" or (want == "timesync" and not page_play.time_sync_on())
-    if on ~= page_play.time_sync_on() then page_play.time_sync(on) end
+    local _, timesync = ready(proj, cfg, b)
+    local on = want == "timesync on" or (want == "timesync" and not timesync.time_sync_on())
+    if on ~= timesync.time_sync_on() then timesync.time_sync(on) end
   elseif want:match("^chat ") then require("page_chat").post(cfg, b, (want:sub(6, 505):gsub("%c", " "))) end -- (a script's: one line, 500 characters. Security review, 0.58.67)
 end
 

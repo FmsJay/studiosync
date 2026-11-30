@@ -97,7 +97,7 @@ for i, p in pairs(PAGES) do
   assert(webenv.nav_model(ext[band.SECTION .. "/web nav"]), "a nav the web view takes")
   assert(#dock_calls == 1 and dock_calls[1] == 1 and #msgs == 0, "the docked view opened, no box")
 end
-assert(#fields(menus[1]) == 13 and fields(menus[1])[1]:find("^#") and fields(menus[1])[13] == "Classic panel", "a greyed title, eleven pages and the Classic panel (rt-ui11)")
+assert(#fields(menus[1]) == 12 and fields(menus[1])[1]:find("^#") and fields(menus[1])[12] == "Settings", "a greyed title and eleven pages (the Classic panel went: WP11)")
 ext[band.SECTION .. "/web nav"] = nil
 run("Open page", 0)
 assert(nav() == nil and #msgs == 0, "nothing picked: nothing opened")
@@ -123,6 +123,10 @@ for _, s in ipairs({ "Radial menu", "Open page" }) do
   local f = io.open("StudioSync - " .. s .. ".lua", "r"); local src = f:read("a"); f:close()
   assert(not src:find("ImGui", 1, true) and not src:find("band.imgui", 1, true), s .. " mentions ReaImGui")
   assert(src:find("band.pick(", 1, true), s .. " uses REAPER's own menu (band.pick: gfx.showmenu)")
+end
+do -- (the old panel's script: a stub that opens StudioSync's window, for keys and toolbars bound to it. WP11)
+  local f = io.open("StudioSync - Panel.lua", "r"); local src = f:read("a"); f:close()
+  assert(not src:find("ImGui", 1, true) and src:find('require("webenv").open(', 1, true), "the Panel stub opens the web view")
 end
 assert(band.shown_action("Open page", false, false), "Open page is in the Actions list, to get a key")
 

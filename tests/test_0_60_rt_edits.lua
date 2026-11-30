@@ -1929,17 +1929,16 @@ do
   tick()
   as(B)
   c = sync.my_claims(B.cfg, song, room)
-  c.let_go = { [sync.claim_key("tracks", "Bass")] = true } -- (as the panel's chip release does: StudioSync - Panel.lua ui.claim_chips)
+  c.let_go = { [sync.claim_key("tracks", "Bass")] = true } -- (as the web Claims list's release does: lib/websession.lua)
   sync.set_claims(B.cfg, song, room, c)
   assert(holder(A, "Bass") ~= "Bee" and holder(B, "Bass") ~= "Bee", "released from the panel before the fold: not Bee's anywhere")
   tick()
   fold()
   assert(not bee_has("Bass") and holder(B, "Bass") ~= "Bee", "and the fold that comes later doesn't bring it back")
-  local fh = assert(io.open("StudioSync - Panel.lua", "rb"))
-  local panel = fh:read("a")
+  local fh = assert(io.open("lib/websession.lua", "rb"))
+  local ws = fh:read("a")
   fh:close()
-  assert(panel:match("local function release%(o%).-c%.let_go = { %[sync%.claim_key%(o%[2%], o%[3%]%) or \"\"%] = true }.-sync%.set_claims%(cfg, b%.song, b%.room, c%)"),
-    "the panel's chip release lets the claim go though it's only given")
+  assert(ws:find("c.let_go = { [sync.claim_key(r.kind,", 1, true), "the web Claims list's release lets the claim go though it's only given (the panel's chips went with WP11)")
   groups.may_manage, trust.claim_ok, os.remove = real_mm, real_ok, real_remove
   print("rt-edits: a given claim released by its member stays released; a driver's release and a later fold agree")
 end

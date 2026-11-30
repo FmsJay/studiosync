@@ -1,8 +1,8 @@
--- The panel's first-run checklist: which steps show, and when it goes (lupa or Lua 5.4, from the repo root)
+-- Getting started (lib/weblobby.lua; the panel's first-run checklist before WP11): which steps show, and when it goes (lupa or Lua 5.4, from the repo root)
 reaper = setmetatable({}, { __index = function() return function() end end })
 package.path = "lib/?.lua;" .. package.path
 package.loaded.groups, package.loaded.chooser, package.loaded.theme = {}, {}, {}
-local pg = require("page_groups")
+local pg = require("weblobby")
 local s = pg.checklist_steps({ starter = true })
 assert(#s == 3 and not s[1][2] and s[2][1]:find("^Share"), "nothing yet: start or join, then the starter's steps")
 s = pg.checklist_steps({ in_studio = true, starter = false, waiting = true })

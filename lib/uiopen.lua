@@ -1,28 +1,13 @@
--- Which UI StudioSync opens by itself, and opening it (rt-ui11, WP10 of docs/rt/rt-parity.md: the switch). The web view is the UI by
--- default, for new and existing computers (ExtState "ui" unset or "web"); "panel" (Settings > This computer > Window) keeps the Classic
--- panel, which stays for one release after a band test passes on the web view (decision D3), then goes (WP11). A computer whose extension
--- has no web view (not loaded, too old: Autostart's box says so) gets the Classic panel too, as paneldo.show falls back. GPL-3.0-or-later.
+-- Opening StudioSync's window by itself (rt-ui11, WP10 of docs/rt/rt-parity.md: the switch). The web view is StudioSync's only UI since
+-- WP11 (docs/rt/rt-wp11.md): the Classic panel went, and an old ExtState "ui" = "panel" means the web view too. GPL-3.0-or-later.
 local band = require("band")
 local uiopen = {}
 uiopen.WAIT = 30 -- seconds an open waits for StudioSync's server at REAPER's start before giving up (said in the log)
-
--- -> "web" or "panel": what Autostart opens here.
-function uiopen.which()
-  if reaper.GetExtState(band.SECTION, "ui") == "panel" or not reaper.StudioSync_WebUIDock then return "panel" end
-  return "web"
-end
 
 -- Is StudioSync's window open, in any shape (full, the strip, the button)? Its own action's toggle (extension/webui_dock.cpp on_toggle).
 function uiopen.web_shown()
   local id = reaper.NamedCommandLookup and reaper.NamedCommandLookup("_STUDIOSYNC_WEBUI_DOCK") or 0
   return id > 0 and reaper.GetToggleCommandState(id) == 1
-end
-
--- The Classic panel, opened where it isn't running (running it again would close it). dir: the scripts' folder.
-function uiopen.panel(dir)
-  local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-  if id > 0 and reaper.GetToggleCommandState(id) ~= 1 then reaper.Main_OnCommand(id, 0) end
-  return id > 0
 end
 
 -- Autostart's opens: StudioSync's window at page/sub, only where it isn't open already (as the panel's opens did nothing while it ran).

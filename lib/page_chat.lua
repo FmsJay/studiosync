@@ -477,6 +477,15 @@ function chat.web_action(cfg, b, a, here)
     chat.go(proj, e)
     return nil
   end
+  if a.draw ~= nil then -- (Draw over REAPER's arrange: the panel's Draw button, which went with it. WP11)
+    if here == nil then here = reaper.StudioSync_WebUIPollHere ~= nil and reaper.StudioSync_WebUIPollHere() == 1 end
+    if not here then return "the web page's Draw was refused: only from this computer's own page" end
+    if a.draw ~= true then reaper.DeleteExtState(band.SECTION, "draw on", false); return nil end
+    reaper.DeleteExtState(band.SECTION, "draw hidden", true)
+    reaper.SetExtState(band.SECTION, "draw on", "1", false)
+    band.start_draw(debug.getinfo(1, "S").source:match("^@?(.*)[/\\]lib[/\\]") or "")
+    return nil
+  end
   if type(a.dm) == "table" then
     web_dirty = true
     local id, why = chat.dm_open(cfg, a.dm)

@@ -119,6 +119,19 @@ function webenv.offer_browser(page, sub, why, port)
     band.open_url(require("webui").local_url(port) .. "#" .. webenv.route(page, sub))
   end
 end
+-- From a key, a menu or an old panel shortcut: StudioSync's window at page/sub, its server started with this studio. Where it can't open
+-- here: the extension's problem in a box, or why and the page in the browser. -> true when it opened. (Open page, the radial menu; WP11)
+function webenv.open(cfg, page, sub)
+  if not reaper.StudioSync_WebUIDock then
+    band.msg(require("compat").ext_box(reaper.StudioSync_WebUIStart ~= nil, reaper.GetExtState(band.SECTION, "menu extension"), require("tools").EXT_WANT, reaper.GetOS())
+      or "StudioSync's extension here is too old to open StudioSync's window. Restart REAPER; if it's still too old, run StudioSync's installer again.")
+    return false
+  end
+  require("webui").start(cfg) -- (the extension starts it by itself otherwise, for this computer only)
+  local ok, why, port = webenv.show(page, sub, true)
+  if not ok then webenv.offer_browser(page, sub, why, port) end -- (no WebView2 / WebKitGTK, StudioSync not started yet)
+  return ok
+end
 -- s: the "web nav" ExtState. -> the nav topic, or nil when there's none or it isn't one. Pure.
 function webenv.nav_model(s)
   local t = type(s) == "string" and s ~= "" and band.json_decode(s)

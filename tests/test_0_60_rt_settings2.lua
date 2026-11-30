@@ -350,12 +350,7 @@ assert(weblog.action("clear", false, clock):match("refused") and ext["BandSync/"
 weblog.action("clear", true, clock)
 assert(ext["BandSync/" .. band.LOG_KEY] == nil, "Clear from this computer's page")
 
--- ---- 7. the panel calls the same module functions; the pages' hooks ---------------------------------------------------------------------------
-local panel = io.open("StudioSync - Panel.lua", "rb"):read("a")
-for _, call in ipairs({ "drive.set_service(", "drive.set_keep(", "drive.set_make(", "drive.make_now(", "services.token_add(", "services.token_forget(",
-  "services.setup_tags(", 'require("tools").open_persona()', 'require("tools").get_persona()', "alerts.test(" }) do
-  assert(panel:find(call, 1, true), "the panel calls " .. call)
-end
+-- ---- 7. the module functions the rows call; the pages' hooks (the panel that called them too went with WP11) ------------------------------------
 local function src(f) return io.open(f, "rb"):read("a") end
 assert(src("lib/controllers.lua"):find("band.log(controllers.set(", 1, true) and src("lib/sharedprefs.lua"):find("sp.share(cfg.root, k, v)", 1, true) and
   src("lib/colours.lua"):find("colours.set_parity(cfg.root, v)", 1, true) and src("lib/hub.lua"):find("hub.set_pref(cfg.root", 1, true) and

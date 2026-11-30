@@ -244,15 +244,8 @@ local off = websession.offline({ { user = "Zed", time = now }, { user = "Bo", ti
 assert(#off == 2 and off[1].user == "Ann" and off[2].user == "Zed" and off[1].ago >= 590 and off[1].ago <= 610, "who's away: not here, not you, not taken out, sorted, how long")
 assert(websession.offline({ { user = "X", time = "bad" } }, {}, {}, "J")[1].ago == nil, "no time: no age")
 
--- ---- the panel calls the same functions; the pages send these ------------------------------------------------------------------------
+-- ---- the pages send these (the panel that called the same functions went with WP11) ----------------------------------------------------
 local function src(p) local fh = assert(io.open(p, "rb")); local s = fh:read("a"); fh:close(); return s end
-local panel = src("StudioSync - Panel.lua")
-for _, w in ipairs({ 'require("page_chat").sel_take(proj)', 'require("page_chat").mark(proj, cfg, b, kind, text)', 'require("page_chat").resolve(cfg, b, e.id, v)',
-  'require("page_chat").go(proj, e)', 'require("page_chat").resolved(cfg, b)' }) do
-  assert(panel:find(w, 1, true), "the panel calls " .. w)
-end
-assert(src("lib/page_restore.lua"):find("R.open_at(i, point, what, name, extra)", 1, true), "the panel's Open in side room / Fork from here: R.open_at")
-assert(src("lib/page_chat.lua"):find("chat.set_only(n)", 1, true), "the panel's Everyone box: chat.set_only")
 local cj, hj, rj, pj = src("lib/webui/chat.js"), src("lib/webui/history.js"), src("lib/webui/rooms.js"), src("lib/webui/play.js")
 assert(cj:find("mark: { kind: 'note'", 1, true) and cj:find("mark: { kind: 'like' }", 1, true) and cj:find("resolve: e.id", 1, true) and cj:find("go: e.id", 1, true) and cj:find("only: onlySel.value", 1, true), "chat.js sends them")
 assert(hj:find("open: o", 1, true) and hj:find("fork: n.trim()", 1, true) and hj:find("since: fSince.checked", 1, true) and hj:find("review: { make:", 1, true), "history.js sends them")

@@ -118,18 +118,6 @@ function band.panel_do(dir, what)
   local beat = tonumber(reaper.GetExtState(band.SECTION, "live " .. tostring(proj)))
   if not (beat and reaper.time_precise() - beat < 5) and band.binding(proj) then band.start_live(dir) end
 end
--- The panel at a page ("panel show": "chat", "history", "restore <file>"), where the web view can't open (lib/paneldo.lua show). The panel is
--- opened first when it isn't running (running it again would close it).
-function band.panel_show(dir, what)
-  reaper.SetExtState(band.SECTION, "panel show", what, false)
-  reaper.DeleteExtState(band.SECTION, "panel minimized", true) -- (the pill doesn't run the panel's pages)
-  local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
-  if not (beat and reaper.time_precise() - beat < 10) then
-    local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-    if id > 0 then reaper.Main_OnCommand(id, 0) end
-  end
-end
-
 -- This computer's own StudioSync folder (projects as you work on them, reopen list). One that's been here since it was called BandSync keeps its
 -- folder: open tabs, recent projects and saved paths all point there.
 local home_dir
@@ -820,14 +808,15 @@ function band.sws_colours()
 end
 
 -- ---- what's in REAPER's Actions list ----------------------------------------------------------------------------
--- Someone who isn't binding keys needs only what opens StudioSync (James, 0.58.71: the Actions list showed 26 of ours). Kept: the panel (also
--- Extensions > StudioSync and View > StudioSync, extension/reaper_menu.cpp), Undo and Redo (Ctrl+Z runs them), and Live sync and Draw (they run
--- as actions). The rest come back when the panel runs one, when a key, a toolbar or a menu uses one, or all of them with Settings >
--- "Every StudioSync action in REAPER's Actions list" (ExtState "all actions"). Their command ids come from their paths, so bindings survive.
+-- Someone who isn't binding keys needs only what opens StudioSync (James, 0.58.71: the Actions list showed 26 of ours). Kept: Undo and Redo
+-- (Ctrl+Z runs them), and Live sync and Draw (they run as actions). StudioSync's window is the extension's own action (Extensions > StudioSync,
+-- View > StudioSync, extension/reaper_menu.cpp); the old panel's script stays listed only where a key, toolbar or menu still runs it (WP11).
+-- The rest come back when a key, a toolbar or a menu uses one, or all of them with Settings > "Every StudioSync action in REAPER's Actions
+-- list" (ExtState "all actions"). Their command ids come from their paths, so bindings survive.
 -- (and the radial menu: it's for a key or mouse button, and it wasn't there to give one: James, 0.59.38)
 -- (and live audio's four: on in every studio now, they're there to be put on a key or a toolbar button. James, rt)
 -- (and Open page: StudioSync's window at a page, for a key or a toolbar button. rt-native)
-band.SHOWN = { Panel = true, Undo = true, Redo = true, ["Live sync"] = true, Draw = true, ["Radial menu"] = true, ["Open page"] = true,
+band.SHOWN = { Undo = true, Redo = true, ["Live sync"] = true, Draw = true, ["Radial menu"] = true, ["Open page"] = true,
   ["Live audio mute me"] = true, ["Live audio deafen"] = true, ["Live audio hold to talk"] = true, ["Live audio talkback"] = true }
 function band.all_actions() return reaper.GetExtState(band.SECTION, "all actions") == "1" end
 -- Should this script be in the Actions list? Pure. name: "Claim selected tracks"; used: a key, toolbar or menu runs it.

@@ -291,7 +291,5 @@ webpages.action(P, cfg, b, { topic = "play", choice = "" })
 local js = src("lib/webui/play.js")
 assert(not js:find("'Play together'", 1, true) and not js:find("'Record together'", 1, true) and js:find("Record with them on my armed tracks", 1, true) and js:find("choice: pick.value", 1, true),
   "the web Play page: Follow only, no Start/Record/Stop together")
-local pp = src("lib/page_play.lua")
-assert(not pp:find('"Record together"', 1, true) and pp:find("follow.set_choice", 1, true), "the panel's Play page too")
 assert(src("lib/webui/daw.js"):find("watch: watched()", 1, true) and src("lib/webui/daw.js"):find("y0 = tops[p.top]", 1, true), "the Project page says whose view it follows and scrolls as theirs")
 print("ok rt-follow: one Follow, exact view, following only once it is")

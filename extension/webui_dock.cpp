@@ -1302,7 +1302,6 @@ static void on_menu(const char *id, HMENU menu, int flag)
   InsertMenuItem(menu, at, TRUE, &mi);
 }
 
-bool webui_dock_is_ui() { return R.GetExtState && strcmp(get("ui"), "panel") != 0; } // (the web view by default; "panel": the Classic panel. rt-ui11)
 void webui_dock_button()
 {
   Win &w = g_main;

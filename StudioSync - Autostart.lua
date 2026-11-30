@@ -49,14 +49,13 @@ do
   if okt and tools.upgrade_startup and select(2, band.try("tools.upgrade_startup", tools.upgrade_startup)) == true then band.log("StudioSync's start in Scripts/__startup.lua is written as it is now: it falls back to the last copy that started fine") end
 end
 
-if reaper.GetExtState(band.SECTION, "open panel at start") == "1" then -- (the installer's restart for ReaPersona's shortcuts: back in the panel. 0.58.64)
+if reaper.GetExtState(band.SECTION, "open panel at start") == "1" then -- (the installer's restart for ReaPersona's shortcuts. 0.58.64; the key keeps its name)
   reaper.DeleteExtState(band.SECTION, "open panel at start", true)
-  -- (the web view by default, on the Studio page, once StudioSync's server is up: lib/uiopen.lua. The Classic panel where it's chosen. rt-ui11)
-  if require("uiopen").which() == "web" then require("uiopen").show("studio")
-  else
-    local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-    if id > 0 then reaper.defer(function() if reaper.GetToggleCommandState(id) ~= 1 then reaper.Main_OnCommand(id, 0) end end) end
-  end
+  require("uiopen").show("studio") -- (StudioSync's window on the Studio page, once its server is up: lib/uiopen.lua. rt-ui11)
+end
+-- (the old panel's own settings, left in REAPER's ExtState by a computer that ran it: nothing reads them since WP11, so they go once)
+for _, k in ipairs({ "panel minimized", "panel behind", "theme", "keyboard nav", "banner", "who hide away", "box told", "show advanced", "show play", "ui" }) do
+  if reaper.HasExtState(band.SECTION, k) then reaper.DeleteExtState(band.SECTION, k, true) end
 end
 
 local REQUEST = band.home() .. "/install-request"
@@ -73,24 +72,15 @@ end
 local at, seen_disk = reaper.time_precise(), nil -- (0 read as a gap, and held the first look back 30 s after REAPER opened. Onboarding review, 0.59.9)
 local ext_said = BANDSYNC_AUTOSTART_STARTED == true -- (the extension box: once per REAPER start, below)
 local keys_set = BANDSYNC_AUTOSTART_STARTED == true -- (carried over an update's reload: the startup steps ran again, reopening tabs and switching the front one. Review, 0.58.47)
--- Something stopped syncing: the panel says so in red, and with the panel closed the tiny box comes back to say it. (Said once: closing the box again keeps it closed.)
+-- Something stopped syncing: StudioSync's window says so, its strip coming back to say it. (Said once: closing it again keeps it closed.)
 local function say_problem(words)
   local was = reaper.GetExtState(band.SECTION, "sync problem")
   if (words or "") == was then return end
   if not words then return reaper.DeleteExtState(band.SECTION, "sync problem", false) end
   reaper.SetExtState(band.SECTION, "sync problem", words, false)
   band.log(words)
-  -- (the web view by default: its strip on Health, where the window isn't open; open, its strip and Health say it. rt-ui11)
-  if require("uiopen").which() == "web" then return require("uiopen").show("health", nil, true) end
-  local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
-  if not (beat and reaper.time_precise() - beat < 10) then
-    reaper.SetExtState(band.SECTION, "panel minimized", "1", true)
-    local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-    if id > 0 and reaper.GetToggleCommandState(id) ~= 1 then
-      reaper.SetExtState(band.SECTION, "panel start small", "1", false) -- (opened by hand it opens full: this is the one that asks for the box)
-      reaper.Main_OnCommand(id, 0)
-    end
-  end
+  -- (its strip on Health, where the window isn't open; open, its strip and Health say it. rt-ui11)
+  require("uiopen").show("health", nil, true)
 end
 local st_at, st_up = -math.huge, true
 local BEHIND, loop_began = 8, reaper.time_precise()
@@ -154,19 +144,8 @@ end
 local good_at -- (when this copy is kept as the last that started fine: band.save_last_good)
 local lobby_ok = false -- (a look has found this isn't the hidden renderer: lib/weblobby.lua answers the web UI from then on. rt-ui2)
 local function loop_body()
-  -- the toolbar button stopped a minimized panel: it opens again, full (Panel's atexit asks; 0.58.98). Looked at every pass: a click wants it now
-  local tip = tonumber(reaper.GetExtState(band.SECTION, "tooltip until")) -- (the panel's closing words: taken away here, 0.58.99)
+  local tip = tonumber(reaper.GetExtState(band.SECTION, "tooltip until")) -- (Undo's and Use mine's words by the mouse: taken away here, 0.58.99)
   if tip and reaper.time_precise() > tip then reaper.DeleteExtState(band.SECTION, "tooltip until", false); reaper.TrackCtl_SetToolTip("", 0, 0, true) end
-  -- ("panel reopen" is the Classic panel's own: only a running panel writes it, so it stays the panel whichever UI is chosen. rt-ui11)
-  local reopen = tonumber(reaper.GetExtState(band.SECTION, "panel reopen"))
-  if reopen then
-    reaper.DeleteExtState(band.SECTION, "panel reopen", false)
-    if reaper.time_precise() - reopen < 5 then
-      reaper.DeleteExtState(band.SECTION, "panel minimized", true)
-      local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-      if id > 0 and reaper.GetToggleCommandState(id) ~= 1 then reaper.Main_OnCommand(id, 0) end
-    end
-  end
   -- (the web UI with no studio project in front: Autostart answers it, every pass so a click isn't held 2 s. lib/weblobby.lua, rt-ui2)
   if lobby_ok then band.try("weblobby.tick", require("weblobby").tick) end
   if reaper.time_precise() - at < 2 then return end -- every 2 s is plenty (guarded defers it again)
@@ -258,8 +237,9 @@ local function loop_body()
     -- Round 3 review, 0.59.48)
     good_at = (not okg or res == nil) and reaper.time_precise() or true
   end
-  -- a StudioSync session that opens (or is open when REAPER starts) opens the panel, once per opening: closing the panel
-  -- keeps it closed until another StudioSync session opens. (Marks aren't persisted, and survive an Autostart reload.)
+  -- a StudioSync session that opens (or is open when REAPER starts) opens StudioSync's window on Session, once per opening, where it isn't
+  -- open already: closing it keeps it closed until another StudioSync session opens. (Marks aren't persisted, and survive an Autostart reload.
+  -- lib/uiopen.lua, rt-ui11; the marks keep their old name)
   local opened = false
   for i = 0, 512 do
     local proj, fn = reaper.EnumProjects(i)
@@ -270,18 +250,8 @@ local function loop_body()
       opened = true
     end
   end
-  -- (the web view by default, on Session, where it isn't open already: lib/uiopen.lua; the Classic panel where it's chosen. rt-ui11)
-  if opened and require("uiopen").which() == "web" then require("uiopen").show("session"); opened = false end
+  if opened then require("uiopen").show("session") end
   band.try("uiopen.tick", require("uiopen").tick) -- (an open still waiting for StudioSync's server, at REAPER's start)
-  local beat = tonumber(reaper.GetExtState(band.SECTION, "panel alive"))
-  if opened and not (beat and reaper.time_precise() - beat < 10) then
-    local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Panel.lua", true)
-    if id > 0 and reaper.GetToggleCommandState(id) ~= 1 then
-      -- (opened with a session: as you last left it, the box or strip kept. Review, 0.58.98)
-      if reaper.GetExtState(band.SECTION, "panel minimized") ~= "" then reaper.SetExtState(band.SECTION, "panel start small", "1", false) end
-      reaper.Main_OnCommand(id, 0)
-    end
-  end
   local helper = band.read(REQUEST)
   if helper then
     os.remove(REQUEST)
@@ -344,7 +314,7 @@ local function loop_body()
         band.start_live(dir)
         reaper.DeleteExtState(band.SECTION, "live start for", false)
       elseif proj == front and n.n >= 3 then
-        problem = problem or "Live sync stopped in this project and wouldn't start again: your changes aren't going out. Click the red Sync off button at the top of the Classic panel."
+        problem = problem or "Live sync stopped in this project and wouldn't start again: your changes aren't going out. Start it again: " .. require("live").PLACES.sync_off .. "."
       end
     end
   end

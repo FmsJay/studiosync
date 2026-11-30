@@ -14,10 +14,10 @@ local b = band.binding(proj) or {}
 -- a new song must be prepared first (takes into lanes, FLAC, unique track names...): much harder to tidy once the
 -- band has it, so there is no "publish as it is"
 if not b.song and reaper.GetExtState(band.SECTION, "prepared " .. tostring(proj)) == "" then
-  -- nothing goes to the group that hasn't been through the checklist (James, 2026-11-03): its last button comes back here
-  reaper.SetExtState(band.SECTION, "share after prepare", "1", false)
-  local id = reaper.AddRemoveReaScript(true, 0, dir .. "/StudioSync - Prepare session.lua", true)
-  if id > 0 then reaper.Main_OnCommand(id, 0) end
+  -- nothing goes to the group that hasn't been through the checklist (James, 2026-11-03): Health > Prepare this project in StudioSync's
+  -- window (the old Prepare session script went with WP11); once it's done, or has nothing to do, Share goes on
+  band.log("Share: prepare this project first (Health > Prepare this project), then share it again")
+  require("webenv").open(cfg, "health", "prepare")
   return
 end
 reaper.DeleteExtState(band.SECTION, "prepared " .. tostring(proj), false)

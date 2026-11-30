@@ -60,7 +60,7 @@ end
 -- moved its actions to Chilio's _tools; toggling the main checkout's Panel.lua then started a different script and never closed the panel.)
 function LV.scripts_dir()
   local web = reaper.GetExtState("BandSync", "web ui folder"):gsub("[/\\]lib[/\\]webui$", "")
-  if web ~= "" and reaper.file_exists(web .. "/StudioSync - Panel.lua") then return web end
+  if web ~= "" and reaper.file_exists(web .. "/StudioSync - Live sync.lua") then return web end
   return LV_SCRIPTS or (LV.studio_root() .. "/_tools/studiosync")
 end
 function LV.run_script(name)

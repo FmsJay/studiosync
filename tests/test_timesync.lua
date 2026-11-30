@@ -3,7 +3,7 @@
 package.path = "lib/?.lua;" .. package.path
 reaper = setmetatable({ GetOS = function() return "Win64" end, GetExtState = function() return "" end, time_precise = function() return 0 end },
   { __index = function() return function() end end })
-local M = require("page_play")
+local M = require("timesync")
 local bars, secs = M.bars_behind(100, 4, 120, 4)
 assert(math.abs(secs - 2.4) < 1e-9 and bars == 2, "120 bpm 4/4: a 2.4 s interval and a second is 2 bars of 2 s: " .. bars)
 assert(M.bars_behind(100, 4, 180, 4) == 3, "180 bpm: bars are 1.33 s, so 3")
