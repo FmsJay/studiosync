@@ -598,6 +598,57 @@ function mirror.fx_blocks(track_chunk, keep)
   return out
 end
 
+-- The band's chain `block` (it travels without FX ids) with an FXID for each plug-in, from `track_chunk`'s chain as it is here: a plug-in keeps
+-- the id of the song's plug-in at its place when that's the same plug-in (plugins.key of its name), else gets a new one. REAPER, given no ids,
+-- hands out the old chain's by place whatever went there, so ReaEQ set where a Hop was carried the Hop's id (rt-livechk's sweep; rt-fxid).
+-- `own`: ids of this computer's own plug-ins (live mix, translations, Hops), never counted as places nor given out. Pure but for genGuid.
+-- shortcut: the chain's top level only; plug-ins inside a container get their ids from REAPER as before. Do them too if something keys them by id.
+function mirror.with_fxids(track_chunk, block, own)
+  if block == "" then return block end
+  own = own or {}
+  local function name_of(s) return require("plugins").key(restless_key(s) or "") end
+  local old, used, depth, on = {}, {}, 0, false -- (old: the song's plug-ins here in order, { name, id })
+  for g in pairs(own) do used[g] = true end
+  for line in (track_chunk or ""):gmatch("[^\r\n]+") do
+    local s = line:match("^%s*(.-)%s*$")
+    if not on then on, depth = s == "<FXCHAIN", 1
+    else
+      local top = depth == 1
+      if s:sub(1, 1) == "<" then depth = depth + 1 elseif s == ">" then depth = depth - 1 end
+      if depth == 0 then break end
+      local cur = old[#old]
+      if top and s:match("^BYPASS ") then old[#old + 1] = {}
+      elseif top and cur and not cur.name and s:sub(1, 1) == "<" then cur.name = name_of(s)
+      elseif top and cur and s:match("^FXID ") then cur.id = s:match("^FXID (%S+)") end
+    end
+  end
+  local places = {}
+  for _, o in ipairs(old) do if not (o.id and own[o.id]) then places[#places + 1] = o end end
+  for l in block:gmatch("FXID (%S+)") do used[l] = true end -- (a block that came with its id keeps it)
+  local out, k, name, has, put = {}, 0, nil, false, true
+  depth = 0
+  local function id_line()
+    if put or has then return end
+    put = true
+    local o = places[k]
+    local g = o and o.id and o.name == name and not used[o.id] and o.id or reaper.genGuid("")
+    used[g] = true
+    out[#out + 1] = "FXID " .. g
+  end
+  for line in (block .. "\n"):gmatch("([^\n]*)\n") do
+    local s, top = line:match("^%s*(.-)%s*$"), depth == 1
+    if top and (s:match("^BYPASS ") or s == ">") then id_line() end
+    if top and s:match("^WAK ") then id_line() end -- (where REAPER writes it: after the plug-in, before WAK)
+    if top and s:match("^BYPASS ") then k, name, has, put = k + 1, nil, false, false
+    elseif top and s:match("^FXID ") then has = true
+    elseif top and not name and not put and s:sub(1, 1) == "<" then name = name_of(s) end
+    if s:sub(1, 1) == "<" then depth = depth + 1 elseif s == ">" then depth = depth - 1 end
+    out[#out + 1] = line
+  end
+  if out[#out] == "" then out[#out] = nil end
+  return table.concat(out, "\n")
+end
+
 -- The plug-ins a chain uses, as REAPER names them ("VST3: ReaEQ (Cockos)", "JS: utility/volume"). Pure.
 function mirror.fx_names(chain)
   local out = {}
@@ -3045,11 +3096,15 @@ function mirror.apply(proj, ev, media_dir, local_mix, no_standin)
     local _, chunk = reaper.GetTrackStateChunk(tr, "", false)
     local sync = require("sync")
     local block = (ev.state or ""):gsub("\n$", "")
+    local live_ids = ev.track == mirror.MASTER and mirror.live_fx(tr) or {}
+    local own = {}
+    for g in pairs(live_ids) do own[g] = true end
+    for g in select(2, reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:band_local_fx", "", false)):gmatch("({[^}]+})for=") do own[g] = true end
+    block = mirror.with_fxids(chunk, block, own) -- (each plug-in its id: the same plug-in at its place keeps its own, a new one a new one. rt-fxid)
     if ev.track == mirror.MASTER then -- (this machine's ReaNINJAM / SonoBus stay on its master, at the end of the chain)
-      local live = mirror.fx_blocks(chunk, mirror.live_fx(tr))
-      -- (without its id: REAPER gives the incoming plug-ins, which travel without ids, the ids of the old chain by
-      -- position, so the live link's own id would land on the band's first plug-in too; it's found by name anyway)
-      for i = #live, 1, -1 do if live[i]:match("^FXID ") then table.remove(live, i) end end
+      -- (with their own ids: every band plug-in has one now, so none takes theirs by place. They were stripped while the band's came without
+      -- ids, as REAPER handed the live link's id to the band's first plug-in too. Still found by name: live_fx)
+      local live = mirror.fx_blocks(chunk, live_ids)
       if #live > 0 then
         block = block ~= "" and block:gsub("\n>$", "\n" .. table.concat(live, "\n") .. "\n>") or ("<FXCHAIN\n" .. table.concat(live, "\n") .. "\n>")
       end

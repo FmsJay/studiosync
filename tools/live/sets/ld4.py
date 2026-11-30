@@ -14,7 +14,8 @@ Nothing is played or heard: the "hear it" half is tools/ears' (remaining L4), an
   b4  deleting the StudioSync Hop is Stop: the desktop removes its Hop by hand: the record goes, the laptop's hidden track goes, the track's
       band_local_fx no longer names it, the log says so; the owner deleting a try's hidden track ends the desktop's try (rt-borrow 6).
   b5  the band replacing the chain re-adds the Hop: the laptop adds ReaEQ to the borrowed track; once it reaches the desktop the Hop is
-      back in place and the hop not stopped (rt-borrow 7).
+      back in place and the hop not stopped (rt-borrow 7); ReaEQ has an id of its own, not the Hop's old one, and the borrowed plug-in
+      keeps its id (rt-fxid).
   b6  a >48 KB state refused; fallback to the print; installed since: couldn't automate here (said why) (rt-borrow 4, 5, 9).
 """
 import json, time
@@ -312,6 +313,7 @@ def chain_replaced(ctx):
         common(ctx, D, O)
         borrowed(ctx, D, O)
         until(ctx, "the laptop's copy with the plug-in", lambda: (lambda c: c if c and any("vowelmorph" in f["name"].lower() for f in c["fx"]) else None)(chain(ctx, OWNER, "Try")), timeout=90, every=2)
+        pre = chain(ctx, "d", "Try")  # (rt-fxid: the ids before the band's change)
         marks = ctx.log_marks(["d", OWNER])
         added = ctx.do(OWNER, f"local t = LV.track(P, {lua_str(T(ctx, 'Try'))}); local i; LV.block(P, 'Add FX', function() i = reaper.TrackFX_AddByName(t, 'ReaEQ', false, -1) end) return LV.out(i)")
         ctx.note(f"the laptop added ReaEQ at {added}; its chain: {[(f['name'], 'offline' if f['offline'] else 'loaded') for f in (chain(ctx, OWNER, 'Try') or {}).get('fx', [])]}")
@@ -326,6 +328,16 @@ return LV.out({ front = reaper.EnumProjects(-1) == P, play = reaper.GetPlayState
             raise Fail(f"{e}; the desktop's chain: {[f['name'] for f in dc['fx']] if dc else 'no track'}; "
                        f"the laptop's log: {[l[9:170] for l in ctx.log_since(OWNER, marks)][-8:]}; the desktop's log: {[l[9:170] for l in ctx.log_since('d', marks)][-8:]}")
         ctx.note(f"desktop's chain after the band's change: {[f['name'] for f in got['fx']]}")
+        # rt-fxid: mirror writes an FXID for each band plug-in. The song's plug-in at its place keeps its id; ReaEQ has its own, not the Hop's
+        # old one (before rt-fxid, REAPER handed out the old chain's ids by place, so ReaEQ carried the Hop's GUID).
+        ids = [(f["name"], f["guid"]) for f in got["fx"]]
+        ctx.note(f"desktop's ids before: {[(f['name'], f['guid']) for f in pre['fx']] if pre else None}; after: {ids}")
+        old_hop = next((f["guid"] for f in (pre or {}).get("fx", []) if "StudioSync Hop" in f["name"]), None)
+        old_v = next((f["guid"] for f in (pre or {}).get("fx", []) if "vowelmorph" in f["name"].lower()), None)
+        eq = next(f["guid"] for f in got["fx"] if "ReaEQ" in f["name"])
+        ctx.check(old_hop and eq != old_hop, f"ReaEQ carries the Hop's old id {old_hop} (or no Hop before): {ids}")
+        ctx.check(old_v and any("vowelmorph" in f["name"].lower() and f["guid"] == old_v for f in got["fx"]), f"the borrowed plug-in lost its id {old_v}: {ids}")
+        ctx.check(len({g for _, g in ids}) == len(ids), f"two plug-ins share an id: {ids}")
         sleep(5)
         recs = hop_records(ctx)
         ctx.check(any(r.get("borrowed") for r in recs), f"the borrowed hop stopped after the band's chain change: {recs}")

@@ -799,6 +799,7 @@ function E.new(path)
     format_timestr_pos = function(t) return string.format("%.3f", t) end,
     Track_GetPeakInfo = function() return 0 end,
     SetTrackMIDINoteNameEx = function() end,
+    genGuid = function() return guid() end, -- (mirror gives a band plug-in new to its place a new FXID: rt-fxid)
   }
   local calls = F.calls
   local wrapped = {}
