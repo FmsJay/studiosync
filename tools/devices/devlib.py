@@ -54,15 +54,16 @@ _last_make = [0.0]
 GUEST_GAP = 5.5  # (lib/guestweb.lua: one guest link every 5 s, 12 an hour)
 
 
-def make_guest(name, minutes=30, gain=None):
-    """A guest link from the host (guestweb make), its volume set before anyone joins. -> (gid, link)."""
+def make_guest(name, minutes=30, gain=None, public=False):
+    """A guest link from the host (guestweb make; public: a public link, which needs Public links on), its volume set before anyone joins.
+    -> (gid, link)."""
     before = {g["gid"] for g in state().get("guestweb", {}).get("guests", [])}
     g = None
     for _ in range(3):  # (a refusal for the 5 s gap: once seen right at the start of a run, cause unknown; wait and ask again)
         time.sleep(max(0.0, _last_make[0] + GUEST_GAP - time.time()))
         _last_make[0] = time.time()
         sent = time.time()
-        act("guestweb", make={"name": name, "minutes": minutes})
+        act("guestweb", make=dict({"name": name, "minutes": minutes}, **({"public": True} if public else {})))
         try:
             g = wait_for(lambda: next((g for g in state().get("guestweb", {}).get("guests", []) if g["gid"] not in before and g.get("name") == name
                                        and g.get("link")), None) or (_refused(sent) and "refused"), secs=15, what="the guest link")
