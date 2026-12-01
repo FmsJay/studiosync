@@ -7,6 +7,7 @@ package.path = "lib/?.lua;" .. package.path
 local clock, link = 1000, 1.7e9
 local ext, guests_set, public_set, ts_calls = {}, {}, {}, {}
 local TMP = (os.getenv("TEMP") or "/tmp"):gsub("\\", "/")
+local last_pport -- (the public port the extension was last started with)
 local ext_status = { guests = {} }
 reaper = setmetatable({
   time_precise = function() return clock end,
@@ -29,7 +30,7 @@ reaper = setmetatable({
   StudioSync_WebUIGuest = function(gid, code, cs, ss) guests_set[#guests_set + 1] = { gid = gid, code = code, cs = cs, ss = ss }; return 1 end,
   StudioSync_WebUIGuestPublic = function(gid, on) public_set[#public_set + 1] = { gid = gid, on = on }; return 1 end,
   StudioSync_WebUISaveUpload = function() return 0 end,
-  StudioSync_AudienceStart = function() return 1 end,
+  StudioSync_AudienceStart = function(_, _, _, pport) last_pport = pport; return 1 end,
   StudioSync_AudienceLink = function() return 1 end,
   StudioSync_AudienceInfo = function() return 1 end,
   StudioSync_AudienceStatus = function() return "{}" end,
@@ -127,7 +128,12 @@ said = au.action("P", cfg, b, { public = { on = false } })
 local ended = {}
 for i = n0 + 1, #guests_set do if guests_set[i].code == "" then ended[guests_set[i].gid] = true end end
 assert(ended[g1.gid] and not ended[g2.gid], "the owner turns Public links off: the public guest ended at once (extension told), the tailnet one kept")
-assert(said:find("1 public guest ended") and ts_calls[#ts_calls] == au.funnel_args(false), "said so; Funnel closed: " .. said)
+assert(said:find("1 public guest ended") and ts_calls[#ts_calls] ~= au.funnel_args(false) and last_pport == au.PUBLIC_PORT,
+  "said so; Funnel and the public port kept a moment, so a reconnecting page is refused and ends (rt-l7fix): " .. said)
+toff = toff + au.CLOSE_AFTER
+clock = clock + au.CLOSE_AFTER
+au.tick("P", cfg, b, publish, clock)
+assert(ts_calls[#ts_calls] == au.funnel_args(false) and last_pport == 0, "then Funnel closed and the port shut (the tick's deferred step)")
 kept = reaper.GetExtState(band.SECTION, gw.KEY)
 assert(not kept:find(g1.gid) and kept:find(g2.gid), "the list: the public guest gone, the tailnet one there")
 -- its hours run out

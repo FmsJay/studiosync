@@ -3027,6 +3027,8 @@ static std::string g_status;
 static std::atomic<long long> g_hook_pre{ 0 }, g_hook_post{ 0 };
 static std::atomic<int> g_hook_in_set{ 0 }, g_hook_out_set{ 0 }, g_hook_ins{ 0 }, g_hook_outs{ 0 };
 static std::atomic<int> g_out_first{ 0 }; // (the output pair REAPER's master plays out of: StudioSync_LiveAudioOutPair, lib/liveaudio.lua. rt-p11)
+static double (*g_play_pos2)(ReaProject *) = nullptr; // (GetPlayPosition2Ex, GetPlayStateEx: the block's play position for the guests' mix. rt-l7fix)
+static int (*g_play_state)(ReaProject *) = nullptr;
 static void on_audio(bool isPost, int len, double srate, audio_hook_register_t *reg)
 {
   if (!isPost) { // (before REAPER's processing: the hardware inputs as they came in)
@@ -3036,6 +3038,7 @@ static void on_audio(bool isPost, int len, double srate, audio_hook_register_t *
     g_hook_ins.store(nin, std::memory_order_relaxed);
     g_hook_pre.fetch_add(1, std::memory_order_relaxed);
     rt_capture(g_rt, in, nin, len, srate);
+    if (g_play_pos2 && g_play_state) webui_guest_pre(g_play_pos2(nullptr), (g_play_state(nullptr) & 1) != 0); // (the block about to be processed: rt-l7fix)
   } else { // (after: added to what REAPER is about to play out of the first output pair)
     double *out[2] = { nullptr, nullptr };
     g_hook_out_set.store(reg->output_nch, std::memory_order_relaxed);
@@ -3119,6 +3122,8 @@ void rtaudio_shutdown()
 void rtaudio_register(reaper_plugin_info_t *rec)
 {
   g_reg_hook = (int (*)(bool, audio_hook_register_t *))rec->GetFunc("Audio_RegHardwareHook");
+  *(void **)&g_play_pos2 = rec->GetFunc("GetPlayPosition2Ex");
+  *(void **)&g_play_state = rec->GetFunc("GetPlayStateEx");
   if (!g_rt) g_rt = rt_new();
   rt_talk_add = webui_guest_talk; // (rt-browserjoin)
   static const struct { const char *name; void *fn, *va; const char *def; } fns[] = {

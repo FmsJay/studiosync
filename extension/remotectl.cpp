@@ -41,7 +41,7 @@ std::set<int> g_keys;       // held down by the controller (scan code | 0x100 fo
 // (main thread only: the timer and the hook)
 HHOOK g_hook = nullptr;
 double g_grace_until = 0, g_local_px = 0, g_seen_grant = -1, g_fx_look = 0;
-bool g_local_click = false, g_have_last = false;
+bool g_local_click = false, g_have_last = false, g_raise = false;
 POINT g_last = {};
 HWND g_fx_win = nullptr;
 
@@ -138,6 +138,23 @@ LRESULT CALLBACK mouse_ll(int code, WPARAM wp, LPARAM lp)
   return CallNextHookEx(nullptr, code, wp, lp);
 }
 
+// Control just granted: the shared window brought in front, so the controller's first click counts instead of only bringing REAPER forward
+// (rt-l6: s3's and s5's first clicks did nothing). Windows lets a background process take the foreground only in some cases; attached to
+// the foreground window's input meanwhile, it may (the usual way round the foreground lock; no input is injected: from this thread that
+// would wait on our own mouse hook). Where Windows still refuses, it flashes REAPER's taskbar button and the first click raises it, as before.
+void bring_forward(HWND win)
+{
+  win = win ? GetAncestor(win, GA_ROOT) : nullptr;
+  const HWND fg = GetForegroundWindow();
+  if (!win || fg == win) return;
+  if (IsIconic(win)) ShowWindow(win, SW_RESTORE);
+  const DWORD me = GetCurrentThreadId(), them = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+  const bool att = them && them != me && AttachThreadInput(me, them, TRUE);
+  BringWindowToTop(win);
+  SetForegroundWindow(win);
+  if (att) AttachThreadInput(me, them, FALSE);
+}
+
 HWND find_fx_window(const std::string &guid, int fxi, double now)
 {
   if (g_fx_win && IsWindow(g_fx_win)) return g_fx_win;
@@ -207,7 +224,10 @@ void on_timer()
     g_seen_grant = grant_at;
     g_grace_until = grant_at + RcPolicy::GRACE;
     g_local_px = 0; g_local_click = false; g_have_last = false;
+    g_raise = on;
   }
+  if (!on) g_raise = false;
+  else if (g_raise && win) { g_raise = false; bring_forward(win); } // (once per Allow; tried again each tick until the window is found)
 #endif
   bool ended;
   {

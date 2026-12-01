@@ -26,6 +26,8 @@ guestweb.READ_FOR = 120             -- seconds the play readings go on after a g
 guestweb.KEY = "browser guests"     -- ExtState: the guests (never their codes)
 guestweb.PORT = 8443                -- the secure link's port (lib/phonerec.lua HTTPS_PORT)
 guestweb.PUBLIC_SESSION = 2 * 3600  -- a public guest's session at most, and never past Public links going off (rt-guestnet, James 2026-11-27)
+guestweb.LEAD_MAX = 0.5             -- seconds: a hook block further ahead of the audible position than this is a seek or a loop, not the device
+guestweb.LEADS = 21                 -- leads kept (one per status read while playing: about 10 s), their median the page's outlat
 
 -- ---- pure -------------------------------------------------------------------------------------------------------------------------------
 -- The guest link: this computer's MagicDNS name on the secure port. nil from a bad name or code.
@@ -37,6 +39,25 @@ function guestweb.link(name, code, port)
 end
 local function hex(v, lo, hi) return type(v) == "string" and #v >= lo and #v <= hi and v:match("^%x+$") ~= nil end
 local function num(v, lo, hi) v = tonumber(v); return v and v == v and v >= lo and v <= hi and v or nil end
+-- How far the audio hook's block runs ahead of the audible position, in seconds: blk is StudioSync_WebUIStatus's "gblock" (the session mix's
+-- newest block: its link-clock stamp t and GetPlayPosition2Ex pos, read before REAPER processed it), and t, pos, rate a play reading taken
+-- just after (pos: GetPlayPositionEx, what the play readings that place a take hold). nil: not playing, stale, or a jump between them. Pure.
+-- (rt-l7: on the desktop's ASIO the hook ran ~40 ms ahead while GetOutputLatency said 14.5 ms, so takes landed 25-27 ms early. rt-l7fix)
+function guestweb.lead_of(blk, t, pos, rate)
+  if type(blk) ~= "table" or blk.play ~= true then return nil end
+  local bt, bp, r = tonumber(blk.t), tonumber(blk.pos), tonumber(rate)
+  if not (bt and bp and r and r > 0 and tonumber(t) and tonumber(pos)) or math.abs(t - bt) > guestweb.LEAD_MAX then return nil end
+  local lead = (bp + (t - bt) * r - pos) / r
+  if lead >= 0 and lead <= guestweb.LEAD_MAX then return lead end
+end
+-- The page's outlat (added to the stamp of the block a guest heard, so the take lands at that block's play position): the leads' median
+-- (one late reading moves nothing), or REAPER's output latency until three were measured. Pure.
+function guestweb.outlat(leads, fallback)
+  if #leads < 3 then return fallback end
+  local s = { table.unpack(leads) }
+  table.sort(s)
+  return s[(#s + 1) // 2]
+end
 -- A host page's action -> { make = { name, minutes }, kick = gid, gain = { gid, v } }, checked. Pure.
 function guestweb.parse_host(a)
   if type(a) ~= "table" then return nil end
@@ -90,8 +111,8 @@ end
 
 -- ---- REAPER -----------------------------------------------------------------------------------------------------------------------------
 function guestweb.available() return reaper.StudioSync_WebUIGuest ~= nil and reaper.StudioSync_WebUISaveUpload ~= nil and reaper.StudioSync_DirectNow ~= nil end
-local S = { stamps = {}, readings = {}, said = {}, take_at = {}, links = {}, done = {} }
-function guestweb.reset() S = { stamps = {}, readings = {}, said = {}, take_at = {}, links = {}, done = {} } end -- (tests)
+local S = { stamps = {}, readings = {}, said = {}, take_at = {}, links = {}, done = {}, leads = {} }
+function guestweb.reset() S = { stamps = {}, readings = {}, said = {}, take_at = {}, links = {}, done = {}, leads = {} } end -- (tests)
 local function list() return guestweb.alive(band.ext_json(band.SECTION, guestweb.KEY), os.time(), nil) end
 local function save(l) band.set_ext_json(band.SECTION, guestweb.KEY, l, true) end
 local function find(gid) for _, g in ipairs(list()) do if g.gid == gid then return g end end end
@@ -228,6 +249,7 @@ function guestweb.tick(proj, cfg, b, publish, now)
     S.st_at = now
     local st = require("webui").status()
     S.st = type(st.guests) == "table" and st.guests or {}
+    S.blk = st.gblock -- (the hook's newest block: its lead, below)
     local keep = guestweb.alive(band.ext_json(band.SECTION, guestweb.KEY), os.time(), S.st)
     if #keep ~= #(band.ext_json(band.SECTION, guestweb.KEY) or {}) then
       local on = {}
@@ -247,11 +269,14 @@ function guestweb.tick(proj, cfg, b, publish, now)
     local phonerec = require("phonerec")
     if S.proj ~= proj then S.proj, S.readings = proj, {} end
     phonerec.add_reading(S.readings, t, pos, rate, ps & 1 == 1)
+    local lead = ps & 1 == 1 and guestweb.lead_of(S.blk, t, pos, rate)
+    S.blk = nil -- (each block once)
+    if lead then S.leads[#S.leads + 1] = lead; if #S.leads > guestweb.LEADS then table.remove(S.leads, 1) end end
     if #S.readings > 2000 and S.readings[1].t < t - phonerec.KEEP then phonerec.prune(S.readings, t, phonerec.KEEP) end
   end
   if now - (S.pub_at or -math.huge) < guestweb.PUBLISH_EVERY then return end
   S.pub_at = now
-  local outlat = reaper.GetOutputLatency and reaper.GetOutputLatency() or 0
+  local outlat = guestweb.outlat(S.leads, reaper.GetOutputLatency and reaper.GetOutputLatency() or 0)
   local _, srate = reaper.GetAudioDeviceInfo("SRATE")
   local host = {}
   for _, g in ipairs(l) do

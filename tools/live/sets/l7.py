@@ -223,7 +223,7 @@ def desk_guest(ctx, public):
                     end = "session has ended" in (pg.text_content("#msg") or "")
                     time.sleep(0.25)
                 extra.update(ended_in_s=round(time.time() - t1, 2) if end else None, page_conn=pg.text_content("#conn"), page_msg=pg.text_content("#msg"),
-                             guest_gone=D.guest_row(gid) is None, funnel_gone=not funnel_10000())
+                             guest_gone=D.guest_row(gid) is None, funnel_gone=funnel_gone())
             dump = pg.evaluate("window.__l7.dump()")
         finally:
             b.close()
@@ -275,6 +275,16 @@ def funnel_10000():
     import subprocess
     r = subprocess.run(["tailscale", "funnel", "status"], capture_output=True, text=True, timeout=20)
     return ":10000" in r.stdout
+
+
+def funnel_gone(timeout=20):
+    """Funnel :10000 closed within timeout s: Public links off closes it audience.CLOSE_AFTER (5) s after ending the guests (rt-l7fix)."""
+    t = time.time()
+    while time.time() - t < timeout:
+        if not funnel_10000():
+            return True
+        time.sleep(1)
+    return False
 
 
 def code_on_8443(link):
@@ -398,7 +408,7 @@ def public_guest(ctx):
         step("public off", lambda: public_off(ctx))
         res["public_off_s"] = round(time.time() - t_pub_off, 2)
         res["guest_gone"] = D.guest_row(gid) is None
-        res["funnel_gone"] = not funnel_10000()
+        res["funnel_gone"] = funnel_gone()
         time.sleep(5)  # (the page's own end, before it's read)
     left = OFF_S - (time.time() - t_off)
     ctx.note(f"waiting {max(0, round(left))} s for the phone to come back")

@@ -184,8 +184,12 @@ clock = clock + 2
 au.tick("P", cfg, b, publish, clock)
 local revoked_pub = false
 for i = before + 1, #links_set do if links_set[i].id == LP.id and links_set[i].code == "" then revoked_pub = true end end
-assert(not au.public_on() and #ts_calls == ts_before + 1 and ts_calls[#ts_calls] == au.funnel_args(false), "run out: Funnel turned off")
-assert(revoked_pub and not pub.audience.public and starts[#starts].pport == 0, "the public link revoked, the public port shut")
+assert(not au.public_on() and #ts_calls == ts_before and starts[#starts].pport == au.PUBLIC_PORT, "run out: off, Funnel and the port kept a moment (rt-l7fix)")
+assert(revoked_pub and not pub.audience.public, "the public link revoked at once")
+toff = toff + au.CLOSE_AFTER
+clock = clock + au.CLOSE_AFTER
+au.tick("P", cfg, b, publish, clock)
+assert(#ts_calls == ts_before + 1 and ts_calls[#ts_calls] == au.funnel_args(false) and starts[#starts].pport == 0, "then Funnel turned off and the public port shut")
 assert(#pub.audience.links == 1 and not pub.audience.links[1].pub, "the tailnet link stays")
 local saw_off = false
 for _, s in ipairs(logged) do if s:find("ran out") then saw_off = true end end
@@ -201,7 +205,17 @@ assert(au.action("P", cfg, b, { public = { on = false } }):find("only the studio
 role = "owner"
 said = au.action("P", cfg, b, { public = { on = false } })
 assert(said:find("off; every public link revoked") and not au.public_on() and links_set[#links_set].id == LP2.id and links_set[#links_set].code == "" and
-  ts_calls[#ts_calls] == au.funnel_args(false), "the owner turns it off: Funnel closed, public links revoked")
+  ts_calls[#ts_calls] ~= au.funnel_args(false), "the owner turns it off: public links revoked at once, Funnel not yet")
+-- on again within CLOSE_AFTER: the pending close is dropped, Funnel stays
+au.action("P", cfg, b, { public = { on = true, sure = true } })
+toff = toff + au.CLOSE_AFTER
+assert(not au.close_due() and ts_calls[#ts_calls] == au.funnel_args(true), "on again before the close: Funnel isn't closed under it")
+said = au.action("P", cfg, b, { public = { on = false } })
+toff = toff + au.CLOSE_AFTER - 1
+assert(not au.close_due(), "not before CLOSE_AFTER")
+toff = toff + 1
+assert(au.close_due() and ts_calls[#ts_calls] == au.funnel_args(false) and starts[#starts].pport == 0 and not au.close_due(),
+  "then Funnel closed and the port shut, once")
 
 -- ---- wiring and pages ----
 package.loaded.webui = nil

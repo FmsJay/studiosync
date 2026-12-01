@@ -70,6 +70,10 @@ int webui_guest_gain(const char *gid, double gain); // the guest's level in what
 // to out. And from rt_capture through rt_talk_add (extension/rtaudio.h): the guests heard in the last block, added to the Talk sent.
 void webui_guest_audio(double *const *out, int nout, int len, double srate);
 void webui_guest_talk(float *const *ch, int nch, int len);
+// The audio thread, the hook's pre call: the play position of the block about to be processed (GetPlayPosition2Ex) and whether it plays.
+// webui_guest_audio keeps it with that block's stamp, and StudioSync_WebUIStatus says it ("gblock": t, pos, play), so lib/guestweb.lua can
+// tell the page how far the hook's block runs ahead of the audible position (its outlat). rt-l7fix
+void webui_guest_pre(double pos, bool playing);
 struct WebGuest {
   std::string code, session; // (code "" once redeemed: single use)
   double code_until = 0, until = 0;

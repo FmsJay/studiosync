@@ -847,7 +847,9 @@ std::atomic<double> g_gmix_sr{ 0 };
 std::atomic<unsigned> g_gstamp_seq{ 0 };
 std::atomic<unsigned long long> g_gstamp_w{ 0 };
 std::atomic<double> g_gstamp_t{ 0 };
-const int GUEST_LIVE = 4;              // guests live at once (lib/guestweb.lua MAX: 4 at a time; it was 2 while they couldn't hear each other)
+std::atomic<double> g_gstamp_pos{ 0 }, g_gpre_pos{ 0 }; // (the stamped block's play position; the pre call's, for the next stamp. rt-l7fix)
+std::atomic<bool> g_gstamp_play{ false }, g_gpre_play{ false };
+const int GUEST_LIVE = 4;             // guests live at once (lib/guestweb.lua MAX: 4 at a time; it was 2 while they couldn't hear each other)
 const unsigned long long GUP_N = 1ull << 16; // frames of a guest's sound waiting: 1.36 s at 48 kHz
 const double GUP_TARGET = 0.06, GUP_MAX = 0.8, GUP_HOLD_MAX = 1, GUP_GROW = 0.02, GUP_SHRINK = 0.01, GUP_NEED = 60, GUP_NEED_MAX = 960, GUP_OVER = 0.15; // s
 const size_t WS_MAX = 65536;           // bytes in one frame from a guest (a 10 ms message is ~1 KB)
@@ -1356,6 +1358,8 @@ void webui_guest_audio(double *const *out, int nout, int len, double srate)
   std::atomic_thread_fence(std::memory_order_release);
   g_gstamp_w.store(w, std::memory_order_relaxed);
   g_gstamp_t.store(direct_now(), std::memory_order_relaxed);
+  g_gstamp_pos.store(g_gpre_pos.load(std::memory_order_relaxed), std::memory_order_relaxed);
+  g_gstamp_play.store(g_gpre_play.load(std::memory_order_relaxed), std::memory_order_relaxed);
   g_gstamp_seq.store(q + 2, std::memory_order_release);
   double *L = out[0], *R = nout > 1 && out[1] ? out[1] : nullptr;
   const unsigned long long w0 = w;
@@ -1379,6 +1383,11 @@ void webui_guest_audio(double *const *out, int nout, int len, double srate)
     }
   }
   listen();
+}
+void webui_guest_pre(double pos, bool playing)
+{
+  g_gpre_pos.store(pos, std::memory_order_relaxed);
+  g_gpre_play.store(playing, std::memory_order_relaxed);
 }
 void webui_guest_talk(float *const *ch, int nch, int len)
 {
@@ -1463,6 +1472,19 @@ const char *webui_status()
   o += ",\"token\":";
   json_str(o, g_token);
   o += ",\"clients\":" + std::to_string(g_clients) + ",\"served\":" + std::to_string(g_served) + ",\"refused\":" + std::to_string(g_refused);
+  { // (the session mix's newest block: its link-clock stamp and play position, read before REAPER processed it. lib/guestweb.lua, rt-l7fix)
+    double t = 0, pos = 0;
+    bool play = false;
+    for (int i = 0; i < 100; ++i) {
+      const unsigned q = g_gstamp_seq.load(std::memory_order_acquire);
+      t = g_gstamp_t.load(std::memory_order_relaxed); pos = g_gstamp_pos.load(std::memory_order_relaxed); play = g_gstamp_play.load(std::memory_order_relaxed);
+      std::atomic_thread_fence(std::memory_order_acquire);
+      if (!(q & 1) && q == g_gstamp_seq.load(std::memory_order_relaxed)) break;
+      t = 0;
+    }
+    char b[128];
+    if (t > 0) { snprintf(b, sizeof(b), ",\"gblock\":{\"t\":%.6f,\"pos\":%.6f,\"play\":%s}", t, pos, play ? "true" : "false"); o += b; }
+  }
   // (browser guests: redeemed, live on the socket, their peak since the last ask, underruns and drops. rt-browserjoin)
   o += ",\"guests\":{";
   bool first = true;

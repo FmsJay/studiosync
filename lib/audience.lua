@@ -22,6 +22,10 @@ audience.FUNNEL_PORT = 10000               -- Funnel's https port (Funnel takes 
 audience.PUBLIC_HOURS = 6                  -- the public switch turns itself off after this
 audience.TAILNET_PORT = 8443               -- the secure phone link's port (lib/phonerec.lua HTTPS_PORT)
 audience.KEY, audience.PUB_KEY = "audience links", "audience public"
+-- (Public links off: Funnel and the public port stay up this many seconds after every public guest was ended, so a page that was
+-- reconnecting just then is refused, 403, and says "ended" instead of reconnecting for ever. Kept in ExtState, so a REAPER that quits
+-- meanwhile closes Funnel at its next start. rt-l7 finding 3, rt-l7fix)
+audience.CLOSE_AFTER, audience.CLOSING_KEY = 5, "audience public closing"
 -- (one switch, "Public links", for public listening links and public guest links: rt-guestnet, James 2026-11-27)
 audience.WARNING = "Public links put a port of this computer on the open internet through Tailscale Funnel. Anyone with a public listening " ..
   "link hears the session live (everything this computer hears, bandmates included) and the project's latest mix, and sees the project's name. " ..
@@ -146,8 +150,9 @@ local function status()
   local ok, st = pcall(band.json_decode, reaper.StudioSync_AudienceStatus())
   return ok and type(st) == "table" and st or {}
 end
+local function closing() return tonumber(reaper.GetExtState(band.SECTION, audience.CLOSING_KEY)) end
 local function start()
-  local pub = audience.public_on()
+  local pub = audience.public_on() or closing() -- (closing: the port stays up until Funnel goes, every public guest already ended)
   return reaper.StudioSync_AudienceStart(require("webui").folder(), math.floor(setting("cap", audience.CAP, 1, audience.CAP_MAX)),
     math.floor(setting("kbps", audience.KBPS, 32, 256)), pub and audience.PUBLIC_PORT or 0)
 end
@@ -199,6 +204,7 @@ function audience.set_public(cfg, on, sure)
     if not audience.available() then return nil, "this computer's StudioSync extension is older: update it first" end
     if not services.tailscale_exe() then return nil, "Tailscale isn't installed on this computer" end
     band.set_ext_json(band.SECTION, audience.PUB_KEY, { ["until"] = os.time() + audience.PUBLIC_HOURS * 3600, by = cfg.user }, true)
+    reaper.DeleteExtState(band.SECTION, audience.CLOSING_KEY, true) -- (on again before the last off closed Funnel: it stays)
     if start() ~= 1 then
       reaper.DeleteExtState(band.SECTION, audience.PUB_KEY, true); start()
       return nil, "the public port (127.0.0.1:" .. audience.PUBLIC_PORT .. ") couldn't be opened: " .. tostring(status().public_error)
@@ -213,16 +219,27 @@ function audience.set_public(cfg, on, sure)
   end
   return audience.public_off("off")
 end
--- Public links off (anyone's turning off is safe: the owner's switch, or its time run out): Funnel closed, the port shut, every public
--- listening link revoked and every public guest ended (lib/guestweb.lua; the extension ends them too as the port shuts). -> words.
+-- Public links off (anyone's turning off is safe: the owner's switch, or its time run out): every public listening link revoked and every
+-- public guest ended (lib/guestweb.lua) at once; Funnel closed and the port shut CLOSE_AFTER s later (audience.close_due, from the tick),
+-- after each live page was told. -> words.
 function audience.public_off(why)
   -- (public guests first: each live page is told its session ended before Funnel cuts the connection, so it doesn't keep reconnecting)
   local ok, n = pcall(function() return require("guestweb").end_public("ended (Public links " .. why .. ")") end)
-  require("services").ts_exec(audience.funnel_args(false), 10000)
+  reaper.SetExtState(band.SECTION, audience.CLOSING_KEY, tostring(os.time() + audience.CLOSE_AFTER), true)
   reaper.DeleteExtState(band.SECTION, audience.PUB_KEY, true)
   for _, k in ipairs(list()) do if k.pub then audience.revoke(k.id, "revoked (Public links " .. why .. ")") end end
   if audience.available() then start() end
   return "Public links are " .. why .. "; every public link revoked" .. (ok and (tonumber(n) or 0) > 0 and ", " .. n .. " public guest" .. (n == 1 and "" or "s") .. " ended" or "")
+end
+
+-- The deferred half of Public links off, once its time has come: Funnel closed, then the public port shut. -> true when it closed.
+function audience.close_due()
+  local at = closing()
+  if not at or os.time() < at then return false end
+  require("services").ts_exec(audience.funnel_args(false), 10000)
+  reaper.DeleteExtState(band.SECTION, audience.CLOSING_KEY, true)
+  if audience.available() then start() end
+  return true
 end
 
 function audience.action(proj, cfg, b, a)
@@ -265,6 +282,7 @@ function audience.tick(proj, cfg, b, publish, now)
   if not audience.available() then return end
   if now - (S.at or -math.huge) < 1 then return end
   S.at = now
+  audience.close_due()
   local pub = audience.public_on()
   local raw = band.ext_json(band.SECTION, audience.PUB_KEY)
   if not pub and raw ~= nil then band.log(audience.public_off("off: its " .. audience.PUBLIC_HOURS .. " hours ran out")) end

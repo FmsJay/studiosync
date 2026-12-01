@@ -1292,9 +1292,13 @@ static int show(int mode)
     R.DockWindowAddEx(w.h, w.title.c_str(), w.ident.c_str(), true); // (REAPER remembers the docker and the place by IDENT, in reaper.ini)
     R.DockWindowActivate(w.h);
   } else {
-    const dock_rect r = want_rect(w, DOCK_WIN_FULL);
+    // (the strip opens as the strip, frameless at its own place and size, while its page loads: it showed full size for 1.5 s first, rt-l8 ui4.
+    // Its mode is the strip's already, so nothing keeps that small rect as the full window's; on_ask applies the pending strip as before. rt-l7fix)
+    const bool as_strip = w.pending == DOCK_WIN_STRIP;
+    if (as_strip) { w.mode = DOCK_WIN_STRIP; dock_win_frame(w.h, false); dock_win_owner(w.h, R.GetMainHwnd(), true); }
+    const dock_rect r = want_rect(w, as_strip ? DOCK_WIN_STRIP : DOCK_WIN_FULL);
     SetWindowPos(w.h, nullptr, r.l, r.t, r.r - r.l, r.b - r.t, SWP_NOZORDER | SWP_NOACTIVATE);
-    ShowWindow(w.h, SW_SHOW);
+    ShowWindow(w.h, as_strip ? SW_SHOWNA : SW_SHOW); // (the strip doesn't take the focus)
   }
   return 1;
 }

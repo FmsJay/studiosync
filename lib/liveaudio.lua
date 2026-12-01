@@ -787,6 +787,66 @@ local function tell_out_pair(proj)
   local first = liveaudio.out_pair(dsts)
   if first ~= S.out_pair then S.out_pair = first; reaper.StudioSync_LiveAudioOutPair(first) end
 end
+-- ---- The audio watchdog (rt-l7fix) -------------------------------------------------------------------------------------------------------
+-- An RTX 4080 driver fault burst on the desktop froze REAPER's ASIO callbacks three times on 11-30 while Audio_IsRunning still said 1
+-- (docs/rt/rt-l5.md "Cause", rt-l7 finding 5): every live-audio listener heard nothing until someone ran Audio_Quit + Audio_Init by hand.
+-- STILL s without a callback while REAPER says its audio runs: reset the device; at most once every GAP s; a reset after which the
+-- callbacks still don't come within STILL s failed, and FAILS of those within SPAN s stop it trying (Health says so).
+liveaudio.WD = { STILL = 3, GAP = 60, FAILS = 3, SPAN = 600 }
+-- mem: kept between calls ({} at first). cb: StudioSync_LiveAudioStatus "callbacks" (nil: live audio isn't running); running: Audio_IsRunning()
+-- is 1; busy: REAPER is rendering, or has no audio device. -> "reset" (Audio_Quit + Audio_Init now), "back" (the callbacks came again after
+-- a reset, or after it gave up), "gave up", or nil. mem.gave_up: when it stopped trying (until the callbacks come again). Pure.
+function liveaudio.watchdog(mem, now, cb, running, busy)
+  local W = liveaudio.WD
+  mem.fails = mem.fails or {}
+  if cb == nil or not running or busy then mem.cb, mem.at, mem.reset_at = nil, nil, nil; return nil end
+  if cb ~= mem.cb or not mem.at then
+    local first = mem.at == nil
+    mem.cb, mem.at = cb, now
+    if not first and (mem.reset_at or mem.gave_up) then mem.reset_at, mem.gave_up = nil, nil; return "back" end
+    return nil
+  end
+  if now - mem.at < W.STILL then return nil end
+  if mem.reset_at then mem.fails[#mem.fails + 1] = now; mem.reset_at = nil end -- (reset, and still nothing)
+  while mem.fails[1] and mem.fails[1] < now - W.SPAN do table.remove(mem.fails, 1) end
+  if mem.gave_up then return nil end
+  if #mem.fails >= W.FAILS then mem.gave_up = now; return "gave up" end
+  if mem.last and now - mem.last < W.GAP then return nil end
+  mem.last, mem.reset_at, mem.at = now, now, now
+  return "reset"
+end
+-- Each live-audio tick: the watchdog's decision acted on, in plain words in the log and on Health (S.wd_said). st: liveaudio.status().
+function liveaudio.watch(st, now)
+  S.wd = S.wd or {}
+  local dev = false
+  for _, k in ipairs({ "IDENT_OUT", "IDENT_IN" }) do
+    local ok, id = reaper.GetAudioDeviceInfo(k)
+    if ok and id ~= "" then dev = true end
+  end
+  local busy = reaper.EnumProjects(0x40000000) ~= nil or not dev -- (0x40000000: the project being rendered, if any)
+  local d = liveaudio.watchdog(S.wd, now, st.running and tonumber(st.callbacks) or nil, reaper.Audio_IsRunning() == 1, busy)
+  local at = os.date("%H:%M")
+  if d == "reset" then
+    reaper.Audio_Quit()
+    reaper.Audio_Init()
+    S.wd_said = { at = os.time(), text = "REAPER's audio froze at " .. at .. " (its device stopped calling back though REAPER said it was running), so StudioSync reset the audio device" }
+    band.log(S.wd_said.text .. ": live audio was silent for everyone meanwhile")
+  elseif d == "back" then
+    S.wd_said = { at = os.time(), text = (S.wd_said and S.wd_said.text or "REAPER's audio froze") .. "; it came back at " .. at }
+    band.log("REAPER's audio is running again (" .. at .. ")")
+  elseif d == "gave up" then
+    S.wd_said = { at = os.time(), gave_up = true, text = "REAPER's audio froze and " .. liveaudio.WD.FAILS .. " resets in " .. (liveaudio.WD.SPAN // 60) ..
+      " minutes didn't bring it back, so StudioSync stopped trying: in REAPER, Options > Preferences > Audio > Device, press Apply (or restart REAPER)" }
+    band.log(S.wd_said.text)
+  end
+end
+-- What Health adds about the watchdog: the last reset for ten minutes, or that it gave up (until the audio comes back). -> text, gave_up
+local function watch_words()
+  local w = S.wd_said
+  if not w then return nil end
+  if w.gave_up and S.wd and S.wd.gave_up then return w.text, true end
+  if os.time() - w.at < liveaudio.WD.SPAN and not w.gave_up then return w.text, false end
+end
 function liveaudio.tick(cfg, b, proj)
   local now = reaper.time_precise()
   if now - S.at < liveaudio.EVERY then return end
@@ -824,6 +884,10 @@ function liveaudio.tick(cfg, b, proj)
     pcall(nat.peers, nil) -- (and the links without Tailscale: nothing carries them yet but live audio)
     S.json, S.src, S.sending, S.hub, S.hub_asked = nil, nil, nil, nil, nil
     return
+  end
+  if reaper.Audio_Quit and reaper.Audio_IsRunning then
+    local wok, werr = pcall(liveaudio.watch, st, now) -- (REAPER's audio frozen though it says it runs: reset it. rt-l7fix)
+    if not wok and not S.wd_err then S.wd_err = true; band.log("live audio: the audio watchdog failed: " .. tostring(werr)) end -- (once)
   end
   S.b = b -- (the tab's song and room: Chat > Call reads the bandmates' statuses with it)
   local list, dev_of, users = direct.peers(cfg, b and b.song, b and b.room)
@@ -1052,6 +1116,8 @@ function liveaudio.health_row(cfg, b)
     for _, x in ipairs(ok and type(sts) == "table" and sts or {}) do if type(x) == "table" and x.user then theirs[x.user] = x.la end end
   end
   local ok, text = liveaudio.health_text(st, liveaudio.names(), theirs, liveaudio.me(), S.src, S.sending, S.hub)
+  local wd, gave_up = watch_words() -- (the audio watchdog: rt-l7fix)
+  if wd then text = text .. " " .. wd .. "."; if gave_up then ok = false end end
   return { "live audio", ok, "yellow", text, text }
 end
 

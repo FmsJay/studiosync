@@ -339,6 +339,7 @@ static void guest_live_tests(int link, const std::string &th, const std::string 
   for (int b = 0; b < 40; ++b) {
     for (int k = 0; k < 240; ++k, ++n) { L[k] = 0.5 * sin(2 * 3.141592653589793 * 1000.0 * (double)n / 48000.0); R[k] = L[k]; }
     double *out[2] = { L.data(), R.data() };
+    webui_guest_pre(12.5 + b * 0.005, true); // (the hook's pre call: this block's play position. rt-l7fix)
     webui_guest_audio(out, 2, 240, 48000.0);
     std::vector<float> t0(240, 0.f), t1(240, 0.f);
     float *talk[2] = { t0.data(), t1.data() };
@@ -368,6 +369,8 @@ static void guest_live_tests(int link, const std::string &th, const std::string 
   CHECK(stamped, "down: [SG1][rate 48000][the link clock of its first sample] then 16-bit stereo");
   CHECK(tone, "the session mix as it was before the guest went in (nobody hears themselves back)");
   CHECK(std::string(webui_status()).find("\"live\":true") != std::string::npos, "status: live, with their level");
+  CHECK(std::string(webui_status()).find("\"gblock\":{\"t\":") != std::string::npos && std::string(webui_status()).find("\"pos\":12.695000,\"play\":true}") != std::string::npos,
+        "status: the newest block's stamp and the play position its pre call read (rt-l7fix)");
   webui_guest_gain(gid.c_str(), 0.0);
   sleep_ms(150);
   for (int i = 0; i < 30; ++i) ws_put(ws, 2, up10);
