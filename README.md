@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: a fader moved at one place moves at the other, a collaborator's cursor runs along the tracks, two takes land in everyone's project, and a note and a circle mark a bar" width="100%"></picture>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: four people edit one project at once, each cursor showing its person's picture. A clip one of them drags glides along on all four screens. Then someone shares a mix, and a collaborator's faders move to it" width="100%"></picture>
 </p>
 
 ## Install
@@ -102,7 +102,7 @@ Use an email address you'll keep. We'll write to you there once licences start.
 
 For songs, beats, podcasts, sound for film and games, or anything else you make in REAPER.
 
-<img src="docs/images/hero.png" alt="REAPER with a song's tracks on the left and StudioSync beside them on the right, open on the chat. A collaborator's cursor, note and drawing show on the tracks" width="100%">
+<img src="docs/images/hero.png" alt="REAPER with a song's tracks on the left, where four people work at once, each cursor showing its person's picture. StudioSync sits beside them on the right, open on the mixer" width="100%">
 
 ### One project on every computer
 
@@ -117,6 +117,14 @@ Tracks, takes, MIDI, plug-ins and faders stay the same for everyone, in the REAP
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-play-together.png"><img src="docs/images/block-play-together-light.png" alt="The Play together page: four people, all ready, above the Play, Record together and Stop buttons" width="470" align="right"></picture>
 
 Hear each other's playing and voices live, without another call app. Before a take, everyone sees who's ready and who still has to arm a track. Turn on **Keep what I play**, and one press saves the last few minutes, even if nobody was recording.
+
+<br clear="all">
+
+### Your mix, or everyone's
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-my-mix.png"><img src="docs/images/block-my-mix-light.png" alt="Two mixers for the same project: Mara has the vocal up and the drums down, Theo has the drums up and the vocal down, both on My mix" width="470" align="right"></picture>
+
+Turn the drums down in your headphones without touching anyone else's. On **My mix**, your faders, mutes and solos stay with you. Share your mix to let everyone try it, or switch to **Studio mix** and work on one mix together.
 
 <br clear="all">
 
