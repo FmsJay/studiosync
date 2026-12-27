@@ -31,7 +31,7 @@ Going to try something big? Type a name on **History > Versions** and press **Sa
 - **Saved automatically** has the versions StudioSync makes by itself, for example when someone else takes control.
 - **More > Open it as it was before StudioSync** opens the song as it was when you first shared it.
 
-If a bandmate had the track when you wrote automation, yours isn't lost. It waits at the bottom of the page, under **Your automation that wasn't shared**. Press **Put mine back** or **Discard**.
+If a collaborator had the track when you wrote automation, yours isn't lost. It waits at the bottom of the page, under **Your automation that wasn't shared**. Press **Put mine back** or **Discard**.
 
 ## Watch the song grow
 

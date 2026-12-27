@@ -11,7 +11,7 @@ StudioSync has one window. It sits inside REAPER, and the same pages open in you
 
 It opens by itself with a shared song. You can also open it with the **StudioSync** button on REAPER's toolbar, or from **Extensions > StudioSync**.
 
-- **In REAPER:** dock it, or let it float. The buttons at the top right make it full screen or shrink it to a thin strip.
+- **In REAPER:** it opens docked on the right. The **Dock** button at the top right moves it to the left or the bottom, or lets it float, at any time. The buttons beside it make it full screen or shrink it to a thin strip. Drag its edge to make it wider.
 - **In your browser:** choose **Open in the browser** in the **⋯** menu.
 - **On your phone:** see [Guests and phones](guests-and-phones.md#set-up-your-phone).
 
@@ -20,7 +20,7 @@ It opens by itself with a shared song. You can also open it with the **StudioSyn
 ## The top bar
 
 - **Studio, song and room.** Press one to go there.
-- **The light.** It turns green when every bandmate's computer has everything. Press it to see who is still waiting for what.
+- **The light.** It turns green when every collaborator's computer has everything. Press it to see who is still waiting for what.
 - **View only** shows when you can't change this room right now.
 - **Mic on.** Press it to mute yourself. The arrow beside it has **Stop hearing others**, **Hold to talk**, and video and screen share.
 - **Save the last 3 minutes** puts what you've just played into the song. It shows when someone has [Keep what I play](playing-together.md#save-the-last-few-minutes) on.
@@ -34,12 +34,12 @@ It opens by itself with a shared song. You can also open it with the **StudioSyn
 
 | Page | What it's for |
 |---|---|
-| **Studio** | **Home** (songs, studios, who's online), **Setlist** and **People** (invitations and guests) |
+| **Studio** | **Home** (songs, studios, who's online), **Setlist** and **Collaborators** (invitations and guests) |
 | **Session** | **Who's here**, **Play together**, **Takes** and **Rooms** |
 | **Project** | **Arrange**, **Mixer**, **Sheet** (lyrics and chords), **Beat** and **AI** |
 | **Chat** | Messages, to-dos and links, for this room, the song, the studio or one person |
 | **History** | **Changes**, **Versions**, **Playback** and **Mixes** |
-| **Plug-ins** | What this song uses, and trying a bandmate's |
+| **Plug-ins** | What this song uses, and trying a collaborator's |
 | **Health** | What works, what needs you, and updates |
 | **Settings** | Yours, this computer's and the studio's |
 
@@ -53,7 +53,7 @@ On a phone, the main pages are along the bottom. In **Arrange**, press **Tools**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/phone-chat.png">
-  <img src="../images/phone-chat-light.png" alt="Chat on a phone: the band's messages, with Session, Project, Record, Chat and More along the bottom" width="300">
+  <img src="../images/phone-chat-light.png" alt="Chat on a phone: the studio's messages, with Session, Project, Record, Chat and More along the bottom" width="300">
 </picture>
 
 ## Make it yours

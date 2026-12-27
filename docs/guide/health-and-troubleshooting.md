@@ -6,15 +6,15 @@ When something is wrong, open **Health** first. It says what it is in plain word
 
 **Health > Checks** lists what needs you at the top. Red has to be fixed, yellow is worth a look, green is fine. **Set up everything I can** starts what StudioSync can start by itself.
 
-## You can't hear a bandmate
+## You can't hear a collaborator
 
-1. Press **Check my connection** on **Health > Checks**. It looks at your internet, each bandmate, live audio and Tailscale, and says what to do next. It changes nothing.
+1. Press **Check my connection** on **Health > Checks**. It looks at your internet, each collaborator, live audio and Tailscale, and says what to do next. It changes nothing.
 2. Still nothing? Check these:
    - Neither of you is muted, and neither has **Stop hearing others** on.
    - **On a Mac:** REAPER is on under **System Settings > Privacy & Security > Microphone**.
    - **On Windows:** if Health offers to let live audio through the firewall, press it.
    - **At work or school:** the network may block a direct connection. Tailscale usually gets through.
-3. **Copy** gives you the result as text for your bandmate. There are no addresses or codes in it.
+3. **Copy** gives you the result as text for your collaborator. There are no addresses or codes in it.
 
 **The sound breaks up?** Use a cable instead of Wi-Fi. If Discord or Zoom is open too, mute it there and turn off its noise suppression.
 

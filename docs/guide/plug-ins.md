@@ -1,15 +1,15 @@
 # Plug-ins
 
-You don't all need the same plug-ins. StudioSync knows who has what, fills in for what's missing, and lets you play through a plug-in that only your bandmate has.
+You don't all need the same plug-ins. StudioSync knows who has what, fills in for what's missing, and lets you play through a plug-in that only your collaborator has.
 
 ## If you don't have a plug-in
 
-You still hear the part. A bandmate's computer that has the plug-in makes a recording of the sound, a **print**, and yours plays that. The plug-in and its settings stay in the song for everyone who has it.
+You still hear the part. A collaborator's computer that has the plug-in makes a recording of the sound, a **print**, and yours plays that. The plug-in and its settings stay in the song for everyone who has it.
 
 **Plug-ins > This project** lists what you're missing and what you hear instead. From there you can:
 
 - get it, if it's in the free pack
-- press **Set a stand-in** to choose a plug-in the band uses instead, and **Apply stand-ins here** to put it in on your computer only
+- press **Set a stand-in** to choose a plug-in the studio uses instead, and **Apply stand-ins here** to put it in on your computer only
 
 Would you rather always hear the print, or always your own plug-ins? Choose under **Settings > This computer > Sync > Parts play (MIDI and audio)**.
 
@@ -19,25 +19,25 @@ At the top of **Plug-ins > This project** you can search and add plug-ins to you
 
 Working on both Mac and Windows? Pick VST3 or CLAP plug-ins. AU plug-ins only run on a Mac.
 
-## Try a bandmate's plug-in
+## Try a collaborator's plug-in
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/try-plugin.png">
-  <img src="../images/try-plugin-light.png" alt="Plug-ins &gt; Try a bandmate's: Juno's Plate Reverb running live on the Lead Vox track, with sliders for its knobs, and two more plug-ins to try" width="100%">
+  <img src="../images/try-plugin-light.png" alt="Plug-ins &gt; Try a collaborator's: Juno's Plate Reverb running live on the Lead Vox track, with sliders for its knobs, and two more plug-ins to try" width="100%">
 </picture>
 
-The plug-in runs on your bandmate's computer. Only sound, MIDI and settings travel between you. You both need Tailscale and **StudioSync Hop**, which the installer adds.
+The plug-in runs on your collaborator's computer. Only sound, MIDI and settings travel between you. You both need Tailscale and **StudioSync Hop**, which the installer adds.
 
 1. Select a track in REAPER.
-2. Open **Plug-ins > Try a bandmate's**, find the plug-in and press **Try**.
-3. Your bandmate gets a question and presses **Allow**.
+2. Open **Plug-ins > Try a collaborator's**, find the plug-in and press **Try**.
+3. Your collaborator gets a question and presses **Allow**.
 4. Play, and turn its knobs on the page. **Show its window** asks to see the real thing.
 
 Then press one of these:
 
-- **Add to track** keeps it in the song. It goes on running on your bandmate's computer, and the others hear a print.
+- **Add to track** keeps it in the song. It goes on running on your collaborator's computer, and the others hear a print.
 - **Print** records what it does to your time selection, on a new track.
-- **Stop** ends it. Your bandmate can stop it at any time too.
+- **Stop** ends it. Your collaborator can stop it at any time too.
 
 ## How prints are made
 

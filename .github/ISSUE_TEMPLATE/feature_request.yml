@@ -11,7 +11,7 @@ body:
   - type: textarea
     id: problem
     attributes:
-      label: What are you trying to do with your band?
+      label: What are you trying to do?
       description: And what gets in the way now?
     validations:
       required: true
