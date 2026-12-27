@@ -8,7 +8,8 @@
 
 <p align="center">
   Your band in the same REAPER song, from different homes: play, record and edit together.<br>
-  No StudioSync account, no central server. Free while in early access.
+  No StudioSync account, no central server. Free for everyone while in early access.<br>
+  Free for two. Studios of three or more will need a one-time licence later.
 </p>
 
 <p align="center">
