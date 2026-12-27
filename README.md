@@ -106,59 +106,45 @@ For songs, beats, podcasts, sound for film and games, or anything else you make 
 
 ### One project on every computer
 
-<img src="docs/images/reaper-note.png" alt="Tracks in REAPER with a collaborator's sticky note that asks to hold a word longer, an arrow and a circle around the place on the lead vocal, and an outline around the part they have selected" width="470" align="right">
-
 Tracks, takes, MIDI, plug-ins and faders stay the same for everyone, in the REAPER you already use. You see where each person is in the project, and you can leave a note, a voice note or a quick drawing right on the tracks.
 
-<br clear="all">
+<img src="docs/images/reaper-note.png" alt="Tracks in REAPER with a collaborator's sticky note that asks to hold a word longer, an arrow and a circle around the place on the lead vocal, and an outline around the part they have selected" width="620">
 
 ### Play and talk
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-play-together.png"><img src="docs/images/block-play-together-light.png" alt="The Play together page: four people, all ready, above the Play, Record together and Stop buttons" width="470" align="right"></picture>
-
 Hear each other's playing and voices live, without another call app. Before a take, everyone sees who's ready and who still has to arm a track. Turn on **Keep what I play**, and one press saves the last few minutes, even if nobody was recording.
 
-<br clear="all">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-play-together.png"><img src="docs/images/block-play-together-light.png" alt="The Play together page: four people, all ready, above the Play, Record together and Stop buttons" width="620"></picture>
 
 ### Your mix, or everyone's
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-my-mix.png"><img src="docs/images/block-my-mix-light.png" alt="Two mixers for the same project: Mara has the vocal up and the drums down, Theo has the drums up and the vocal down, both on My mix" width="470" align="right"></picture>
-
 Turn the drums down in your headphones without touching anyone else's. On **My mix**, your faders, mutes and solos stay with you. Share your mix to let everyone try it, or switch to **Studio mix** and work on one mix together.
 
-<br clear="all">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-my-mix.png"><img src="docs/images/block-my-mix-light.png" alt="Two mixers for the same project: Mara has the vocal up and the drums down, Theo has the drums up and the vocal down, both on My mix" width="620"></picture>
 
 ### Hear it as it was
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-history.png"><img src="docs/images/block-history-light.png" alt="The Playback page: the song's tracks as coloured blocks, one colour for each person who worked on it" width="470" align="right"></picture>
-
 Watch your project grow from the first take to now. Stop anywhere, listen to how it sounded then, and compare it with now. Undo one change, or bring back a track or the whole project.
 
-<br clear="all">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-history.png"><img src="docs/images/block-history-light.png" alt="The Playback page: the song's tracks as coloured blocks, one colour for each person who worked on it" width="620"></picture>
 
 ### Try a collaborator's plug-in
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-try-plugin.png"><img src="docs/images/block-try-plugin-light.png" alt="The Try a collaborator's page: Juno's Plate Reverb running live on the Lead Vox track, with a slider for each of its knobs" width="470" align="right"></picture>
-
 Play through a synth, amp or effect you don't own, while it runs on your collaborator's computer. They say yes first. Press **Add to track** if you like it, and StudioSync prints its sound for everyone who doesn't have it.
 
-<br clear="all">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-try-plugin.png"><img src="docs/images/block-try-plugin-light.png" alt="The Try a collaborator's page: Juno's Plate Reverb running live on the Lead Vox track, with a slider for each of its knobs" width="620"></picture>
 
 ### Pick takes blind
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-takes-vote.png"><img src="docs/images/block-takes-vote-light.png" alt="The Takes page: a vote on three Lead Vox takes called A, B and C, and a closed vote that shows who recorded what" width="470" align="right"></picture>
-
 The takes play as A, B and C, equally loud, with no names. Everyone picks a favourite, and then you see whose it was. One press puts the winner in the project for everyone.
 
-<br clear="all">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-takes-vote.png"><img src="docs/images/block-takes-vote-light.png" alt="The Takes page: a vote on three Lead Vox takes called A, B and C, and a closed vote that shows who recorded what" width="620"></picture>
 
 ### Guests, phones and the stage
 
-<img src="docs/images/stage-view.png" alt="Stage view: the song Harbour Lights in huge letters with its key and tempo, and large Back and Next buttons" width="470" align="right">
-
 Send a guest a link, and they record from their browser without REAPER. Catch an idea on your phone, even offline, and it goes into the project later. On stage, the setlist fills the screen and a foot pedal moves to the next song.
 
-<br clear="all">
+<img src="docs/images/stage-view.png" alt="Stage view: the song Harbour Lights in huge letters with its key and tempo, and large Back and Next buttons" width="620">
 
 ## Guide
 
