@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo/studiosync.svg" alt="StudioSync logo" width="96" height="96">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/studiosync-dark.svg"><img src="docs/logo/studiosync.svg" alt="StudioSync logo" width="96" height="96"></picture>
 </p>
 
 <h1 align="center"><img src="docs/logo/studiosync-wordmark.svg" alt="StudioSync" width="316" height="80"></h1>
