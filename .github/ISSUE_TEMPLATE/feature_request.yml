@@ -1,0 +1,29 @@
+name: Idea
+description: Something you'd like StudioSync to do
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We'd love to hear it. You can also use **Request a feature…** in StudioSync's **⋯** menu, or write to wholestepstudios@gmail.com.
+
+        **Everyone can read this page.** Please leave out invitations, codes, links and anything else private.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do with your band?
+      description: And what gets in the way now?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else? (optional)
+    validations:
+      required: false

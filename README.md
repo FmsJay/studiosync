@@ -1,0 +1,142 @@
+<p align="center">
+  <img src="docs/logo/studiosync.svg" alt="StudioSync logo" width="96" height="96">
+</p>
+
+<h1 align="center">StudioSync</h1>
+
+<p align="center">by <strong>Whole Step</strong></p>
+
+<p align="center">
+  Your band in the same REAPER song, from different homes: play, record and edit together.<br>
+  No StudioSync account, no central server. Free while in early access.
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/github/v/tag/FmsJay/studiosync?label=version" alt="Newest version"></a>
+  <img src="https://img.shields.io/badge/REAPER-7.18%20or%20newer-orange" alt="For REAPER 7.18 or newer">
+  <img src="https://img.shields.io/badge/for-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="For Windows, macOS and Linux">
+</p>
+
+<p align="center">
+  <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
+  <a href="docs/guide/README.md"><strong>Guide</strong></a> &nbsp;·&nbsp;
+  <a href="#help-and-ideas"><strong>Report a problem</strong></a>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: a fader moved at one place moves at the other, a bandmate's cursor runs along the tracks, two takes land in everyone's project, and a note and a circle mark a bar" width="100%"></picture>
+</p>
+
+## Install
+
+**Someone invited you?** Use the line in their invitation: it joins their studio too.
+
+Otherwise, paste the line for your computer. It sets up REAPER (if you don't have it), StudioSync and everything they need, in about 15 minutes.
+
+**Windows:** press Start, type PowerShell, open it, and paste:
+
+```powershell
+$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.0/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+```
+
+**macOS:** press Cmd+Space, type Terminal, open it, and paste:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.0/installer/install_mac.sh?$(date +%s)" | bash
+```
+
+**Linux:** in a terminal on the computer itself:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.0/installer/install_linux.sh?$(date +%s)" | bash
+```
+
+Then restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
+
+<details>
+<summary>Already use ReaPack? What gets installed? Which systems?</summary>
+
+- **With ReaPack:** import `https://github.com/FmsJay/studiosync/raw/main/index.xml` and install **StudioSync**. To try a bandmate's plug-ins, run the line above once as well: it adds the **StudioSync Hop** plug-in.
+- **What the line installs:** REAPER, ReaPack, two REAPER extensions (SWS and js_ReaScriptAPI), Syncthing (keeps the band's files the same), Tailscale (a private network for the band), Google Drive on Windows and macOS (for an extra copy, if you want one), StudioSync and StudioSync Hop. It asks before it adds a pack of free plug-ins.
+- **Systems:** 64-bit Windows 10 or 11, macOS 12 or newer, or Linux. Most of our testing is on Windows 11.
+
+More in the [install page](docs/guide/install.md).
+
+</details>
+
+## What you get
+
+<img src="docs/images/hero.png" alt="REAPER with a song's tracks on the left and StudioSync beside them on the right, open on the band's chat. A bandmate's cursor, note and drawing show on the tracks" width="100%">
+
+### One song on every computer
+
+<img src="docs/images/reaper-note.png" alt="Tracks in REAPER with a bandmate's sticky note that asks to hold a word longer, an arrow and a circle around the place on the lead vocal, and an outline around the part they have selected" width="470" align="right">
+
+Tracks, takes, MIDI, plug-ins and faders stay the same for the whole band, in the REAPER you already use. You see where everyone is in the song, and you can leave a note, a voice note or a quick drawing right on the tracks.
+
+<br clear="all">
+
+### Play and talk
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-play-together.png"><img src="docs/images/block-play-together-light.png" alt="The Play together page: four players, all ready, above the Play, Record together and Stop buttons" width="470" align="right"></picture>
+
+Hear each other's playing and voices without another call app. Before a take, everyone sees who's ready and who still has to arm a track. Turn on **Keep what I play**, and one press saves the last few minutes, even if nobody was recording.
+
+<br clear="all">
+
+### Hear the song as it was
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-history.png"><img src="docs/images/block-history-light.png" alt="The Playback page: the song's tracks as coloured blocks, one colour for each person who worked on it" width="470" align="right"></picture>
+
+Watch your song grow from the first take to tonight. Stop anywhere, listen to how it sounded then, and compare it with now. Undo one change, or bring back a track or the whole song.
+
+<br clear="all">
+
+### Try a bandmate's plug-in
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-try-plugin.png"><img src="docs/images/block-try-plugin-light.png" alt="The Try a bandmate's page: Juno's Plate Reverb running live on the Lead Vox track, with a slider for each of its knobs" width="470" align="right"></picture>
+
+Play through a synth, amp or effect you don't own, while it runs on your bandmate's computer. They say yes first. Press **Add to track** if you like it, and StudioSync prints its sound for everyone who doesn't have it.
+
+<br clear="all">
+
+### Pick takes blind
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/block-takes-vote.png"><img src="docs/images/block-takes-vote-light.png" alt="The Takes page: a vote on three Lead Vox takes called A, B and C, and a closed vote that shows who recorded what" width="470" align="right"></picture>
+
+The takes play as A, B and C, equally loud, with no names. Everyone picks a favourite, and then you see whose it was. One press puts the winner in the song for the whole band.
+
+<br clear="all">
+
+### Guests, phones and gigs
+
+<img src="docs/images/stage-view.png" alt="Stage view: the song Harbour Lights in huge letters with its key and tempo, and large Back and Next buttons" width="470" align="right">
+
+Send a singer a link, and they record from their browser without REAPER. Catch an idea on your phone, even offline, and it goes into the song later. On stage, the setlist fills the screen and a foot pedal moves to the next song.
+
+<br clear="all">
+
+## Guide
+
+- **Start here:** [your first song together](docs/guide/README.md#your-first-song-together), [install](docs/guide/install.md), [studios and people](docs/guide/studios-and-people.md), [the window](docs/guide/the-window.md)
+- **Make music:** [playing together](docs/guide/playing-together.md), [editing together](docs/guide/editing-together.md), [history and backups](docs/guide/history.md), [plug-ins](docs/guide/plug-ins.md)
+- **Share it:** [guests and phones](docs/guide/guests-and-phones.md), [mixes and setlist](docs/guide/mixes-and-setlist.md)
+- **Look it up:** [health and troubleshooting](docs/guide/health-and-troubleshooting.md), [privacy and security](docs/guide/privacy-and-security.md), [keys and actions](docs/guide/keys-and-actions.md), [AI tools](docs/guide/ai-tools.md), [what's new](CHANGELOG.md)
+
+## Good to know
+
+- **Distance is real.** Sound takes time to travel between homes. StudioSync measures it and suggests the way of playing that works at your distance.
+- **Your songs stay with your band.** They live on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
+- **AI is off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
+
+## Help and ideas
+
+In StudioSync, choose **Report a bug…** or **Request a feature…** in the **⋯** menu at the top. StudioSync takes out the names, folders and codes it knows, and you read the text before you send it.
+
+You can also [open an issue here](https://github.com/FmsJay/studiosync/issues) or write to wholestepstudios@gmail.com. Found a security problem? Please email it instead of posting it: see [SECURITY.md](SECURITY.md).
+
+## Licence and thanks
+
+StudioSync is made by Whole Step. Its terms are in [LICENSE](LICENSE), and the notices for the work of others in it are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). REAPER is a separate program with [its own licence](https://www.reaper.fm/).
+
+Thank you to the people behind REAPER, ReaPack, SWS, js_ReaScriptAPI, Syncthing, Tailscale, AOO, Opus, FLAC, libjuice, Monocypher and DPF.

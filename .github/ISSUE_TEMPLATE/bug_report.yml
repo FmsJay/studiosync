@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in StudioSync doesn't work
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. **Report a bug…** in StudioSync's **⋯** menu fills in most of this for you. You can also write to wholestepstudios@gmail.com.
+
+        **Everyone can read this page.** Please leave out invitations, join codes, phone links, guest links and anything else private.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen too?
+      placeholder: |
+        1. I opened a shared song
+        2. I pressed...
+        3. Then...
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: StudioSync's is on Health > Updates. REAPER's is in its title bar.
+      placeholder: StudioSync 0.74.0, REAPER 7.86, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: health
+    attributes:
+      label: What Health says (optional)
+      description: For trouble with sound or connections, press Check my connection on Health > Checks, then Copy, and paste it here.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy-check
+    attributes:
+      label: One last look
+      options:
+        - label: There's no invitation, code, link or private name in this report.
+          required: true

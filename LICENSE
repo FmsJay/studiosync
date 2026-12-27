@@ -1,0 +1,57 @@
+StudioSync licence
+
+Copyright (c) 2026 Whole Step. All rights reserved.
+
+"StudioSync" here means the StudioSync scripts, web pages, REAPER extension, Hop plug-in, installers and guides, and
+every update of them. "We" are Whole Step, who make it. By installing or using StudioSync you agree to these terms. If
+you don't agree, don't use it, and remove it from your computer.
+
+1. What you may do
+
+This version of StudioSync is free to use. You may install and use it on as many computers as you like, alone or with
+others, for private and for paid work. You may let the people you work with use the pages and links it makes for them. Backups of your computer
+or your studio's folder may contain it.
+
+2. What you may not do
+
+You may not:
+- sell StudioSync, rent it out, or ask money for a copy of it or for access to it;
+- publish it, put it in another product, or pass on copies of it other than those StudioSync makes itself for the
+  people in your studio. Send others to our own download page instead;
+- change it, or make another product from it;
+- take it apart, decompile it, or try to get its source code from it;
+- take out or change its names, notices or signatures, or pass off anything else as StudioSync.
+
+Where the law gives you a right to do one of these things that a licence can't take away, you keep that right.
+
+3. Your music is yours
+
+Everything you make, record, write or share with StudioSync belongs to you, or to whoever it belonged to before. We get
+no rights to it. You decide who you share it with, and you see to it that you may share it.
+
+4. Parts made by others
+
+StudioSync contains parts made by others, listed in THIRD-PARTY-NOTICES.md with their licences. Those licences apply to
+those parts, and nothing here limits the rights they give you. REAPER, Tailscale, Syncthing and other apps and services
+that StudioSync works with belong to their makers and have their own terms.
+
+5. No warranty
+
+StudioSync comes as it is, without any warranty, as far as the law allows. We don't promise that it is free of faults,
+that it suits what you want to do with it, or that it will always work or be available. Keep backups of your work.
+
+6. Liability
+
+As far as the law allows, we aren't liable for any loss or damage that comes from using StudioSync or from not being
+able to use it, lost recordings, projects, time and income included. Nothing here limits liability that the law doesn't
+let anyone limit.
+
+7. Ending and changes
+
+If you break these terms, your right to use StudioSync ends, and you must remove it. A newer version may come with newer
+terms. The terms that came with the version you have go on applying to that version.
+
+8. Earlier versions
+
+Versions before 0.74.0 were published under the GNU General Public License. These terms don't change anything for those
+versions.
