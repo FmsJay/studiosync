@@ -2,7 +2,7 @@
   <img src="docs/logo/studiosync.svg" alt="StudioSync logo" width="96" height="96">
 </p>
 
-<h1 align="center">StudioSync</h1>
+<h1 align="center"><img src="docs/logo/studiosync-wordmark.svg" alt="StudioSync" width="316" height="80"></h1>
 
 <p align="center">by <strong>Whole Step</strong></p>
 
