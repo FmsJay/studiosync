@@ -51,7 +51,7 @@ Download the installer for your computer. It sets up REAPER (if you don't have i
 2. Double-click **Install StudioSync (Mac)**. macOS stops it the first time.
 3. Open **System Settings > Privacy & Security**, scroll down, choose **Open Anyway**, and open the file again.
 
-**Linux:** in a terminal on the computer itself:
+**Linux:**:
 
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_linux.sh?$(date +%s)" | bash
