@@ -54,7 +54,7 @@ Download the installer for your computer. It sets up REAPER (if you don't have i
 **Linux:** in a terminal on the computer itself:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installer/install_linux.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_linux.sh?$(date +%s)" | bash
 ```
 
 Then restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
@@ -67,13 +67,13 @@ It runs the same installer, and your computer doesn't stop it.
 **Windows:** press Start, type PowerShell, open it, and paste:
 
 ```powershell
-$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 **macOS:** press Cmd+Space, type Terminal, open it, and paste:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installer/install_mac.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_mac.sh?$(date +%s)" | bash
 ```
 
 </details>

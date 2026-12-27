@@ -26,7 +26,7 @@ It opens by itself with a shared song. You can also open it with the **StudioSyn
 - **Save the last 3 minutes** puts what you've just played into the song. It shows when someone has [Keep what I play](playing-together.md#save-the-last-few-minutes) on.
 - **Undo and Redo** take back your own last change, for everyone.
 - **The bell** holds questions and messages for you. A question that needs an answer now also shows in a line under the top bar.
-- **⋯** has the rest: **Save a version…**, **Sync and exit**, **Report a bug…**, **Request a feature…**.
+- **⋯** has the rest: **Save a version…**, **Sync and exit**, **Report a bug…**, **Request a feature…** and **Support StudioSync…**, which opens our Ko-fi page.
 
 **Finished for today?** Choose **Sync and exit**. It saves, waits until your work has reached the others, and tells you when it's safe to close REAPER.
 
