@@ -22,8 +22,13 @@
 <p align="center">
   <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
   <a href="docs/guide/README.md"><strong>Guide</strong></a> &nbsp;·&nbsp;
-  <a href="#help-and-ideas"><strong>Report a problem</strong></a> &nbsp;·&nbsp;
-  <a href="https://ko-fi.com/fmsjay"><strong>Support</strong></a>
+  <a href="#help-and-ideas"><strong>Report a problem</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/fmsjay"><img src="https://img.shields.io/badge/Support%20on%20Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Support StudioSync on Ko-fi"></a><br>
+  <strong>Early supporters:</strong> the first 100 people to give $10 or more get a studio licence.<br>
+  Any other amount <a href="#support-studiosync">comes off its price</a>.
 </p>
 
 <p align="center">
@@ -83,6 +88,15 @@ curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installe
 More in the [install page](docs/guide/install.md).
 
 </details>
+
+## Support StudioSync
+
+StudioSync is an independent project. If it's useful to you, you can [**support it on Ko-fi**](https://ko-fi.com/fmsjay).
+
+- **Every donation counts toward a licence.** Studios of three or more will need a one-time licence later. What you give now comes off its price.
+- **First 100 supporters:** give $10 or more and the licence is yours, for one studio and everyone in it.
+
+Use an email address you'll keep. We'll write to you there once licences start.
 
 ## What you get
 
@@ -150,15 +164,6 @@ Send a guest a link, and they record from their browser without REAPER. Catch an
 - **Distance is real.** Sound takes time to travel between homes. StudioSync measures it and suggests the way of playing that works at your distance.
 - **Your work stays with you.** It lives on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
 - **AI is off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
-
-## Support StudioSync
-
-StudioSync is an independent project. If it's useful to you, you can [**support it on Ko-fi**](https://ko-fi.com/fmsjay).
-
-- **Every donation counts toward a licence.** Studios of three or more will need a one-time licence later. What you give now comes off its price.
-- **First 100 supporters:** give $10 or more and the licence is yours, for one studio and everyone in it.
-
-Use an email address you'll keep. We'll write to you there once licences start.
 
 ## Help and ideas
 
