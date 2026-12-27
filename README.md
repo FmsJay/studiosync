@@ -22,7 +22,8 @@
 <p align="center">
   <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
   <a href="docs/guide/README.md"><strong>Guide</strong></a> &nbsp;·&nbsp;
-  <a href="#help-and-ideas"><strong>Report a problem</strong></a>
+  <a href="#help-and-ideas"><strong>Report a problem</strong></a> &nbsp;·&nbsp;
+  <a href="https://ko-fi.com/fmsjay"><strong>Support</strong></a>
 </p>
 
 <p align="center">
@@ -149,6 +150,15 @@ Send a guest a link, and they record from their browser without REAPER. Catch an
 - **Distance is real.** Sound takes time to travel between homes. StudioSync measures it and suggests the way of playing that works at your distance.
 - **Your work stays with you.** It lives on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
 - **AI is off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
+
+## Support StudioSync
+
+StudioSync is an independent project. If it's useful to you, you can [**support it on Ko-fi**](https://ko-fi.com/fmsjay).
+
+- **Every donation counts toward a licence.** Studios of three or more will need a one-time licence later. What you give now comes off its price.
+- **First 100 supporters:** give $10 or more and the licence is yours, for one studio and everyone in it.
+
+Use an email address you'll keep. We'll write to you there once licences start.
 
 ## Help and ideas
 
