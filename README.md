@@ -27,7 +27,7 @@
 
 <p align="center">
   <a href="https://ko-fi.com/fmsjay"><img src="https://img.shields.io/badge/Support%20on%20Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Support StudioSync on Ko-fi"></a><br>
-  <strong>Early supporters:</strong> the first 100 people to give $10 or more get a studio licence.<br>
+  <strong>Early supporters:</strong> the first 100 people to donate $10 or more get a <strong>lifetime licence</strong> for their studio (planned price $49).<br>
   Any other amount <a href="#support-studiosync">comes off its price</a>.
 </p>
 
@@ -93,8 +93,8 @@ More in the [install page](docs/guide/install.md).
 
 StudioSync is an independent project. If it's useful to you, you can [**support it on Ko-fi**](https://ko-fi.com/fmsjay).
 
-- **Every donation counts toward a licence.** Studios of three or more will need a one-time licence later. What you give now comes off its price.
-- **First 100 supporters:** give $10 or more and the licence is yours, for one studio and everyone in it.
+- **Every donation counts toward a licence.** Studios of three or more will need a one-time licence later, planned at $49. What you give now comes off its price.
+- **First 100 supporters:** donate $10 or more and a lifetime licence is yours, for one studio and everyone in it.
 
 Use an email address you'll keep. We'll write to you there once licences start.
 
