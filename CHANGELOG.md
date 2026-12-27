@@ -2,6 +2,11 @@
 
 The ten newest versions, newest first. The version you have is on **Health > Updates**.
 
+## 0.74.2 (2026-12-26)
+
+**New**
+- **Support StudioSync…** in the **⋯** menu opens our Ko-fi page. The first 100 people to donate $10 or more get a lifetime licence for their studio.
+
 ## 0.74.1 (2026-12-26)
 
 **New**
@@ -96,7 +101,3 @@ The ten newest versions, newest first. The version you have is on **Health > Upd
 - **Keep the last few minutes:** Play first and save the last few minutes into the project for yourself or everyone.
 - **Setlists, mix tools, and take inbox:** Shared setlists that open the next song for everyone, automatic rule-based mix feedback notes, per-collaborator pan in monitor mix, minus-one practice mixes, and phone/guest takes waiting in **Session > Takes** until you put them in.
 - **Reliability fixes:** Full-review fixes for song/track/take targeting, preventing old copies from overwriting newer work, end-to-end file verification, and restoring render settings. Updated extension to 1.0.48 and Hop plug-in to 0.2.2.
-
-## 0.67.8 (2026-12-01)
-
-- Fixed browser guest take timing alignment, **Public links** off reaching the guest page, first click in screen-share control, window opening directly in strip mode, and live audio starting again by itself when an audio device freezes (extension 1.0.47).

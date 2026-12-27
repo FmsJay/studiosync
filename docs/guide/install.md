@@ -21,7 +21,7 @@ Windows and macOS stop files from makers they don't know yet. The installer asks
 **Linux:** in a terminal on the computer itself:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installer/install_linux.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_linux.sh?$(date +%s)" | bash
 ```
 
 ## Or paste a command
@@ -31,13 +31,13 @@ It runs the same installer, and your computer doesn't stop it.
 **Windows:** press Start, type PowerShell, open it, paste this and press Enter:
 
 ```powershell
-$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 **macOS:** press Cmd+Space, type Terminal, open it, paste this and press Return:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.1/installer/install_mac.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_mac.sh?$(date +%s)" | bash
 ```
 
 When it's done, **restart REAPER once**. Parts of StudioSync load only when REAPER starts.
