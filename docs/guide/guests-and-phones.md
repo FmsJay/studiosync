@@ -2,11 +2,11 @@
 
 Someone without REAPER can join from a browser. Your manager can listen in. And you can record an idea on your phone, on the bus.
 
-**Does your guest have REAPER?** Then invite them as a studio guest: see [Studios and people](studios-and-people.md#invite-people).
+**Does your guest have REAPER?** Then invite them as a studio guest: see [Studios and collaborators](studios-and-people.md#invite-collaborators).
 
 ## Record with someone who doesn't have REAPER
 
-They need a browser, headphones and a microphone or audio interface. They hear the band, talk to you, and record onto a track of their own.
+They need a browser, headphones and a microphone or audio interface. They hear the session, talk to you, and record onto a track of their own.
 
 **You:**
 
@@ -32,7 +32,7 @@ On Windows, browsers can't use ASIO. If the guest's sound breaks up, have them c
 
 ## Let someone listen
 
-A listening link plays your session live in a browser, or your latest mix when nobody is playing. People with the link only listen. They hear what the band says as well as what it plays, so mute yourself for anything private.
+A listening link plays your session live in a browser, or your latest mix when nobody is playing. Anyone with the link only listens. They hear what you all say as well as what you play, so mute yourself for anything private.
 
 1. Open **Session > Who's here** and find **Listening links**.
 2. Choose how long it works, from an hour to a week.

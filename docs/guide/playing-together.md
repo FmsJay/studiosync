@@ -9,7 +9,7 @@ Hear each other, count in together, and record at the same time from different h
 
 ## Hear each other
 
-StudioSync carries your microphone and your armed tracks straight to your bandmates. It's never recorded by itself.
+StudioSync carries your microphone and your armed tracks straight to your collaborators. It's never recorded by itself.
 
 - **Mute yourself** with **Mic on** at the top. The arrow beside it has **Stop hearing others** and **Hold to talk**.
 - **Hear one person** with **Solo** beside their name, or talk only to them by holding **Talk**.
@@ -20,7 +20,7 @@ Use headphones, and a cable instead of Wi-Fi if you can.
 
 ### Your monitor mix
 
-On **Project > Mixer**, under **Your monitor mix**, you set how loud each bandmate is for you. **Talk** is their voice, **Play** is their instrument. Only you hear the difference. **Save mix…** keeps your levels under a name.
+On **Project > Mixer**, under **Your monitor mix**, you set how loud each collaborator is for you. **Talk** is their voice, **Play** is their instrument. Only you hear the difference. **Save mix…** keeps your levels under a name.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/mixer.png">
@@ -61,9 +61,9 @@ Do you want your own balance in your headphones? Under **Hearing each other > Mo
 
 ## Video and screen share
 
-Press the arrow beside **Mic on** and choose **Show video and screen share**. You can call a bandmate or share your screen. If you share a window on Windows, you can also let them control it.
+Press the arrow beside **Mic on** and choose **Show video and screen share**. You can call a collaborator or share your screen. If you share a window on Windows, you can also let them control it.
 
-If your band prefers Discord, Zoom or Meet, an admin can put the link in **Settings > Studio > Studio call**. Everyone then gets a button for it.
+If you prefer Discord, Zoom or Meet, an admin can put the link in **Settings > Studio > Studio call**. Everyone then gets a button for it.
 
 ## Beat and Sheet
 

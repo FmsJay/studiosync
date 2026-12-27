@@ -78,6 +78,8 @@ body.ssloading #sspages { pointer-events: none; opacity: .55; }
 .ssmenulist button, .ssmenulist > a.btn:not([hidden]) { display: block; box-sizing: border-box; width: 100%; text-align: left; background: transparent; border-color: transparent; }
 .ssmenulist button:hover, .ssmenulist button[aria-current="page"] { background: var(--theirs); }
 .ssmenulist p { margin: 4px 8px; font-size: var(--fs-2); }
+.ssdockmenu button { display: flex; align-items: center; gap: 10px; }
+.ssdockmenu button .ssi-check { margin-left: auto; }
 body.ssrail .ssbody { flex-direction: row; }
 body.ssrail .sstabs { flex-direction: column; padding: 8px 0; border-bottom: 0; border-right: 1px solid var(--line); min-width: 130px; overflow-y: auto; }
 body.ssrail .sstabs .tab { font-size: var(--fs-3); text-align: left; border-bottom: 0; border-left: 3px solid transparent; padding: 7px 14px; }
@@ -113,7 +115,7 @@ body[data-win="button"] .ssstrip.off .sslogoimg { opacity: .5; }
 @media (max-width: 760px) { .sscrumb[data-studio], .sscrumb[data-studio] + .sssep { display: none; }  .sscall-main > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; } }
 @media (max-width: 600px) {
 body > header { gap: 4px; padding-inline: 8px 4px; }
-header :is(.ssundo, .ssredo, #dock, [aria-label="Full screen"]) { display: none; }
+header :is(.ssundo, .ssredo, [aria-label="Full screen"]) { display: none; }
 .sspill:is(.wait, .ok) { display: none !important; }
 .ssvo { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 body > header .ssviewonly { padding: 2px 6px; flex: none; }

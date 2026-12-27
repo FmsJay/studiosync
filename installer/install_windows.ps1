@@ -72,7 +72,7 @@ $latinOnly = "Names here are in Latin letters (A to Z), digits, spaces, - and _:
 Say "StudioSync setup"
 Write-Host "This installs what StudioSync needs and sets it up. It asks a few questions first (unless given up front); Windows may ask"
 Write-Host "permission for each app it installs. Nothing already installed is changed."
-Write-Host "A studio is the people you make music with: StudioSync shares your projects with them as you work."
+Write-Host "A studio is the group you work with: StudioSync shares your projects with them as you work."
 Write-Host ""
 $idPattern = '^[A-Z0-9]{7}(-[A-Z0-9]{7}){7}$'
 $tsLink = 'https://(login|console)\.tailscale\.com/[A-Za-z0-9/_.?=-]+'
@@ -112,7 +112,7 @@ Ok "Joining $(if ($found.name) { $found.name } else { 'their studio' })"
 $start
 }
 $joining = -not $isHost -and -not $later
-if ($isHost -and -not $Hosting) { Say "Starting a studio: at the end, StudioSync's Studio page has Invite people, which makes the message to send each collaborator." }
+if ($isHost -and -not $Hosting) { Say "Starting a studio: at the end, StudioSync's Studio page has Invite collaborators, which makes the message to send each collaborator." }
 if ($later) { Say "No studio yet: when you want one, StudioSync's Studio page has Start a studio and Join a studio." }
 $hostId = $HostId.ToUpper()
 if ($joining -and $hostId -notmatch $idPattern) { Warn "The invitation's device ID isn't a whole one: ask for a new invitation."; exit 1 }
@@ -347,7 +347,7 @@ Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue
 if (& $there) { Ok "$name installed" } else { Warn "$name : not found where expected afterwards ($($have -join ' or ')); check it in REAPER's FX browser" }
 }
 function Install-Hop($from, $common) {
-if (-not (Test-Path -LiteralPath (Join-Path $from "StudioSync Hop.clap"))) { Warn "The StudioSync Hop plug-in isn't in this StudioSync download (plugin\dist): playing a bandmate's plug-ins needs it."; return }
+if (-not (Test-Path -LiteralPath (Join-Path $from "StudioSync Hop.clap"))) { Warn "The StudioSync Hop plug-in isn't in this StudioSync download (plugin\dist): playing a collaborator's plug-ins needs it."; return }
 $n = 0
 foreach ($k in @(@("CLAP", "StudioSync Hop.clap"), @("VST3", "StudioSync Hop.vst3"))) {
 $s = Join-Path $from $k[1]; $d = Join-Path (Join-Path $common $k[0]) $k[1]
@@ -534,6 +534,7 @@ $own = [regex]::Match($idx, '(?s)<reapack name="StudioSync\.lua".*?</reapack>').
 $vers = [regex]::Matches($own, 'version name="([0-9.]+)"') | ForEach-Object { $_.Groups[1].Value }
 if ($vers) { $Tag = "v" + ($vers | Sort-Object { [version]$_ } | Select-Object -Last 1) }
 } catch { }
+if ($Tag -eq "main") { $Tag = [regex]::Match("github.com/FmsJay/studiosync/raw/v0.74.1/installer/install_windows.ps1", "raw/(v[0-9.]+)/").Groups[1].Value }
 }
 $zipRef = if ($Tag -match '^v[0-9]') { "tags/$Tag" } else { "heads/$Tag" }
 try { Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/$Repo/zip/refs/$zipRef" -OutFile (Join-Path $work "bandsync.zip") }
@@ -617,7 +618,7 @@ Start-Sleep -Milliseconds 100
 return $true
 }
 if ($isHost) {
-$left += "To bring in a collaborator: StudioSync's Studio page > Invite people, and send them what it copies (their installer is then already paired with you). When they've run it, a note in StudioSync's window says 'Let them in': press it."
+$left += "To bring in a collaborator: StudioSync's Studio page > Invite collaborators, and send them what it copies (their installer is then already paired with you). When they've run it, a note in StudioSync's window says 'Let them in': press it."
 $left += "(Your Syncthing device ID, if they ask for it:  $myId)"
 }
 if ($wantLive) {

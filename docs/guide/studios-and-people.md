@@ -1,6 +1,6 @@
-# Studios and people
+# Studios and collaborators
 
-A studio is your band's shared place: its songs, its people, its chat. You can be in several, and have songs from different studios open at the same time.
+A studio is your group's shared place: its projects, its collaborators, its chat. You can be in several, and have songs from different studios open at the same time.
 
 ## Start a studio
 
@@ -10,9 +10,9 @@ A studio is your band's shared place: its songs, its people, its chat. You can b
 
 If the song needs tidying first, StudioSync opens **Prepare this project**, for example when recordings sit outside the song's folder. Look through the list, press **Prepare the ticked ones**, and share. StudioSync keeps a copy of the song as it was: **History > Versions > More > Open it as it was before StudioSync**.
 
-## Invite people
+## Invite collaborators
 
-1. On **Studio > Home**, press **Invite people**.
+1. On **Studio > Home**, press **Invite collaborators**.
 2. Choose who it's for:
    - **A collaborator** is in the studio for good.
    - **A studio guest with REAPER** is in until a day you pick, with every song or only the ones you tick.
@@ -63,11 +63,11 @@ In a card's **⋯** menu you can pin the song to the top, put it in a folder, sa
 
 ## Two computers, one person
 
-Do you use a desktop and a laptop? Open **Settings > Devices > Your computers** on both and press **Mine too**. Your band then sees you as one person.
+Do you use a desktop and a laptop? Open **Settings > Devices > Your computers** on both and press **Mine too**. The others then see you as one person.
 
 ## A copy in the cloud
 
-Computers in a studio swap files while they're both on. If you're often on at different times, turn on **Settings > This computer > Cloud copy**. Your work then waits in Google Drive until your bandmates come online.
+Computers in a studio swap files while they're both on. If you're often on at different times, turn on **Settings > This computer > Cloud copy**. Your work then waits in Google Drive until your collaborators come online.
 
 1. Everyone signs in to their own Google account.
 2. The owner shares the folder **StudioSync -** *your studio* and lets the others edit it.
@@ -77,6 +77,6 @@ How much is kept there is up to the owner and admins, under **Settings > Studio 
 
 ## Alerts on your phone
 
-The owner or an admin can turn on **Settings > Studio > Phone alerts (ntfy)**. You get a message through the free ntfy app when someone writes, records a take or makes a mix. Anyone who knows the channel's name can read those messages, so keep it in the band.
+The owner or an admin can turn on **Settings > Studio > Phone alerts (ntfy)**. You get a message through the free ntfy app when someone writes, records a take or makes a mix. Anyone who knows the channel's name can read those messages, so keep it in the studio.
 
 Next: [The window](the-window.md)

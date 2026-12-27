@@ -35,7 +35,7 @@ if [ -n "${BS_PLUGINS_ONLY:-}" ]; then
 PLUGINS=y; EXTRAS="${BS_EXTRAS:-n}"
 say "Getting StudioSync's plug-in pack$(yes "$EXTRAS" && echo ' and the extras') ..."
 else
-say "A studio is the people you make music with: StudioSync shares your projects with them as you work."
+say "A studio is the group you work with: StudioSync shares your projects with them as you work."
 ID_RE='^[A-Z0-9]{7}(-[A-Z0-9]{7}){7}$'
 TS_LINK_RE='https://(login|console)\.tailscale\.com/[A-Za-z0-9/_.?=-]+'
 read_invite() {
@@ -82,7 +82,7 @@ echo "$HOST_ID" | grep -Eq "$ID_RE" || { warn "The invitation's device ID isn't 
 elif [ -n "$LATER" ]; then
 say "No studio yet: when you want one, StudioSync's Studio page has Start a studio and Join a studio."
 else
-say "Starting a studio: at the end, StudioSync's Studio page has Invite people, which makes the message to send each collaborator."
+say "Starting a studio: at the end, StudioSync's Studio page has Invite collaborators, which makes the message to send each collaborator."
 fi
 USERNAME_BS="$(plain "${BS_USER:-}")"
 while [ -z "$USERNAME_BS" ]; do
@@ -574,7 +574,8 @@ fi
 if [ "$TAG" = main ]; then
 V="$(curl -fsSL "https://github.com/$REPO/raw/main/index.xml" 2>/dev/null | awk '/<reapack name="StudioSync.lua"/{f=1} f&&/<\/reapack>/{f=0} f' |
 grep -o 'version name="[0-9.]*"' | grep -o '[0-9][0-9.]*' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
-[ -n "$V" ] && TAG="v$V"
+[ -n "$V" ] || V="$(echo "github.com/FmsJay/studiosync/raw/v0.74.1/installer/install_mac.sh" | sed 's#.*/raw/v##; s#/.*##')"
+TAG="v$V"
 fi
 ZREF="heads/$TAG"; case "$TAG" in v[0-9]*) ZREF="tags/$TAG";; esac
 curl -fsSL "https://codeload.github.com/$REPO/zip/refs/$ZREF" -o "$WORK/bandsync.zip" && ditto -x -k "$WORK/bandsync.zip" "$WORK/src"
@@ -583,7 +584,7 @@ HELPER="$(find "$WORK/src" -path '*/installer/studiosync_setup.lua' | head -1)"
 HDIR="$(dirname "$HELPER")"
 install_hop() {
 local from="$1" n=0 k dest
-[ -e "$from/StudioSync Hop.clap" ] || { warn "The StudioSync Hop plug-in isn't in this StudioSync download (plugin/dist): playing a bandmate's plug-ins needs it."; return 0; }
+[ -e "$from/StudioSync Hop.clap" ] || { warn "The StudioSync Hop plug-in isn't in this StudioSync download (plugin/dist): playing a collaborator's plug-ins needs it."; return 0; }
 for k in "clap:$2" "vst3:$3"; do
 dest="${k#*:}/StudioSync Hop.${k%%:*}"
 [ -e "$from/StudioSync Hop.${k%%:*}" ] || continue
@@ -664,7 +665,7 @@ pnote="$(grep -o '"persona_note": *"[^"]*"' "$HDIR/studiosync_setup_result.json"
 [ -n "$pnote" ] && echo "  - $pnote"
 [ -n "${TELL_DECENT:-}" ] && echo "  - Decent Sampler (free sampler with lots of free instruments) can't be installed for you: its maker asks for an email address first. Get it at decentsamples.com/product/decent-sampler-plugin."
 if yes "$HOSTING"; then
-echo "  - To bring in a collaborator: StudioSync's Studio page > Invite people, and send them what it copies (their installer is"
+echo "  - To bring in a collaborator: StudioSync's Studio page > Invite collaborators, and send them what it copies (their installer is"
 echo "    then already paired with you). When they've run it, a note in StudioSync's window says 'Let them in': press it."
 echo "    (Your Syncthing device ID, if they ask for it:  $MY_ID)"
 fi

@@ -20,7 +20,7 @@ A take is sent while it's being recorded, without losing quality. You can play i
 In a new room, anyone can change anything that nobody else is working on. When you edit a track, it's yours until you've left it alone for 10 minutes. StudioSync calls that a claim.
 
 - **Keep a track for yourself:** select it in REAPER and press **Claim selected tracks**, under **Session > Play together > Who edits what > More**. It stays yours until you press **Release**.
-- **Change something a bandmate has claimed:** just try. They get a question with **Release** and **Keep**. If they don't answer within 30 seconds, it goes back to how it was.
+- **Change something a collaborator has claimed:** just try. They get a question with **Release** and **Keep**. If they don't answer within 30 seconds, it goes back to how it was.
 
 The owner and admins can choose another rule in the same place, under **Who can edit**:
 
@@ -37,7 +37,7 @@ The owner and admins can choose another rule in the same place, under **Who can 
 
 ## See each other in REAPER
 
-Your bandmates' cursors, selections and mouse pointers show over REAPER's tracks, each in their own colour. A label says what they're doing. Click one to go there, or right-click it to follow them.
+Your collaborators' cursors, selections and mouse pointers show over REAPER's tracks, each in their own colour. A label says what they're doing. Click one to go there, or right-click it to follow them.
 
 On macOS and Linux they show over the tracks only. On Windows you also see them on the track names and the mixer. You can turn each part off under **Settings > You > In REAPER**.
 
@@ -47,7 +47,7 @@ On macOS and Linux they show over the tracks only. On Windows you also see them 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/arrange.png">
-  <img src="../images/arrange-light.png" alt="Project &gt; Arrange: drums, bass, Rhodes, guitar and vocals on a timeline with section names, two sticky notes and a bandmate's cursor" width="100%">
+  <img src="../images/arrange-light.png" alt="Project &gt; Arrange: drums, bass, Rhodes, guitar and vocals on a timeline with section names, two sticky notes and a collaborator's cursor" width="100%">
 </picture>
 
 It opens in **View**, where nothing you press changes the song. Press **Edit** to move, trim and draw for everyone. After 5 minutes without an edit it goes back to **View**.
@@ -69,7 +69,7 @@ You can write to **This room**, **This project**, the whole studio, a channel, o
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/chat.png">
-  <img src="../images/chat-light.png" alt="Chat: the band talks about the drums and the tempo of the bridge, with conversations on the left" width="100%">
+  <img src="../images/chat-light.png" alt="Chat: the studio talks about the drums and the tempo of the bridge, with conversations on the left" width="100%">
 </picture>
 
 A message to one person shows only for the two of you. It isn't locked, though: the files are in the studio's shared folder, where others in the studio could open them.

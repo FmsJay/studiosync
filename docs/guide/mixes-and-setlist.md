@@ -1,6 +1,6 @@
 # Mixes and setlist
 
-Make a mix for the band, stems for a mixer, or a practice mix without your own part. Then put the songs in order and take them on stage.
+Make a mix for everyone, stems for a mixer, or a practice mix without your own part. Then put the songs in order and take them on stage.
 
 ## Make a mix
 
@@ -50,6 +50,6 @@ Press **Stage view** to fill the screen.
 - **The song before:** Left Arrow or Page Up.
 - **Close:** Esc.
 
-A foot pedal that turns pages works too. If a song is playing, you have to press twice, so a slip of the foot doesn't stop the band.
+A foot pedal that turns pages works too. If a song is playing, you have to press twice, so a slip of the foot doesn't stop the show.
 
 Next: [AI tools](ai-tools.md)
