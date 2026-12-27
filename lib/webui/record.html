@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#161618">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="StudioSync">
+<title>StudioSync: Record</title>
+<link rel="manifest" href="phone.webmanifest">
+<link rel="apple-touch-icon" href="phone-icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="record.css">
+<link rel="stylesheet" href="sheet.css">
+<link rel="stylesheet" href="phonedaw.css">
+<link rel="stylesheet" href="vkeys.css">
+<link rel="stylesheet" href="voice.css">
+<script src="ask.js" defer></script>
+<script src="tip.js" defer></script>
+<script src="icons.js" defer></script>
+<script src="phonefile.js" defer></script>
+<script src="record.js" defer></script>
+<script src="voice.js" defer></script>
+<script src="vkeys.js" defer></script>
+<script src="video.js" defer></script>
+<script src="bars.js" defer></script>
+<script src="phonedaw.js" defer></script>
+<link rel="stylesheet" href="draw.css">
+<script src="anchor.js" defer></script>
+<script src="draw.js" defer></script>
+</head>
+<body>
+<header>
+<div class="title">
+<strong>Record</strong>
+<span id="where" class="dim"></span>
+</div>
+<span id="conn" class="conn" role="status">connecting</span>
+<a href="./" class="conn">Back</a>
+</header>
+<nav id="views" class="views" aria-label="Views">
+<button type="button" data-view="rec" aria-pressed="true">Record</button>
+<button type="button" data-view="arr" aria-pressed="false">Project</button>
+<button type="button" data-view="sht" aria-pressed="false">Sheet</button>
+<button type="button" data-view="ply" aria-pressed="false">Play</button>
+</nav>
+<section id="rec" aria-labelledby="rec-h">
+<h2 id="rec-h">A take from a phone</h2>
+<div id="insecure" class="note" hidden>
+<p>The browser lets a page use the microphone only on a secure (https) page, and this address isn't one.</p>
+<p id="securelink" hidden><a id="securea" href="#">Open the secure Record page</a></p>
+</div>
+<div id="phone" class="note" hidden>
+<p class="small">On a phone with Tailscale: <a id="phonea" href="#">the secure Record page</a> <button id="copy" type="button">Copy link</button></p>
+<p class="dim small">That https address needs <code>tailscale serve</code> set up once on the computer in the studio (its own port, 8443: anything
+already served stays as it is), and HTTPS certificates on for the tailnet. With certificates on, StudioSync sets it up by itself
+when this page opens; the button is for doing it now.</p>
+<button id="setup" type="button">Set up the secure link</button>
+</div>
+<div id="older" class="note bad" hidden>The computer's StudioSync extension is older: update it to record from a phone.</div>
+<div id="installrow" class="note" hidden>
+<p class="small">Put this on your home screen and it opens without the studio computer: takes wait on the phone and go in when the computer's back.</p>
+<button id="install" type="button" hidden>Install the app</button>
+<p id="ioshint" class="dim small" hidden>On iPhone: Share, then Add to Home Screen. Open it once while the studio computer is on.</p>
+</div>
+<label for="song">Project</label>
+<select id="song"></select>
+<label for="track">Track</label>
+<select id="track"></select>
+<p id="trackwhy" class="dim small"></p>
+<label for="singer">Your name (for the take's name)</label>
+<input id="singer" maxlength="32" autocomplete="name" enterkeyhint="done">
+<label for="along">Play along to</label>
+<select id="along">
+<option value="computer">the computer playing the project</option>
+<option value="phone">the mix, on this phone (headphones)</option>
+</select>
+<div id="mixrow" class="note phoneonly" hidden>
+<p id="mixinfo" class="small"></p>
+<button id="getmix" type="button" hidden>Keep it on this phone</button>
+<div id="practice" hidden><h3>Practice mixes</h3><ul id="pracs"></ul></div>
+</div>
+<div class="phoneonly" hidden>
+<label for="from">Start from (m:ss in the project)</label>
+<input id="from" inputmode="decimal" autocomplete="off" enterkeyhint="done">
+</div>
+<div class="componly">
+<label for="bars">Count-in</label>
+<select id="bars">
+<option value="0">none</option><option value="1" selected>1 bar</option><option value="2">2 bars</option>
+</select>
+</div>
+<div id="whatrow" hidden>
+<label for="what">Record</label>
+<select id="what"><option value="audio">audio</option><option value="midi">MIDI: a keyboard (USB) or the Play view’s keys and pads</option></select>
+</div>
+<div class="audioonly">
+<label for="input">Input</label>
+<select id="input"><option value="">the phone's own choice</option></select>
+<label for="chans">Channels</label>
+<select id="chans">
+<option value="0">input 1</option><option value="1">input 2</option>
+<option value="stereo">inputs 1 and 2, as stereo</option><option value="sum">inputs 1 and 2, mixed to mono</option>
+</select>
+<p id="inputwhy" class="dim small"></p>
+</div>
+<div class="midionly" hidden>
+<label for="midiin">Keyboard</label>
+<select id="midiin"><option value="">every MIDI keyboard plugged in</option></select>
+</div>
+<details class="phoneonly small" hidden>
+<summary>Timing</summary>
+<label for="extra">This phone's extra delay (ms, added to what the browser reports; Bluetooth headphones need a lot)</label>
+<input id="extra" type="number" inputmode="numeric" step="1" value="0">
+</details>
+<details id="hp" class="small">
+<summary>Headphones: hear yourself, reverb, EQ</summary>
+<label class="chk"><input id="monon" type="checkbox"> Hear yourself while recording (wired headphones: a speaker feeds back)</label>
+<p id="monlat" class="dim small"></p>
+<label for="monlvl">Your voice</label><input id="monlvl" type="range" min="0" max="1.5" step="0.01" value="0.8">
+<label for="monrev">Reverb on your voice</label><input id="monrev" type="range" min="0" max="1" step="0.01" value="0.25">
+<label for="mixlvl">The mix, on this phone</label><input id="mixlvl" type="range" min="0" max="1.5" step="0.01" value="1">
+<label for="eqlo">EQ: low</label><input id="eqlo" type="range" min="-12" max="12" step="1" value="0">
+<label for="eqmid">EQ: middle</label><input id="eqmid" type="range" min="-12" max="12" step="1" value="0">
+<label for="eqhi">EQ: high</label><input id="eqhi" type="range" min="-12" max="12" step="1" value="0">
+<p class="dim small">Only in your headphones: the take is recorded dry and nothing here goes into the project. The EQ is on everything
+you hear from this phone.</p>
+</details>
+<div id="big" class="big" aria-live="polite">
+<div id="pos" class="pos">0:00.0</div>
+<div id="state" class="dim">stopped</div>
+</div>
+<div class="row">
+<button id="go" type="button" class="recbtn">Record</button>
+<button id="stop" type="button" hidden>Stop</button>
+</div>
+<p id="msg" class="small" role="status"></p>
+<div id="nudge" class="row" hidden>
+<span class="dim small">The take just put in sounds early or late? Move it:</span>
+<button type="button" data-ms="-20">-20 ms</button><button type="button" data-ms="-5">-5</button>
+<button type="button" data-ms="5">+5</button><button type="button" data-ms="20">+20 ms</button>
+</div>
+<h2 id="takes-h">Takes</h2>
+<ul id="takes" aria-labelledby="takes-h"></ul>
+<p id="notakes" class="dim small">No takes of this project on this phone.</p>
+<p id="waiting" class="small"></p>
+<p class="dim small">With the computer: listen to it playing the project (its speakers, or headphones from it) and sing along; the take goes
+in where the project was playing when this phone heard it. With the mix on this phone: wear wired headphones; the take knows its own place in the
+project. Either way the timing is measured, not perfect, hence the nudge. Every take is kept on this phone until the computer has put it in.</p>
+<details class="dim small">
+<summary>What a browser can and can't do here</summary>
+<ul class="limits">
+<li>Two inputs at most: input 1, input 2, both as stereo, or both mixed. More, as separate tracks, needs a native app.</li>
+<li>Android Chrome lets the page pick the interface. On iPhone the input is the one iOS uses: plug the interface in before opening the
+app; iOS may give only one channel.</li>
+<li>MIDI keyboards work where the browser has Web MIDI: Android Chrome, not iPhone. The Play view’s on-screen keys and pads work everywhere.</li>
+<li>Hearing yourself through the phone (Headphones) comes late by the delay shown there: often 20-80 ms on Android, more on
+Bluetooth. Fine for a reverb to sing into, not for tight timing; low-latency monitoring needs a native app.</li>
+<li>The Project view's own levels are for this phone's playback: the mix (one file) and this phone's takes. The project's tracks inside the
+mix can't be turned up or down on the phone; changing a track in the project needs the studio computer and the room's say-so.</li>
+<li>Keep the screen on and the app in front while recording: a phone pauses a page in the background.</li>
+<li>Bluetooth headphones add a delay the browser can't see: set it under Timing, or nudge.</li>
+<li>The app belongs to the computer it was installed from: its takes go to that computer, once it has the project open in front.</li>
+<li>A mix is taken to start at the project's start (as History > Mixes makes it).</li>
+</ul>
+</details>
+</section>
+<section id="arr" class="pview" aria-label="Project" hidden>
+<div class="arow">
+<button id="alisten" type="button">Listen</button>
+<span id="apos" class="apos">0:00.0</span>
+<button id="afit" type="button">Fit</button>
+<button id="avoice" type="button" aria-label="Voice note"></button>
+</div>
+<div id="awrap" class="awrap"><canvas id="acv" role="img" aria-label="The project’s tracks and items, with this phone’s takes in place"></canvas></div>
+<p id="awhy" class="dim small" role="status"></p>
+<div id="apanel" class="note" hidden></div>
+<h2>Comments</h2>
+<ol id="acoms" class="acoms"></ol>
+<form id="acomf" class="arow" autocomplete="off">
+<input id="acomt" maxlength="500" placeholder="A comment at the cursor" aria-label="Comment" enterkeyhint="send">
+<button type="submit">Send</button>
+</form>
+</section>
+<section id="ply" class="pview" aria-label="Play" hidden>
+<div class="arow wrap">
+<select id="ktrack" aria-label="Track"></select>
+<label class="chk"><input id="klive" type="checkbox"> Live into REAPER</label>
+<button id="krec" type="button" class="recbtn small">Record a MIDI take</button>
+</div>
+<p id="kstate" class="dim small" role="status"></p>
+<div id="kbox" class="kbox"></div>
+<p id="kwhy" class="dim small" role="status"></p>
+</section>
+<section id="sht" class="pview" aria-label="Sheet" hidden>
+<div class="tptop">
+<span id="tpwhere" class="tpwhere"></span>
+<button id="tpsmall" type="button" aria-label="Smaller text">A-</button>
+<button id="tpbigger" type="button" aria-label="Bigger text">A+</button>
+</div>
+<div id="tpbody" class="tpbody"></div>
+</section>
+</body>
+</html>

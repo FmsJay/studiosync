@@ -54,7 +54,7 @@ Download the installer for your computer. It sets up REAPER (if you don't have i
 **Linux:**
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_linux.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.75.0/installer/install_linux.sh?$(date +%s)" | bash
 ```
 
 Then restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
@@ -67,13 +67,13 @@ It runs the same installer, and your computer doesn't stop it.
 **Windows:** press Start, type PowerShell, open it, and paste:
 
 ```powershell
-$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.75.0/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 **macOS:** press Cmd+Space, type Terminal, open it, and paste:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.74.2/installer/install_mac.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.75.0/installer/install_mac.sh?$(date +%s)" | bash
 ```
 
 </details>
@@ -161,7 +161,7 @@ Send a guest a link, and they record from their browser without REAPER. Catch an
 
 ## Good to know
 
-- **Distance is real.** Sound takes time to travel between homes. StudioSync measures it and suggests the way of playing that works at your distance.
+- **Distance is real.** Sound takes time to travel between studios. StudioSync measures it and suggests the way of playing that works at your distance.
 - **Your work stays with you.** It lives on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
 - **AI is off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
 

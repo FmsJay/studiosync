@@ -1,0 +1,39 @@
+.snotes { --paper: #fff3b8; --edge: #c2b062; position: absolute; right: 0; bottom: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .snotes { --paper: #e9dc9f; --edge: #8e7f45; } }
+:root[data-theme="dark"] .snotes { --paper: #e9dc9f; --edge: #8e7f45; }
+.snote { position: absolute; left: 0; top: 0; color: #1c1c1e; background: var(--paper); border: 1px solid var(--edge); border-left: 3px solid var(--who); font-size: var(--fs-1); line-height: 15px;
+pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.snote.open { width: 216px; }
+.snote.moving { z-index: 1; opacity: .85; }
+.snote button { min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: inherit; }
+.snote button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.snote .sfold { display: flex; gap: 5px; height: 18px; padding: 1px 7px 0 5px; text-align: left; cursor: pointer; }
+.snote:not(.open) .stext { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snote .scount, .snote .swhen, .snote .snext { color: #57523a; }
+.snote.open .sfold { display: block; width: 100%; height: auto; padding: 5px 8px 0; }
+.shead { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.swho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.swhen { flex: none; }
+.snote.open .stext { display: block; overflow-wrap: anywhere; }
+.sfoot { display: flex; }
+.snote .sfoot button { height: 24px; padding: 0 8px; cursor: pointer; }
+.snote .sfoot button:hover { text-decoration: underline; }
+.snote .sdone { margin-left: auto; font-weight: 600; }
+.snote .sdone:disabled { opacity: .5; cursor: default; text-decoration: none; }
+.dnotes { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-2); color: var(--dim); }
+.dnotes select { font: inherit; color: var(--text); padding: 3px 4px; }
+@media (pointer: coarse) { .snote:not(.open) .sfold { height: 30px; align-items: center; } .snote .sfoot button { height: 36px; padding: 0 14px; } }
+.dadd { display: inline-flex; }
+.song:not(.ssediting) .dedit { column-gap: var(--sp-1); }
+.dadd .dnote { border-radius: var(--r-s) 0 0 var(--r-s); }
+.dadd .dtalk { margin-left: -1px; padding: 3px 6px; border-radius: 0 var(--r-s) var(--r-s) 0; }
+.dadd button:is(:hover, :focus-visible, .on) { position: relative; z-index: 1; }
+.dtalk[aria-pressed="true"] { background: none; }
+@media (min-width: 1600px), (max-width: 599px) { .dtalk:not(.on) .vlabel:empty::after { content: 'Voice note'; margin-left: 4px; } }
+.snote .vrow { gap: 6px; padding: 4px 8px 0; }
+.snote .vplay { height: 24px; min-width: 34px; font-weight: 600; text-align: left; cursor: pointer; }
+.snote .vplay:hover { text-decoration: underline; }
+.snote .vplay:disabled { opacity: .5; cursor: default; text-decoration: none; }
+.snote .sfold .ssi { flex: none; width: 12px; height: 15px; }
+.snote:not(.open) .sfold:has(.ssi) { gap: 3px; }
+@media (pointer: coarse) { .snote .vplay { min-width: 44px; } }

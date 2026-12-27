@@ -4,14 +4,16 @@ Everyone works in their own REAPER, on the same song. When you're all online, a 
 
 ## What stays the same for everyone
 
-- tracks, folders, faders, pan, mutes and track names
+- tracks, folders, pan and track names
 - recordings, items, fades, MIDI notes and automation
 - plug-ins and their settings
 - tempo, time signature, markers and regions
 
 A take is sent while it's being recorded, without losing quality. You can play it before it's all there. Changing it has to wait until it is.
 
-**Only yours:** solo, the master fader, record arm, audio inputs and outputs, and REAPER's own preferences.
+**My mix** keeps faders, manual mutes and solos private. On **Studio mix**, you share them with the others on that mix. A solo ends when its owner leaves. When you listen to someone's mix, you hear their changes live over the direct link.
+
+The master fader, record arm, audio inputs and outputs, and REAPER's own preferences stay yours.
 
 **If a computer crashes during a take,** StudioSync offers what was recorded when you open the song again.
 

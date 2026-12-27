@@ -24,7 +24,7 @@ API version 1, StudioSync 0.58.64 and later. Fields and verbs are only ever adde
 | `here` | the others in the project now, sorted |
 | `claims` | `[ { "user": "Alex", "tracks": ["Gtr", "Keys"] }, { "user": "Sam", "tracks": ["Bass"] } ]`: each person's claimed tracks (always a list, `[]` when nobody has claimed anything) |
 | `hold`, `held` | always `false` and `0`: Hold my changes was removed (2026-11-20; test in a new room instead). Kept, as fields never go |
-| `local_mix` | Control your own mix is on |
+| `local_mix` | Private playback of My mix (the default), a collaborator’s mix or a saved mix. Applies to faders, manual mutes and solos. Pan and plug-ins stay shared. |
 
 `GetExtState("StudioSync API", "beat")` is the `reaper.time_precise()` of Live sync's last look. If it's more than 10 seconds old
 (no studio project in front, or Live sync stopped), the state is out of date: treat it as "no session".
@@ -57,7 +57,7 @@ asks, and opens if it was closed (from the Lua helper; a bare ExtState request w
 | `takecontrol` | Take control |
 | `hold` | nothing but a log line: Hold my changes was removed (test in a new room instead) |
 | `claim` | claim the selected tracks |
-| `localmix` | Local mixing on/off (off asks whose mix to keep) |
+| `localmix` | Switch Studio mix and My mix, or return from a collaborator’s or saved mix |
 | `keeplocal` | keep the selected (new) tracks on this computer, or share them again |
 | `realtime` | Real time mode on/off |
 | `undo`, `redo` | your own last change, for everyone (it asks first) |
