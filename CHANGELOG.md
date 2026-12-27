@@ -2,6 +2,22 @@
 
 The ten newest versions, newest first. The version you have is on **Health > Updates**.
 
+## 0.75.0 (2026-12-27)
+
+**New**
+- **My mix and Studio mix**: your faders, mutes and solos now stay with you unless you choose the studio mix. Switch on the Mixer or the side bar, and both are kept. Pan and plug-ins are shared on every mix. Songs where you already chose keep your choice.
+- **Share my mix** lets everyone try yours live and go back with one press, or makes it the studio mix.
+- **Following someone** plays their mix too, or keep your own while you follow.
+- **Saved mixes** on the Mixer: name a mix, listen to it, use it as yours or make it the studio mix. The studio mix is saved by itself before anyone replaces it.
+- **Cursors show faces.** The picture is the pointer. Names show only when someone starts or does something, or you point at them. **Settings > This computer > Names on cursors** changes that.
+- **Clips move live.** When someone drags, trims or fades a clip, everyone sees it glide instead of jumping when they let go.
+- **Slim side bar** gives you more room for tracks in REAPER. On Windows, press the arrow beside Dock to shrink StudioSync or bring it back to the same width. You can give it a shortcut, or let it fold by itself: **Settings > This computer > Fold the side panel by itself**.
+- **Project** opens on the Mixer on a computer, and on Arrange on a phone.
+- **The floating window** shrinks to its own top bar, in the same place, when you click into REAPER and it covers your tracks.
+
+**Fixed**
+- **Recording together** now shows a collaborator's waveform as they record. The take used to stay blank until they stopped.
+
 ## 0.74.2 (2026-12-26)
 
 **New**
@@ -95,9 +111,3 @@ The ten newest versions, newest first. The version you have is on **Health > Upd
 - **Redesigned UI and easier joining:** Simpler, faster pages across the window, and studio joining works without Tailscale.
 - **Lossless FLAC streaming takes:** Takes travel compressed as FLAC and save as 24-bit WAV, growing live on collaborators' screens while recording, resuming after dropped connections, and preserving each song's sample rate and recording format.
 - **History and recording fixes:** History restores match their preview and undo in one step, count-in length is shared with the song, History holds your selected moment as new edits arrive, and solo recordings stream to collaborators who join mid-take.
-
-## 0.68.0 (2026-12-22)
-
-- **Keep the last few minutes:** Play first and save the last few minutes into the project for yourself or everyone.
-- **Setlists, mix tools, and take inbox:** Shared setlists that open the next song for everyone, automatic rule-based mix feedback notes, per-collaborator pan in monitor mix, minus-one practice mixes, and phone/guest takes waiting in **Session > Takes** until you put them in.
-- **Reliability fixes:** Full-review fixes for song/track/take targeting, preventing old copies from overwriting newer work, end-to-end file verification, and restoring render settings. Updated extension to 1.0.48 and Hop plug-in to 0.2.2.

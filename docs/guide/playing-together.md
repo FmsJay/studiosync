@@ -1,6 +1,6 @@
 # Playing together
 
-Hear each other, count in together, and record at the same time from different homes. It all starts on **Session > Play together**.
+Hear each other, count in together, and record at the same time from different places. It all starts on **Session > Play together**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/play-together.png">
@@ -37,7 +37,7 @@ On **Project > Mixer**, under **Your monitor mix**, you set how loud each collab
 
 ## Which way to play
 
-Sound takes time to travel between homes. Under **Playing together**, StudioSync measures it and says what works at your distance. Press **Use this** to take its advice, or choose for yourself under **More**:
+Sound takes time to travel between studios. Under **Playing together**, StudioSync measures it and says what works at your distance. Press **Use this** to take its advice, or choose for yourself under **More**:
 
 - **Follow** someone. Your REAPER plays, stops and scrolls with theirs. **Resume** takes you back to them after you've scrolled away.
 - **Real time mode** lets anyone press play for all of you. There are two ways to hear each other:
@@ -55,9 +55,9 @@ Did you play something good while nobody was recording?
 
 It's added after the end of the song, for everyone who had it on, each on their own track and lined up. While it's on, the others can see that you're keeping what's played.
 
-## Mix for yourself
+## Whose mix you hear
 
-Do you want your own balance in your headphones? Under **Hearing each other > More**, tick **Local mixing (your faders and pan stay yours)**. When you turn it off, StudioSync asks whose mix to keep.
+**My mix** starts with the studio’s sound and keeps your faders, manual mutes and solos private. Pan, automation and plug-ins stay shared. On **Play together** or **Mixer**, choose **Studio mix** to share those controls too. Live solos end when their owner leaves. Following someone from Studio mix picks their mix. From My mix you keep yours. Switch without leaving the follow. **Share my mix** lets everyone try it or makes it the studio mix. **Mixer > Saved mixes** keeps named mixes and the last 20 backups before replacements. Press **Listen** to try one, then the side bar’s mix button to go back. Change the opening reminder in **Settings > You**.
 
 ## Video and screen share
 
