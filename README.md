@@ -158,7 +158,7 @@ Send a guest a link, and they record from their browser without REAPER. Catch an
 
 - **Playing live together:** StudioSync checks each connection and picks the best way for each person by itself. Everything else, from edits to takes and mixes, is real time wherever you are.
 - **Your work stays with you.** It lives on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
-- **AI is off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
+- **Stem separation and other tools are off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
 
 ## Help and ideas
 
