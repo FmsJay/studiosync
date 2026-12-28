@@ -34,7 +34,7 @@ On **Health > Updates**:
 
 ## Report a bug or ask for a feature
 
-Choose **Report a bug…** or **Request a feature…** in the **⋯** menu, and write what happened in your own words.
+Press **Feedback** at the top of the window, choose **Report a bug** or **Request a feature**, and write it in your own words.
 
 - **What's sent** shows the exact text. StudioSync takes out the names, folders, addresses and codes it knows. Read it, and change your words if something private is left.
 - Untick **Add versions and Health's checks** if you don't want those in it. They do help us.

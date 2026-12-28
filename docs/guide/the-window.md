@@ -15,6 +15,8 @@ It opens by itself with a shared song. You can also open it with the **StudioSyn
 - **In your browser:** choose **Open in the browser** in the **⋯** menu.
 - **On your phone:** see [Guests and phones](guests-and-phones.md#set-up-your-phone).
 
+When the window floats, use the switch beside Minimise to choose the strip or the small button. You can switch to the button from the strip, too. On Windows the strip fits its contents, and you can drag its right edge to keep a different width or double-click the edge to fit again.
+
 **Pop out this page** in the **⋯** menu gives Chat, the Mixer or another page a window of its own. What the floating window does when you click REAPER is up to you: **Settings > This computer > When REAPER takes the focus**.
 
 ## The top bar
@@ -26,7 +28,8 @@ It opens by itself with a shared song. You can also open it with the **StudioSyn
 - **Save the last 3 minutes** puts what you've just played into the song. It shows when someone has [Keep what I play](playing-together.md#save-the-last-few-minutes) on.
 - **Undo and Redo** take back your own last change, for everyone.
 - **The bell** holds questions and messages for you. A question that needs an answer now also shows in a line under the top bar.
-- **⋯** has the rest: **Save a version…**, **Sync and exit**, **Report a bug…**, **Request a feature…** and **Support StudioSync…**, which opens our Ko-fi page.
+- **Feedback** is where you report a bug or ask for a feature. StudioSync is new, so please use it. In a narrow window it's an icon, or in the **⋯** menu.
+- **⋯** has the rest: **Save a version…**, **Sync and exit** and **Support StudioSync…**, which opens our Ko-fi page.
 
 **Finished for today?** Choose **Sync and exit**. It saves, waits until your work has reached the others, and tells you when it's safe to close REAPER.
 
