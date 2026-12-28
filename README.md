@@ -45,37 +45,32 @@ Download the installer for your computer. It sets up REAPER (if you don't have i
 2. Double-click **Install StudioSync (Windows)**.
 3. If Windows says it protected your PC, choose **More info**, then **Run anyway**.
 
-**Mac**
-1. [**Download for Mac**](https://github.com/FmsJay/studiosync/releases/latest/download/StudioSync-Mac.zip) and open the zip.
-2. Double-click **Install StudioSync (Mac)**. macOS stops it the first time.
-3. Open **System Settings > Privacy & Security**, scroll down, choose **Open Anyway**, and open the file again.
-
-**Linux:**
-
-```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_linux.sh?$(date +%s)" | bash
-```
-
-Then restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
-
-<details>
-<summary>Prefer to paste a command?</summary>
-
-It runs the same installer, and your computer doesn't stop it.
-
-**Windows:** press Start, type PowerShell, open it, and paste:
+Or use a command. Press Start, type PowerShell, open it, and paste:
 
 ```powershell
 $f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
-**macOS:** press Cmd+Space, type Terminal, open it, and paste:
+**Mac**
+1. [**Download for Mac**](https://github.com/FmsJay/studiosync/releases/latest/download/StudioSync-Mac.zip) and open the zip.
+2. Double-click **Install StudioSync (Mac)**. macOS stops it the first time.
+3. Open **System Settings > Privacy & Security**, scroll down, choose **Open Anyway**, and open the file again.
+
+Or use a command. Press Cmd+Space, type Terminal, open it, and paste:
 
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_mac.sh?$(date +%s)" | bash
 ```
 
-</details>
+**Linux**
+
+Open a terminal and paste:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_linux.sh?$(date +%s)" | bash
+```
+
+Both ways run the same installer. When it's done, restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
 
 <details>
 <summary>Already use ReaPack? What gets installed? Which systems?</summary>
