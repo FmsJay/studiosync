@@ -32,7 +32,8 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: four people edit one project at once, each cursor showing its person's picture. A clip one of them drags glides along on all four screens. Then someone shares a mix, and a collaborator's faders move to it" width="100%"></picture>
+  <a href="https://youtu.be/Nb8e0-1iHUY"><strong>▶ Watch the trailer</strong></a> (1:30)<br><br>
+  <a href="https://youtu.be/Nb8e0-1iHUY"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: four people edit one project at once, each cursor showing its person's picture. A clip one of them drags glides along on all four screens. Then someone shares a mix, and a collaborator's faders move to it" width="100%"></picture></a>
 </p>
 
 ## Install
