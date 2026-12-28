@@ -55,7 +55,7 @@ Download the installer for your computer. It sets up REAPER (if you don't have i
 **Linux:**
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.0/installer/install_linux.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_linux.sh?$(date +%s)" | bash
 ```
 
 Then restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
@@ -68,13 +68,13 @@ It runs the same installer, and your computer doesn't stop it.
 **Windows:** press Start, type PowerShell, open it, and paste:
 
 ```powershell
-$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.0/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 **macOS:** press Cmd+Space, type Terminal, open it, and paste:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.0/installer/install_mac.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.1/installer/install_mac.sh?$(date +%s)" | bash
 ```
 
 </details>
@@ -152,13 +152,13 @@ Send a guest a link, and they record from their browser without REAPER. Catch an
 - **Start here:** [your first project together](docs/guide/README.md#your-first-project-together), [install](docs/guide/install.md), [studios and collaborators](docs/guide/studios-and-people.md), [the window](docs/guide/the-window.md)
 - **Work together:** [playing together](docs/guide/playing-together.md), [editing together](docs/guide/editing-together.md), [history and backups](docs/guide/history.md), [plug-ins](docs/guide/plug-ins.md)
 - **Share it:** [guests and phones](docs/guide/guests-and-phones.md), [mixes and setlist](docs/guide/mixes-and-setlist.md)
-- **Look it up:** [health and troubleshooting](docs/guide/health-and-troubleshooting.md), [privacy and security](docs/guide/privacy-and-security.md), [keys and actions](docs/guide/keys-and-actions.md), [AI tools](docs/guide/ai-tools.md), [what's new](CHANGELOG.md)
+- **Look it up:** [health and troubleshooting](docs/guide/health-and-troubleshooting.md), [privacy and security](docs/guide/privacy-and-security.md), [keys and actions](docs/guide/keys-and-actions.md), [tools](docs/guide/tools.md), [what's new](CHANGELOG.md)
 
 ## Good to know
 
 - **Playing live together:** StudioSync checks each connection and picks the best way for each person by itself. Everything else, from edits to takes and mixes, is real time wherever you are.
 - **Your work stays with you.** It lives on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
-- **Stem separation and other tools are off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
+- **Extra tools are there if you want them.** Split a mix into stems, or turn a recorded part into MIDI, right on your own computer. They're off until the studio's owner or an admin turns them on, and they ask before every run.
 
 ## Help and ideas
 

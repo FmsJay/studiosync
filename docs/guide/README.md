@@ -34,7 +34,7 @@ When you're done, choose **Sync and exit** in the **⋯** menu. It waits until y
 
 - [Guests and phones](guests-and-phones.md): someone without REAPER, listening links, recording on your phone
 - [Mixes and setlist](mixes-and-setlist.md): mixes, stems, practice mixes, client links, the setlist on stage
-- [AI tools](ai-tools.md): optional, and off until your studio turns them on
+- [Tools: stems and audio to MIDI](tools.md): optional, and off until your studio turns them on
 
 ## Help
 

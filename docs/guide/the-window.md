@@ -39,7 +39,7 @@ When the window floats, use the switch beside Minimise to choose the strip or th
 |---|---|
 | **Studio** | **Home** (songs, studios, who's online), **Setlist** and **Collaborators** (invitations and guests) |
 | **Session** | **Who's here**, **Play together**, **Takes** and **Rooms** |
-| **Project** | **Mixer** (first on a computer), **Arrange** (first on a phone), **Sheet** (lyrics and chords), **Beat** and **AI** |
+| **Project** | **Mixer** (first on a computer), **Arrange** (first on a phone), **Sheet** (lyrics and chords), **Beat** and **Tools** |
 | **Chat** | Messages, to-dos and links, for this room, the song, the studio or one person |
 | **History** | **Changes**, **Versions**, **Playback** and **Mixes** |
 | **Plug-ins** | What this song uses, and trying a collaborator's |
