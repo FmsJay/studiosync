@@ -1,0 +1,7 @@
+.keepbar { flex: none; }
+.keepbar button { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2); white-space: nowrap; }
+.keepwho { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 1100px) { .keepword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 760px) { .keepbar button { display: none; } }
+.keepbar[hidden], .keepcard[hidden] { display: none; }
+.keeprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; }

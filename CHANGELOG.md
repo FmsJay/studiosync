@@ -2,6 +2,29 @@
 
 The ten newest versions, newest first. The version you have is on **Health > Updates**.
 
+## 0.76.0 (2026-12-27)
+
+**New**
+- **Playing together picks the best way by itself.** **Play live together** checks each connection: close collaborators play live, others come in behind them on the beat, and it keeps adjusting while you play. It says **based on connection** so you know why. You can still choose a way yourself under **More**.
+- **Record together** gives everyone the same start plan, so each take lands where it was played.
+- **Watch your song evolve:** Playback in **History** shows the real waveforms and MIDI notes as the song grows.
+- **Feedback** is a button at the top of the window now, for bugs and ideas.
+- **Strip or small button:** choose what the floating window shrinks to with the button beside Minimise, also from the strip.
+
+**Better**
+- **The strip is much smaller.** It fits its words, stays at the left where the logo is, and on Windows you can drag its right edge. Double-click that edge to fit it again.
+- A click anywhere on the slim side bar opens it.
+- Distance no longer counts as a problem. It only decides how you hear each other while you play or record together.
+- StudioSync's name wears its logo's colours.
+
+**Fixed**
+- The strip stays on the screen that shows most of the window, and the window opens again where it was.
+- Clips and waveforms no longer flicker while a collaborator drags or records.
+- A take recorded as FLAC shows its waveform while it's still being recorded.
+- Listening to a take while it's still being recorded catches up at once after the connection stalls.
+- Recording behind the beat at fast tempos: you hear the others' takes from their first note. At 180 BPM they could stay silent.
+- Playing together **a bar later** no longer dips at each bar line.
+
 ## 0.75.0 (2026-12-27)
 
 **New**
@@ -104,10 +127,3 @@ The ten newest versions, newest first. The version you have is on **Health > Upd
 - **Blind take voting and chat:** Vote on takes without knowing whose they are, all equally loud, in **Session > Takes**, and separate per-person and per-group conversations in **Chat**.
 - **Performance and guests:** Undo and History no longer freeze REAPER in rooms with thousands of changes. Public-link guests use roughly a tenth of the bandwidth, stay aligned after stalls, and keep working if the page closes. Updates now arrive through ReaPack from GitHub.
 - **Sync and undo fixes:** Fixed rapid fader moves, deleted-take leftovers, stuck outgoing counts, Hop knob snap-backs, split undos, automated plug-in knob false edits, and Drive sync on large histories.
-
-## 0.69.0 (2026-12-23)
-
-- **Collaborators over REAPER tracks:** Live playheads, cursors, selections, and activity labels drawn right over REAPER's arrange view.
-- **Redesigned UI and easier joining:** Simpler, faster pages across the window, and studio joining works without Tailscale.
-- **Lossless FLAC streaming takes:** Takes travel compressed as FLAC and save as 24-bit WAV, growing live on collaborators' screens while recording, resuming after dropped connections, and preserving each song's sample rate and recording format.
-- **History and recording fixes:** History restores match their preview and undo in one step, count-in length is shared with the song, History holds your selected moment as new edits arrive, and solo recordings stream to collaborators who join mid-take.

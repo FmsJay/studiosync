@@ -1,0 +1,22 @@
+.drlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+.drlayer.on { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.drbar, .drtools, .drsw, .drsz { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.drbar .chip { margin-left: var(--sp-1); }
+.drtools[hidden] { display: none; }
+.drbar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.drbar button:disabled { opacity: .45; cursor: default; }
+.drbar .drswatch { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 50%; border: 1px solid var(--dim); }
+.drbar .drswatch[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+.drsw input[type="color"] { width: 26px; height: 22px; padding: 0; border: 0; background: none; }
+.drshow { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-2); margin-right: var(--sp-2); }
+.drsaid { font-size: var(--fs-1); }
+.mxstrips + .drbar, .drbar + .mxstrips { margin-top: 6px; }
+.dmode + .drbar { margin-left: var(--sp-3); }
+#arr .arow { flex-wrap: wrap; }
+.drhist { margin-top: 6px; font-size: var(--fs-1); }
+.drhist[hidden] { display: none; }
+.drhist canvas { display: block; width: 100%; height: 110px; }
+@media (pointer: coarse) {
+.drbar, .drtools, .drsw, .drsz { gap: 8px; }
+.drtools > button:nth-of-type(3) { margin-left: 16px; }
+}

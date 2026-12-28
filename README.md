@@ -54,7 +54,7 @@ Download the installer for your computer. It sets up REAPER (if you don't have i
 **Linux:**
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.75.0/installer/install_linux.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.0/installer/install_linux.sh?$(date +%s)" | bash
 ```
 
 Then restart REAPER once. StudioSync opens inside it, and **Studio > Home** has **Start a studio** and **Join a studio**.
@@ -67,13 +67,13 @@ It runs the same installer, and your computer doesn't stop it.
 **Windows:** press Start, type PowerShell, open it, and paste:
 
 ```powershell
-$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.75.0/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
+$f="$env:TEMP\studiosync_install.ps1"; iwr -UseBasicParsing "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.0/installer/install_windows.ps1" -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f
 ```
 
 **macOS:** press Cmd+Space, type Terminal, open it, and paste:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.75.0/installer/install_mac.sh?$(date +%s)" | bash
+curl -fsSL "https://raw.githubusercontent.com/FmsJay/studiosync/v0.76.0/installer/install_mac.sh?$(date +%s)" | bash
 ```
 
 </details>
@@ -155,13 +155,13 @@ Send a guest a link, and they record from their browser without REAPER. Catch an
 
 ## Good to know
 
-- **Distance is real.** Sound takes time to travel between studios. StudioSync measures it and suggests the way of playing that works at your distance.
+- **Playing live together:** StudioSync checks each connection and picks the best way for each person by itself. Everything else, from edits to takes and mixes, is real time wherever you are.
 - **Your work stays with you.** It lives on your own computers, and in your own cloud drive if you connect one. Everyone in a studio can open its files, so only invite people you trust.
 - **AI is off** until the studio's owner or an admin turns it on. The tools run on your own computer and ask before every run.
 
 ## Help and ideas
 
-In StudioSync, choose **Report a bug…** or **Request a feature…** in the **⋯** menu at the top. StudioSync takes out the names, folders and codes it knows, and you read the text before you send it.
+In StudioSync, press **Feedback** at the top of the window, then choose **Report a bug** or **Request a feature**. StudioSync takes out the names, folders and codes it knows, and you read the text before you send it.
 
 You can also [open an issue here](https://github.com/FmsJay/studiosync/issues) or write to wholestepstudios@gmail.com. Found a security problem? Please email it instead of posting it: see [SECURITY.md](SECURITY.md).
 

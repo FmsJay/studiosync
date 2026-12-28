@@ -1220,6 +1220,312 @@
         <source file="lib/webui/voice.css" hash="1220a9cfbb58fb4279f86c152fdb3f557eda415c653a0c4d3182ec197def407dc6e3">https://github.com/FmsJay/studiosync/raw/v0.75.0/lib/webui/voice.css</source>
         <source file="lib/webui/voice.js" hash="12202a24d1e00f232ce34b216e725958ef64188a797bbe408861dad4b20029f36ef8">https://github.com/FmsJay/studiosync/raw/v0.75.0/lib/webui/voice.js</source>
       </version>
+      <version name="0.76.0" author="Whole Step" time="2026-12-28T01:01:22Z">
+        <changelog>Playing together picks the best way for each person by itself, at any tempo. Watch your song evolve shows real waveforms. A Feedback button on the window. A much smaller strip.</changelog>
+        <source file="StudioSync - Add a note here.lua" main="main" hash="12209094496d44d7a4794f3f8310147a99b70afb664fb5b0efcae7eb5e9fd0e72bd2">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Add%20a%20note%20here.lua</source>
+        <source file="StudioSync - Autostart.lua" main="main" hash="12205770bfe67ce4e61487005c3ea1b17e1d82179fd6b746bf991af443cb858174f2">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Autostart.lua</source>
+        <source file="StudioSync - Claim selected tracks.lua" main="main" hash="122078412fcfa3f1543709754733271641c89fce85d5ded1383e608d03c3879d5558">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Claim%20selected%20tracks.lua</source>
+        <source file="StudioSync - Draw.lua" main="main" hash="1220b04ad760730422c40886ea74cf8a5646ea8a5be4b4ba3efab5ebf10c9cbf8121">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Draw.lua</source>
+        <source file="StudioSync - Final mix.lua" main="main" hash="122062d27a325d40fad2189d2169ea5e47f8c58223cebd8c8cc2b6c0ed83d38a95c4">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Final%20mix.lua</source>
+        <source file="StudioSync - Keep selected tracks local.lua" main="main" hash="1220f80ca32970e082205491bbde756166570b3521876f95e5bc87cb8d6c4b2439e0">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Keep%20selected%20tracks%20local.lua</source>
+        <source file="StudioSync - Live audio deafen.lua" main="main" hash="122011caa51da7584d8cb6e8dfddfb797de2dc1abaa614571034b097bf7ae922f8e0">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Live%20audio%20deafen.lua</source>
+        <source file="StudioSync - Live audio hold to talk.lua" main="main" hash="12208ca3985d2886df3482ba15e3baf86d679ab22b782409befb3534bdd0cc272cfa">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Live%20audio%20hold%20to%20talk.lua</source>
+        <source file="StudioSync - Live audio mute me.lua" main="main" hash="1220ca38585242ce3ea492eb686a53ca7bf527a863ac6cb68daef428539a51d87971">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Live%20audio%20mute%20me.lua</source>
+        <source file="StudioSync - Live audio stop hearing others.lua" main="main" hash="122031264d5105505319afb483a7ba140096274d290723ea49f89f692816e96ff72e">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Live%20audio%20stop%20hearing%20others.lua</source>
+        <source file="StudioSync - Live audio talkback.lua" main="main" hash="1220b0449418ca2e04b5745f8f7a9924cac2ae6178bb92d68c2947464524d48c4ba0">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Live%20audio%20talkback.lua</source>
+        <source file="StudioSync - Live sync.lua" main="main" hash="1220fe036e7a49c52b2f1da95dc4e8695ef4c05031cfcfb4a329cea35edceddf7edc">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Live%20sync.lua</source>
+        <source file="StudioSync - Local mixing.lua" main="main" hash="122037d53d5d481eac2a01970e06dceaf53d29904c3ea03b4266dc964975725f2a18">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Local%20mixing.lua</source>
+        <source file="StudioSync - Next new change.lua" main="main" hash="1220fbb2df0ed29dbb389c9279e8db47a1d36e32b52d2902ea8f89b530a2e322b38c">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Next%20new%20change.lua</source>
+        <source file="StudioSync - Notes open collapsed or hidden.lua" main="main" hash="1220d7d9f1bab53d838064b50a4541dfa4816e22da6768fd7a3b26cce61673de5879">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Notes%20open%20collapsed%20or%20hidden.lua</source>
+        <source file="StudioSync - Offload track FX.lua" main="main" hash="12201d154b51aad0db90904001a93765ee780cbd36997185079876bc25cb5b7a8f24">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Offload%20track%20FX.lua</source>
+        <source file="StudioSync - Open page.lua" main="main" hash="1220daebefdfe6c2368057be0c47a304aac115d59aa859ab26f289facf0c7eb3652a">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Open%20page.lua</source>
+        <source file="StudioSync - Open session.lua" main="main" hash="1220b791206f3bfbcc5a8e2e53b25e8a67581d153e833e2f2602f2f83cf1a30ea33a">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Open%20session.lua</source>
+        <source file="StudioSync - Panel.lua" main="main" hash="1220f1519efbe65ad7ea7a6912f38d80e83a20c31dadf00fbe699091a2460806361f">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Panel.lua</source>
+        <source file="StudioSync - Previous new change.lua" main="main" hash="1220325a5e1da8f2925cd7fc342fe8a87681415605cc3e11b8e9d428fcb2579ea8e8">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Previous%20new%20change.lua</source>
+        <source file="StudioSync - Publish session.lua" main="main" hash="122019af0680baa2e40f66266c4c2855f9b9f67da6075c4d41718203c5d537b0c26c">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Publish%20session.lua</source>
+        <source file="StudioSync - Quick draw.lua" main="main" hash="12209f8ec2679b53bb8f240a4fd7e92f72bef9c40a0e3472e2ff0d2947fe54259925">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Quick%20draw.lua</source>
+        <source file="StudioSync - Radial menu.lua" main="main" hash="122037eac7abb5f3eb9e9796f688a1ef13012bdede023d58d4b79aed4e2cf080fe16">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Radial%20menu.lua</source>
+        <source file="StudioSync - Redo.lua" main="main" hash="122070b420553d0d1d8f56ed56b9aa4bbb99be05b094c8edf9b49a2987dfa444e924">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Redo.lua</source>
+        <source file="StudioSync - Run plug-in on a collaborator.lua" main="main" hash="12206e80ea9eac629fb96432483244d85ef1df76ee1e13e8c207c7a67ff81ddd069a">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Run%20plug-in%20on%20a%20collaborator.lua</source>
+        <source file="StudioSync - Save a version.lua" main="main" hash="12209c2974d9d8609804c7f8e4570f06bc370bb78ab620fe94cf5f27ed41d9eaa34d">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Save%20a%20version.lua</source>
+        <source file="StudioSync - Settings.lua" main="main" hash="1220ff2a50b23bdaebad8e9400ed0b9a84975c9fb87c4c53e8821f51f9f3d7564b69">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Settings.lua</source>
+        <source file="StudioSync - Show collaborators in REAPER.lua" main="main" hash="12201ca771c5c4115b2125ef14ce3f82dc50488e2ffc593e6958c1c14bcb021eac2d">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Show%20collaborators%20in%20REAPER.lua</source>
+        <source file="StudioSync - Status.lua" main="main" hash="12206bb9b171d2d8f268625f7e3d7e90f56164575431e891806e2bef746f0307a74f">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Status.lua</source>
+        <source file="StudioSync - Take control.lua" main="main" hash="1220f1da65c455bb090f3bd84015700e05391a39061d9b1b633846b10c2dc021dcd3">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Take%20control.lua</source>
+        <source file="StudioSync - Try a collaborator's plug-in.lua" main="main" hash="12208a8b97099476cfb38658e20ec1aae64af4de91b233db9d84d32138eb0091a23e">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Try%20a%20collaborator%27s%20plug-in.lua</source>
+        <source file="StudioSync - Undo.lua" main="main" hash="1220c6c0f03a079ba49f1c24549ca98f9a6c106745ce50a8dd03dc39ef9300f145d1">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Undo.lua</source>
+        <source file="StudioSync - Update.lua" main="main" hash="1220b302d1813f414914cd70dc88dffc25f629bb62d56b91ffec8124e4ef46fc9c0e">https://github.com/FmsJay/studiosync/raw/v0.76.0/StudioSync%20-%20Update.lua</source>
+        <source file="lib/ablink.lua" hash="122062d0610328cc7a7470c53eedc0e067c683e2584eb32a2f6e8ec558f796b59d53">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/ablink.lua</source>
+        <source file="lib/access.lua" hash="1220d2b64e053143404916081a92be9b8bdf7d9a49c27001b633597d593116eda93e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/access.lua</source>
+        <source file="lib/ai.lua" hash="1220c174d1ff8c3286f3f2ec1b9cc8c42e7e2b4088a0e9baafc08157554c078a7f7b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/ai.lua</source>
+        <source file="lib/alerts.lua" hash="1220fe6ac95331e48b82bfe986a5d6b926278699dbad73aa8088c5a738b4dfd60aad">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/alerts.lua</source>
+        <source file="lib/api.lua" hash="12202202abc147abe7cde54852100e04c22a262d36ee9ef7630a69063e724e5c09db">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/api.lua</source>
+        <source file="lib/arriving.lua" hash="1220d0ad89042deed97dba67c6e1a68c58e918c14647f3ee9f6aa72650f6353958b4">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/arriving.lua</source>
+        <source file="lib/aside.lua" hash="1220b59153722ea1a06194227d473d286d8518e68d55cb8a8f96b0a73eab88f79c08">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/aside.lua</source>
+        <source file="lib/audience.lua" hash="1220887becc7dfa48bb0613b6459aeded4f53ff53ca117d0c956ceea910eac5672a0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/audience.lua</source>
+        <source file="lib/band.lua" hash="1220e317b7573b0862aa5c0e19fd4b3125d46c3b8ca5251bc387b533bec68385187b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/band.lua</source>
+        <source file="lib/bandlayer.lua" hash="1220c22bfa1258734c9e224dfd437edfcc6a3f561df9786c0183f819120fc56efb70">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/bandlayer.lua</source>
+        <source file="lib/bandmouse.lua" hash="1220459d6ddabd79706792af24325463cc47ea17fdd5e3a09b0e2a38ba783a832985">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/bandmouse.lua</source>
+        <source file="lib/beats.lua" hash="1220588e378313b1a9e0f2d514f00c26bf70fbdce492eace6bdf651393ee981c0090">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/beats.lua</source>
+        <source file="lib/bgrender.lua" hash="12204b51a486961b8608d382f887fcbc12e2faca7751186643471e9074658b81bb9d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/bgrender.lua</source>
+        <source file="lib/bounces.lua" hash="122016c7091f66c74b1dba8a4a3c09c1cb9275b4ef2b05fb91a4effbb7668db77e2c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/bounces.lua</source>
+        <source file="lib/brand.lua" hash="1220e6cc7e347a352df0deea5b22a4a2da6e56b8332590743efb4c155c79093ee606">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/brand.lua</source>
+        <source file="lib/calibrate.lua" hash="1220f72cad43b1b61954814bff967e56a5de874ae3b560d379a2ed294153ea7448dc">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/calibrate.lua</source>
+        <source file="lib/callapps.lua" hash="12206bbda9be4f438b4029e8f0e03dee257e6ae435ec7e38969d5db3a495b53e26c6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/callapps.lua</source>
+        <source file="lib/chatfiles.lua" hash="1220e669a9b0def09a9785c8a57affffd271349158a742c3d9714534478c0038f0d4">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/chatfiles.lua</source>
+        <source file="lib/chooser.lua" hash="122066f0036b5e6b5158a8401cc9e5e30c06172a5f27d286e9bd77fe7fe6365bb0a8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/chooser.lua</source>
+        <source file="lib/claimask.lua" hash="122053164cb01616ed6a0765b2e9e819f1b78651fbb8390519ffa60d5ef0d7061bf1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/claimask.lua</source>
+        <source file="lib/cloudmodes.lua" hash="122007850fa35e91f0c9d71ed0b860ca3b3e9830928f9909f6388ead078ec0eeadaa">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/cloudmodes.lua</source>
+        <source file="lib/colours.lua" hash="12207448980fda36bce5a1ff94e6d53ec0abb2087dad1ef721cf549f59f58def4ca0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/colours.lua</source>
+        <source file="lib/compat.lua" hash="12203e1a6701ed89dcbfcee2f5e5344bfcd9a49d363e90e566de6be54cb776fcee5f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/compat.lua</source>
+        <source file="lib/concheck.lua" hash="1220f3463b6f3f236288fcccf608a03aa84edbb6539006405c73ca5374e9caeb540e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/concheck.lua</source>
+        <source file="lib/content.lua" hash="122019383d4f1a38fd829bbaa8bd6689431da365a78968f66e9f17575ed034cbc89e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/content.lua</source>
+        <source file="lib/controllers.lua" hash="122061045e8777d0bad7652bb517fca72bbf3cd78ceb66c02ab9a3d3ad7b49da650c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/controllers.lua</source>
+        <source file="lib/cuts.lua" hash="1220a1b15d746217b29a0451f9afde055e331057906c8a926785bf362048924ff80a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/cuts.lua</source>
+        <source file="lib/dawedit.lua" hash="1220b616212a0353c8b77ef392f5885700eff6e6ec7e3b0be10589fa8828a8f1e9fa">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/dawedit.lua</source>
+        <source file="lib/dawmidi.lua" hash="12200bf7777d60ed90096c4e89bd75fcb4a522b4ae9c56ac494d0bf60ce5489c2616">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/dawmidi.lua</source>
+        <source file="lib/dawview.lua" hash="1220563b057fa3bd891fdac433231fd1db3bf11ceb82e3fcdd042df909c1552bd3df">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/dawview.lua</source>
+        <source file="lib/debugmode.lua" hash="1220d5b470937345e170e0999ecdc794de55b9c041b279e446a545870b0fcdf5066b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/debugmode.lua</source>
+        <source file="lib/direct.lua" hash="1220dbbdf8f984550bf4a8f36cd7285886bed57ecbcb347cc4927363b048f4b86a35">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/direct.lua</source>
+        <source file="lib/double.lua" hash="1220b1f3eb9d804da2ed3e22700f9393cff775214a9781bbf56cc34d602e1ce49e61">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/double.lua</source>
+        <source file="lib/drive.lua" hash="1220b90ed6c2afc50f554466917e1b8922acd844014880dc644747ae7724c1b65233">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/drive.lua</source>
+        <source file="lib/drivebg.lua" hash="12202c78624a04b624c6e79fd58414bfaae1c4cde24cdf86f7a442cb5313196be79f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/drivebg.lua</source>
+        <source file="lib/drummap.lua" hash="12209a61d2516c358b5bec6a6e28bc1d2ebaa50ffff1121df00845975a3863190c2b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/drummap.lua</source>
+        <source file="lib/evindex.lua" hash="12209d1b7b743f5dbaa6fe1c9bc0394e64b9667c80dc92e539a5eccdb2a40f696197">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/evindex.lua</source>
+        <source file="lib/export.lua" hash="1220c4dbd886e6097a45b2f2f1180fdd31377dca4a2a6057004a576887ff40ed132f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/export.lua</source>
+        <source file="lib/extras.lua" hash="1220aa4c09d37757a1f1d58309e9a8bf4ec2b71bfdae20b778027dd2190af32c089b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/extras.lua</source>
+        <source file="lib/feedback.lua" hash="1220ad54aa7dbd992a2740a43f1eef16eb7be3140a5713f9af5d1bec13e4c4df8ea8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/feedback.lua</source>
+        <source file="lib/follow.lua" hash="1220118e6757a40b06ea0cbe64a8717071540c7a3eb8bc6604e12fce0c8c3e3ff027">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/follow.lua</source>
+        <source file="lib/forks.lua" hash="1220bc26639c5f0b8d8f1f78b58ab06c55fb2befde2a52312406fb6ebedd1068016f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/forks.lua</source>
+        <source file="lib/fromfolder.lua" hash="1220fc18635036b431b6c6f3926e36c53f75701d0167ce0bb3b9ccb1203550d8f13d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/fromfolder.lua</source>
+        <source file="lib/fxfiles.lua" hash="1220f19d5009d1c37ac69c694b1d146dc191140ad902dbd09bbcf9f98ab4fe8b0109">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/fxfiles.lua</source>
+        <source file="lib/fxpick.lua" hash="1220dbb47a27713b9e0e5031144324c84df895fa885279bee4006b612566a21c0f89">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/fxpick.lua</source>
+        <source file="lib/getts.lua" hash="1220814284d82f320768141ba4d79073ed42462be048d6d030b504c7f9268001ca60">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/getts.lua</source>
+        <source file="lib/grants.lua" hash="12204952bd7456a42be286cf0296020c6f53bd7fdc9410c6e9fc240b23def6ac07d8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/grants.lua</source>
+        <source file="lib/groups.lua" hash="12200b6899896eb40b272870b2c94b7b9d37536cf3f0c9410b462d9f6aa62595cab5">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/groups.lua</source>
+        <source file="lib/guestweb.lua" hash="1220ab9a6c2ea22c7db4accef08fcac20115f9344d933a99648128b3c440392cab2d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/guestweb.lua</source>
+        <source file="lib/havesync.lua" hash="12206cae2237e6cae652d47044f8238f19bae164673f3284724759e9a75425adf9b1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/havesync.lua</source>
+        <source file="lib/hear.lua" hash="122010bfabe2da05e463eb3ddf582a92200f8e138654b39da694093a860a9efeaa43">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/hear.lua</source>
+        <source file="lib/histhear.lua" hash="122093aac29f7d0721bbf1c9ce460668415c8a82de23fac91aec1889e488c71a6356">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/histhear.lua</source>
+        <source file="lib/hops.lua" hash="12209fff7d2229408fa45a27afa6083275267a893dc5598a42776e21bb27ee0be5a7">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/hops.lua</source>
+        <source file="lib/hoptry.lua" hash="1220d2365da6656c897c5d1e113e83309be188a0e252d0d1a841fcf55c903253959a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/hoptry.lua</source>
+        <source file="lib/hub.lua" hash="12202c19b78bd08fb38d7f4cbe38253a22c6b048073feff42ca18047f8f3747b1639">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/hub.lua</source>
+        <source file="lib/invite.lua" hash="1220abcdfd65dbd945d02324fa4aa4f7d6d85769a341302815dfb7a895649cb77e70">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/invite.lua</source>
+        <source file="lib/jam.lua" hash="12202ee9e762247f08e7d2f17ca7a3efa19c2383827d8c9a3921dc347a1c9cdd3f9d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/jam.lua</source>
+        <source file="lib/joinboot.lua" hash="12200f20f282cd0dd43a7b62b4fa7aa40eeb426b2172d8584688f7c30e26b844ee6e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/joinboot.lua</source>
+        <source file="lib/joins.lua" hash="1220f075aaa8668f1e5cf223b912a3e9062f7cfeab627a71aa1d40a1233bee37b69a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/joins.lua</source>
+        <source file="lib/json.lua" hash="12209a9df8b19b553f31844e06aa8f492cabd524d3d37920dda4642652844171256b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/json.lua</source>
+        <source file="lib/judge.lua" hash="1220857927755c677a2114d0f57c8f68c23657ac6415542d65ab3e378f915935f054">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/judge.lua</source>
+        <source file="lib/keep.lua" hash="122084631a567f5faabe7edfb73bab5163d938bc144d2fc6ab1b5ac60efabbeff315">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/keep.lua</source>
+        <source file="lib/leave.lua" hash="1220f6e521f64e9ff4ee0836079a7babde8822bc9f2c1b8822affb7cd27ec9664189">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/leave.lua</source>
+        <source file="lib/libraries.lua" hash="12206fdefa37eea6d67efa83d7f1e6aab113dfa9a77c737ec8d6a6bb505b1ab1d18f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/libraries.lua</source>
+        <source file="lib/listen.lua" hash="1220bf5fa18257e6953a216c9c6561d815c4d27b49879c68c2ddb3a81a976abede10">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/listen.lua</source>
+        <source file="lib/live.lua" hash="1220465e9002e531732a6e9400e5618f3f8d7db48728b06dea7a1affc8f75eb968eb">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/live.lua</source>
+        <source file="lib/liveaudio.lua" hash="1220a8febd0f60e49f5d93ad665de65004d8a1478b432761db24efffe99ea942519c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/liveaudio.lua</source>
+        <source file="lib/livedrag.lua" hash="1220ba5e724dfec822371322c3d54ed9e8948a62acb45dd31f6835a44b4790256be7">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/livedrag.lua</source>
+        <source file="lib/livekeys.lua" hash="1220d00d140cf5d7c30154e0b657b17b50a5eeb55cecd4e447037a6f127c148443fb">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/livekeys.lua</source>
+        <source file="lib/livemidi.lua" hash="12200bacf1e94baa20099d215f3dc58e4eff777290879a906d29331f84917797fdc0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/livemidi.lua</source>
+        <source file="lib/liverelay.lua" hash="1220d74f57e77af072a5d4327df43bb9411f82fdff594a93ca8b4b70a2c84a6b403a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/liverelay.lua</source>
+        <source file="lib/livex.lua" hash="12200a986ea472cca1a516c21c7c2c0e6b8701761da3386f40048370a4204c9f7043">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/livex.lua</source>
+        <source file="lib/loadguard.lua" hash="122003ccc292b925b2c7105208cb5f5066ef0367c8876431d77592590f46d409818b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/loadguard.lua</source>
+        <source file="lib/loadstats.lua" hash="1220f4df2a953265afbf78d14eab372500afc9781f59ecd7099497fb567426ae7c29">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/loadstats.lua</source>
+        <source file="lib/localcopy.lua" hash="1220d978d1ba73c7a93ab67cafc8914cd2fc576d1eb97915f855664f678cc0c99cca">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/localcopy.lua</source>
+        <source file="lib/look.lua" hash="122034cbd4f45d0400aa095f7dcdd93caaba22b943bd8f97dad49357378239d871be">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/look.lua</source>
+        <source file="lib/marks.lua" hash="12207ad7a6b900493ee9d29f1501acdef19ced7398d4e4dba942296a37ce1d91688f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/marks.lua</source>
+        <source file="lib/midiview.lua" hash="12206e990092738824dfa37007525cda6d364b671d4ceffaa9d1dca9043a03580992">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/midiview.lua</source>
+        <source file="lib/mirror.lua" hash="1220d55a476c57b29403072440a50763b8529e7e8c9d83e82cd89e3286685452e507">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mirror.lua</source>
+        <source file="lib/mirror_merge.lua" hash="12205263f47141c3ce0033c57e1e1c727bbb42feb25e2b39aae05df94ea0706eb15c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mirror_merge.lua</source>
+        <source file="lib/missing.lua" hash="12202a46bd57788dc29d61d20f4787d940d9af6f97c23a7884f5544d09569196ad9f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/missing.lua</source>
+        <source file="lib/mixfeedback.lua" hash="12209f70042b4ebcdc6fb91e053bdd529b2202024aa1059702777564b7e04d228271">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mixfeedback.lua</source>
+        <source file="lib/mixlayer.lua" hash="1220f31188c35dfd7c9ff0964f59a75fdf84bd163413bd3b29c44da4e18164b0f05b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mixlayer.lua</source>
+        <source file="lib/mymix.lua" hash="1220ee89400bead5fbaa083c073f20cd0881d35d629cf4254f4637651f8606e221a8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mymix.lua</source>
+        <source file="lib/nat.lua" hash="1220c0281eb156f5a7164a86fc6af5432332f9110b35880ca5e4ac7ee0654be2b08c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/nat.lua</source>
+        <source file="lib/needlist.lua" hash="1220231c520b478436e479dc10343321f58c99fb03d0d7e7d86b6b4226828d78759f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/needlist.lua</source>
+        <source file="lib/newmarks.lua" hash="1220f4502670059b66b3f04cf79da280b611cd93535061ba06263fe45253f054e9ac">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/newmarks.lua</source>
+        <source file="lib/objrec.lua" hash="122040e6c3cff09647d46e9530c4fefb031946463cfc0bcd3d375ec1251efb01ff46">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/objrec.lua</source>
+        <source file="lib/pack.lua" hash="1220eeac2f18edbba672d6fa7cfa01fe3ab3d09f56530a69feaeff5b7bc8f55740f3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/pack.lua</source>
+        <source file="lib/page_chat.lua" hash="1220a3b869c350d9bacf3d28c017e8675f94ff790177c09d1fd2cd14077f58ff0d2f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/page_chat.lua</source>
+        <source file="lib/page_health.lua" hash="12202f4642254ae5e3203cb0907728b5bc5a23211eda0cc80a41135fa333aa01b439">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/page_health.lua</source>
+        <source file="lib/page_plugins.lua" hash="1220acf2c1f3a9df7dd465d0f898dd473fcad9669a5d66816d468af72f285154f8ee">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/page_plugins.lua</source>
+        <source file="lib/page_restore.lua" hash="1220c92828f96d167952f8e52923e052de30e88debc6185e4ce24c56da57598f62dd">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/page_restore.lua</source>
+        <source file="lib/paneldo.lua" hash="1220639a0a441517a00a6895edc4555f84418e0b4c1349174a1d7aaa4505187d8b0c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/paneldo.lua</source>
+        <source file="lib/peaks.lua" hash="1220ec4c1374d95dba345c1760bf1033e9b21b8781f20d82c77c65634d11fc570c2c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/peaks.lua</source>
+        <source file="lib/people.lua" hash="1220e77cfd991f80a4597c278d8eeb4d17cc91f515f4c7b0df3470ec092bb7ad3587">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/people.lua</source>
+        <source file="lib/persons.lua" hash="122018085f84b2e21e729bfa9f6c06ecfcdd35465bb61a7af40f3cc4a784efa5546f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/persons.lua</source>
+        <source file="lib/phonedaw.lua" hash="1220edc5f0748110f5a54d239e1096089d934618605d6b0d1179b0363826d2f0572f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/phonedaw.lua</source>
+        <source file="lib/phonerec.lua" hash="12206d552c3f02b413580a1e8fd800df46a9f69e93b2bdf792dc62ea9be277f0a214">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/phonerec.lua</source>
+        <source file="lib/plugins.lua" hash="1220888a385bcd71daa5046c3978d274526466c4b74b215dd38ecebfd2f4a314e8bf">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/plugins.lua</source>
+        <source file="lib/practice.lua" hash="12200ec9c45950bdf6b17f864c39cc193f69741f75517543de53d72110b9e594ebdd">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/practice.lua</source>
+        <source file="lib/prep.lua" hash="1220758486342f44349b199525bc5f281e1793e9ea851173109963e56098704c2b9e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/prep.lua</source>
+        <source file="lib/presence.lua" hash="1220824549c11abe625e5006d95a7a5bd6818f1ca76d6a4f2b91c5b4f629f46216c1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/presence.lua</source>
+        <source file="lib/prints.lua" hash="1220f5b7129cfbb0939a1110af55f8795b03de2e25b669ffd0ffaf23c45af07ba39f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/prints.lua</source>
+        <source file="lib/profile.lua" hash="122016da4a87b87ebe428dfacc9b6b1eefc90ad9e0f057abb7770e4d27fb016829ba">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/profile.lua</source>
+        <source file="lib/rank.lua" hash="1220b3f5294295b34c1bd2f4d7ee2328242d1e5c9c0958e3bf2ffa837aab9cabda82">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/rank.lua</source>
+        <source file="lib/ready.lua" hash="12203f2d278f9e38a906b92b25b4a37c27d9c255380e47f88ba4063fa9201a332c6e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/ready.lua</source>
+        <source file="lib/recall.lua" hash="12207c8bf82a325bc49cbd35806f0553686396a69585665b1ff0d11afd680fded899">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/recall.lua</source>
+        <source file="lib/recap.lua" hash="1220e275917190aba03f2e2715e11a0ba7f2e09adb6e0d8f114fb7bb52e22124ccc6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/recap.lua</source>
+        <source file="lib/recformat.lua" hash="12200d052b588d8071418db5008b9ca40c59166e5c653d8ebc23cbfa27d0f8aae62d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/recformat.lua</source>
+        <source file="lib/removal.lua" hash="1220f263ed6c065bea5ca274122f43834ceb852708025f58ec9eb7302d15290ce149">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/removal.lua</source>
+        <source file="lib/rescue.lua" hash="12206e4d14a694c378f0f917c023d269b571fd92f37549c508333894cfd5bbe7566a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/rescue.lua</source>
+        <source file="lib/review.lua" hash="12201b66fa419f45d94513f8c85dec86a302619e8ff077d935df5a18bae3156f27ad">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/review.lua</source>
+        <source file="lib/rooms.lua" hash="12203389688aff7baf22914b67167d855d21f14909712e1b05095ee2c5b82a46f5f0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/rooms.lua</source>
+        <source file="lib/rthealth.lua" hash="1220b9e85ead584e5ddfed52c1c0ca85cfbeb4a25ad205048383b88c1ff6c26d4f5a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/rthealth.lua</source>
+        <source file="lib/rtmode.lua" hash="1220ed2f29a00e4725d13faa0be14edef9945b97ae01daadaa6c804635a04c21f9c1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/rtmode.lua</source>
+        <source file="lib/savedmix.lua" hash="12207fdfd669fe85357f1b5078737da9aa3376b25a66be29cbbc6446812acef28ace">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/savedmix.lua</source>
+        <source file="lib/services.lua" hash="12208d371f7c1d36ce81895cf0ad06bb7d0d4f70277786f475f1928abc585d8ad5d6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/services.lua</source>
+        <source file="lib/sessionfile.lua" hash="12201cc0b3cf1e20a6feb089dc1ed12c4d7707b147e7c81f473151b204a9f3b21c48">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/sessionfile.lua</source>
+        <source file="lib/setlist.lua" hash="1220ae9e2bffb84d586ffa011be1df48d8c4329c2213c51213e2d0299ede38dafdf9">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/setlist.lua</source>
+        <source file="lib/setup.lua" hash="1220d8f5657c427ac25165a6ce82b2bccbfb81658e65c2e9b379561d75f09821bcca">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/setup.lua</source>
+        <source file="lib/sharedprefs.lua" hash="12200eae8031a42ffdc11bba189d293772d1d2eeb201c33d0e1a4eb418452d7a6db8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/sharedprefs.lua</source>
+        <source file="lib/signed.lua" hash="122055b2d3f06abac065504ad7a52a0eb608412c496d12ce65f006cc40f1d6fc848f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/signed.lua</source>
+        <source file="lib/signedwrites.lua" hash="1220287a75e04bfeab9804367b22a58c0aaa1c21dcda4560f0abb74c1512d9976ea1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/signedwrites.lua</source>
+        <source file="lib/songsheet.lua" hash="12209d01ae4e3c7841bad87cbfe0f991b41ad4995bfdecf662ca3aabd6c12b80a33c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/songsheet.lua</source>
+        <source file="lib/songsync.lua" hash="12204d52b6cc8712cfb3b86c60afc80ef8cd457a505027160752c29852c7423cadf7">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/songsync.lua</source>
+        <source file="lib/startup.lua" hash="122009d67a5b1a1cca5e33d9db3f441d1fdeb245e2a367b31c2a3ffccc4fa52cd722">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/startup.lua</source>
+        <source file="lib/status.lua" hash="1220cc91622fe1bb4b64eab902abf763da959395b2ac37f31a6b8382e1f89c678b10">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/status.lua</source>
+        <source file="lib/stickies.lua" hash="1220b0191d5838c6af91172684fb2ead0789ec62641bc3d6ad2aba9a03f5d6446149">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/stickies.lua</source>
+        <source file="lib/streams.lua" hash="122069fe002a04cb20493eb863381203dceae18b2c1689ed7915f9f1afa8e01df512">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/streams.lua</source>
+        <source file="lib/suggest.lua" hash="12208eab6aa2542acf2262728501fc39ff7529aadb7eb63fb4ed00a4f8d03da07724">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/suggest.lua</source>
+        <source file="lib/sync.lua" hash="12201eca4b87f080bcf3a88f9a6c296011bb1d94cb730722ca1c7e69a3b447193b8c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/sync.lua</source>
+        <source file="lib/takes.lua" hash="122012ce4cfe576098b11cb2c1eede865cfb0fb6eb35d5f917f1f793e14366260c56">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/takes.lua</source>
+        <source file="lib/tellme.lua" hash="1220a150654be71fca3dcd0dfb5d15268975f5174a7bed13524154f4f85983dedf12">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/tellme.lua</source>
+        <source file="lib/together.lua" hash="12208bf32f8f1bcfb14039109f03535cd7445e7cb3fa805b1e2329fa6edf12c4c8ed">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/together.lua</source>
+        <source file="lib/tools.lua" hash="1220c6bc695f9038adc4e7bc0befc320fa9575613e9918bfa294e312e92951a591e3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/tools.lua</source>
+        <source file="lib/trim.lua" hash="12202c80be56bcf2a21403f12ac6d0dc6519a080806904cf25842d0bb26dfd58382c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/trim.lua</source>
+        <source file="lib/trust.lua" hash="1220942ec302d4e682f80bfc20b45526060942bf1f489226b7428dd7362c18035ead">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/trust.lua</source>
+        <source file="lib/uiopen.lua" hash="1220ad1546dd448facdb059e8bcce71fef45cb61aeadf8929d1720e4f4fb998a8bdc">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/uiopen.lua</source>
+        <source file="lib/undo.lua" hash="122063a37159c6bb1b4a6080bd0b4f8147fdca7190c42597852a9d185ed1fbbfd1a1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/undo.lua</source>
+        <source file="lib/update.lua" hash="122059fd1c872d4b96b8f2482da4745efddf117bfca4e94858057c30f3fd93fa9f23">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/update.lua</source>
+        <source file="lib/urlhandler.lua" hash="1220989b9504a135e27649519a73ce9f1d12d4c915bd83a09f81b09c2215c439dbef">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/urlhandler.lua</source>
+        <source file="lib/video.lua" hash="122099f7aa6a0d8758b844f03962e4dc485166858d4b16eb0597329d8fcc3f425803">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/video.lua</source>
+        <source file="lib/voicenotes.lua" hash="12207578e1f5e5e03d9ceeed91b58fe1d727e6c4fa252c96dcb7f3a49982924a6152">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/voicenotes.lua</source>
+        <source file="lib/vote.lua" hash="1220a89d260463d32e8adebdcb30c5d21c8da65f74cdb7a5eaa542a0b8d6c0674d39">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/vote.lua</source>
+        <source file="lib/webcall.lua" hash="122098858fe06794ed888c44f8ff6f376fadd31a5b66b83e863c8d4107ab5495b9c2">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webcall.lua</source>
+        <source file="lib/webdraw.lua" hash="12205d154ae996e87883790032a17634a6ebe000e728262dd7860ec47829bc47a2b1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webdraw.lua</source>
+        <source file="lib/webenv.lua" hash="1220c565b7e607983e488d27112a1b82b08ba8a61ffd97f9ed634ac20160cd330fb3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webenv.lua</source>
+        <source file="lib/webhistory.lua" hash="122047db8613df6af5a642bd1b790b40eb5731e953a7758661ec6ad73c5e1826ca33">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webhistory.lua</source>
+        <source file="lib/webhome.lua" hash="1220b42642707097169bb3c983e3a8fb724d7ab1ff8d9e967fdbb3835402475df130">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webhome.lua</source>
+        <source file="lib/weblobby.lua" hash="1220b370fcbd750e4192c6bedda8c50db078f0205c197a68dd463c182c28d99c3822">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/weblobby.lua</source>
+        <source file="lib/weblog.lua" hash="122002f51dff620b169fbb2684d9c90fa92d61403e36014e9def1ffb9795eeb7c50c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/weblog.lua</source>
+        <source file="lib/webmixer.lua" hash="12209374525731385415169d49717983ff461bd4cefbb630795d0dd2383165edb9f6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webmixer.lua</source>
+        <source file="lib/webmixes.lua" hash="1220895ec5ee2ffb7136a26085103482d52b4b6d5cb08d528440d3f0db1faafef1b4">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webmixes.lua</source>
+        <source file="lib/webnotes.lua" hash="1220934a8379d3d4fdb91db4f9c0481b59d6d38565a901ef27ccfbf488a0f569a307">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webnotes.lua</source>
+        <source file="lib/webpages.lua" hash="12201d3c81082f931aff43fbb1036a79f7798c62ee4c074e96c11f1ba83d5859e927">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webpages.lua</source>
+        <source file="lib/webplugins.lua" hash="12203d68ef3aaca99db9e546e1aae1f087dedd7a793d520034ebf9aa5a1d8af92158">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webplugins.lua</source>
+        <source file="lib/webrestore.lua" hash="122093ed9d43fd33fd98511c3d7255f7f6dacd2e6fe8b6b3c5afe0537ec5cfceaf87">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webrestore.lua</source>
+        <source file="lib/webrooms.lua" hash="1220cc2528684fa1789b6c3cff9f31d70fd821361dbfbb12235f5415bf0ed096967f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webrooms.lua</source>
+        <source file="lib/webroute.lua" hash="1220ad279a71f07215567248b45c6bb8ca388519923ec8ae78bd13caf5ed258404bd">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webroute.lua</source>
+        <source file="lib/websession.lua" hash="1220cc1d7aa0d605ba103c8df4b0c8d9f300c64a01e39ea3eacec4fa8f8bbab1aa83">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/websession.lua</source>
+        <source file="lib/websettings.lua" hash="122060c46d5fdf823b6f70b46a337d12f3b254f1f285af8d5aa2265b5743612dcea5">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/websettings.lua</source>
+        <source file="lib/webui.lua" hash="1220ac096e9f4f6a6d6eef53b1bb7b506beffb18e7e1fa978dccf9ade57d3e19e533">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui.lua</source>
+        <source file="lib/whatsnew.lua" hash="1220904485943b6c679f120427e410262b5a505e9c9dd3c99cd8e7d5e0a9fcd31391">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/whatsnew.lua</source>
+        <source file="lib/files.txt" hash="122093dde380455f183b110b3f9d398585eb8dad28824753c80164be7f56f4374d3a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/files.txt</source>
+        <source file="lib/files.txt.sig" hash="12208c0285de1c16240bbefdc7b08c42345cc7a26e2d414502096a4666a98177595c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/files.txt.sig</source>
+        <source file="LICENSE" hash="12202521d87d4143f6cf5f492678fbd3ab55c6b3da15d4bd7c96fd860d8a2c6b0a2f">https://github.com/FmsJay/studiosync/raw/v0.76.0/LICENSE</source>
+        <source file="THIRD-PARTY-NOTICES.md" hash="1220dbb5a869522ea7c267d5428692b27dac38672ac988d2a8c7b9c5d4bcad145407">https://github.com/FmsJay/studiosync/raw/v0.76.0/THIRD-PARTY-NOTICES.md</source>
+        <source file="lib/mac/bandsync-hide.dylib" platform="darwin" hash="12206b5669dbcf60f8df3810f1d0b9c116d5e241ecadd7707a26d5ed83f9c55056b2">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mac/bandsync-hide.dylib</source>
+        <source file="lib/mac/bandsync-launch" platform="darwin" hash="1220534764663e11e9a578199647ef945a8ec87bce484595dd56e8776cade560bdb8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/mac/bandsync-launch</source>
+        <source file="lib/toolbar_icons/150/toolbar_studiosync.png" hash="1220f80bd71d5bb4099a40abe2f036fc5ed0b2bfbbf255944e60147a48b5b51f882d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/150/toolbar_studiosync.png</source>
+        <source file="lib/toolbar_icons/150/toolbar_studiosync_on.png" hash="12201446c4fd694c5ec389c317d250065883df07bff8b5ebcc97b75f53c2da92fd46">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/150/toolbar_studiosync_on.png</source>
+        <source file="lib/toolbar_icons/150/toolbar_studiosync_warn.png" hash="12209e05a64ac3d905326043e85e32a60c901f14a337ed6e3462082c392d2346fe55">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/150/toolbar_studiosync_warn.png</source>
+        <source file="lib/toolbar_icons/150/toolbar_studiosync_warn_on.png" hash="12201ff5d4eeefc29c1e1bf1d5665c35dd0a0d0f5f98db4baf46735c51c8160be176">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/150/toolbar_studiosync_warn_on.png</source>
+        <source file="lib/toolbar_icons/200/toolbar_studiosync.png" hash="12203fcb442771419361942851ac895106278b27c6211f82eceb21d11e3a79760523">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/200/toolbar_studiosync.png</source>
+        <source file="lib/toolbar_icons/200/toolbar_studiosync_on.png" hash="1220402a9266d73458a2b362622ed6b92867cdeb02b2ca032e5717dbb7247a59e28c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/200/toolbar_studiosync_on.png</source>
+        <source file="lib/toolbar_icons/200/toolbar_studiosync_warn.png" hash="1220e974fd753ff86f7887d2db69e792d03fa2fbf35dc747e28b23db83d2139afd87">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/200/toolbar_studiosync_warn.png</source>
+        <source file="lib/toolbar_icons/200/toolbar_studiosync_warn_on.png" hash="1220777e444f25df25266135db16193962d48af857abe729acb3828cdeb09b6f1782">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/200/toolbar_studiosync_warn_on.png</source>
+        <source file="lib/toolbar_icons/toolbar_studiosync.png" hash="12204e28509f3dd877360ab81dfde2a3954ee6c3c14350676908840ea7563602deb6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/toolbar_studiosync.png</source>
+        <source file="lib/toolbar_icons/toolbar_studiosync_on.png" hash="1220068cc6bf67e921f501e1019ee9b929c18ac1b7aed8e06ef133fefaf2ef2d3451">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/toolbar_studiosync_on.png</source>
+        <source file="lib/toolbar_icons/toolbar_studiosync_warn.png" hash="1220bae9d6f78f38ac6356290018ee7f7563fbae4e31668ee519413aa42fcc958fdf">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/toolbar_studiosync_warn.png</source>
+        <source file="lib/toolbar_icons/toolbar_studiosync_warn_on.png" hash="1220a355419ef5d4a85fdd75d71e9470b0fa66caef7dfb0b1a182a57a59e9352930a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/toolbar_icons/toolbar_studiosync_warn_on.png</source>
+        <source file="lib/listen/listen_server.pl" hash="1220426ccfceec86659a1fec14c6703b1ba525ada04a66bc6c25ee61eaac0ccb3b89">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/listen/listen_server.pl</source>
+        <source file="lib/listen/listen_server.ps1" platform="windows" hash="1220469c1934d5c08f3b3380ce98d75e644f516eb8bb45f833cc149805d053f1ffe0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/listen/listen_server.ps1</source>
+        <source file="lib/webui/ai.css" hash="12200aa937f92bbb1d07b781505c23f31cf463b8e6fae991feefc61e733921bc29f7">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/ai.css</source>
+        <source file="lib/webui/ai.js" hash="1220f6eb8b919404490709da06b3e215ca0d19695cd15592772d2a83cb0153de3ec6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/ai.js</source>
+        <source file="lib/webui/anchor.js" hash="12207e0079116bc7dc72e2a8ed67adc4fac555e94cae26f4de954e4cb669da1fa3b8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/anchor.js</source>
+        <source file="lib/webui/app.js" hash="1220b52cacaac283034b06af0c569edd03326db29ab8508dc0b18d1ce47b99cdde3f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/app.js</source>
+        <source file="lib/webui/ask.js" hash="1220c1c78dd12f714b3f3f31b5619236d76ddda531d2d75acc3fe9c9084aee549111">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/ask.js</source>
+        <source file="lib/webui/audiencehost.js" hash="1220b42f9690051cfc475f956dd9640d9ca01a337963f67251fe1e8c89700136a5b6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/audiencehost.js</source>
+        <source file="lib/webui/autolanes.js" hash="1220cba5e1eee17072aa4f198ea00e468edc3e76f506bf49b5d60ba6ee877e850449">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/autolanes.js</source>
+        <source file="lib/webui/bars.js" hash="1220294e87b24c7e7bdb0954a7650bb1f7691109af91104ec787f7c5dfcf95f0f72c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/bars.js</source>
+        <source file="lib/webui/beat.js" hash="1220e3f5bcaa5f9dd47bcbd2e83d0b47b7fc4c5f4950d5fe44670119a01a94ef9ad9">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/beat.js</source>
+        <source file="lib/webui/call.css" hash="1220b69d6b73d8ed3078755c5de3f7d676c91d3750f0bdc2f0500bc4acfabfb6e54f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/call.css</source>
+        <source file="lib/webui/call.js" hash="12203eafc8ba0ae265be0608a34f7bb8557b5efe740fd2a37ecc1905a0536173f195">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/call.js</source>
+        <source file="lib/webui/chat.css" hash="1220c196289ef5d86e7012256b98239d9ef2458928ba15121c869a775c0e6a3e67e2">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/chat.css</source>
+        <source file="lib/webui/chat.js" hash="12206c3beb990d54692d764d826dc1156c55744886c115f5efe2fd8216b8419f35ce">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/chat.js</source>
+        <source file="lib/webui/daw.css" hash="1220027aeaf6e9032e0e4f61944592ea0c8ff1c4cad1faad0dce36e01d6780bed717">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/daw.css</source>
+        <source file="lib/webui/daw.js" hash="12201365540b99ce80b1a6bea3c833bff6e8710f9f7925fde7a742a714f237551756">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/daw.js</source>
+        <source file="lib/webui/draw.css" hash="1220c3acdaf70419df1383890a923fe61fb782dcd85ca879d9833ce4915ff34d1d56">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/draw.css</source>
+        <source file="lib/webui/draw.js" hash="1220b4c4c7a7ca3a0727daee51391382de5f22cad227f7f05cf7177c1aa8e04a811f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/draw.js</source>
+        <source file="lib/webui/getts.js" hash="1220af823334a9dcb7962d14e333c8cbab793d50455fde19e7b95248e98e6e818bd9">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/getts.js</source>
+        <source file="lib/webui/guest.css" hash="1220277891305d1c76ef04557d2e8e7edd6d48f0cde24ab047eb14308c95902372d3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/guest.css</source>
+        <source file="lib/webui/guest.html" hash="12204b18a3a5523cafbf3453a63e80bfc4e7b86cc25480caaf8b02afcf28495caa7d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/guest.html</source>
+        <source file="lib/webui/guest.js" hash="1220259152e2e95ca92fb810cc105d5d2de6bdf92e5fc8a3a5a7cf3ffa3c92c587f3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/guest.js</source>
+        <source file="lib/webui/guesthost.js" hash="122015681d90d9eade9546df9bde39aa9e08805f02bfd4a31c4e88837f50d60922cd">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/guesthost.js</source>
+        <source file="lib/webui/guestworklet.js" hash="1220a889500d5d21683dd204a948267e1875a3a41c6d57e36032665eb242f581eed0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/guestworklet.js</source>
+        <source file="lib/webui/health.js" hash="122060ebd024d7a6f31be8bee1443b7a4429aabdf05db91c0855758d6c0002d4d4d5">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/health.js</source>
+        <source file="lib/webui/histhear.js" hash="122013f01857322d22161d9e5ed759566b43aa913cdc5f5b682ce40fb2a885dc64db">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/histhear.js</source>
+        <source file="lib/webui/history.css" hash="12202c9fb79a55e71823cd6428a7bbba89c71a77d2cb5ed7f7b203b9a75c2beed78e">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/history.css</source>
+        <source file="lib/webui/history.js" hash="1220611e789e0eb6d0a0abb2499302818f803937d0ae0a4350decac70d3a485c18ed">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/history.js</source>
+        <source file="lib/webui/home.css" hash="122020ae98b236c40147377caf22612e77e54c317a04c8b336b45e67d73bab43b745">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/home.css</source>
+        <source file="lib/webui/home.js" hash="122032187d978519785ecbff73b29e7e840978cded11e59907d1c6de22e72edae684">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/home.js</source>
+        <source file="lib/webui/icon.svg" hash="12204dd9a913e6032903ab35ab0fce66e40d5831369dcfcf448f1458a5a19d741dc3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/icon.svg</source>
+        <source file="lib/webui/icons.js" hash="12205626559ee3e08506adaf0e337b4ac4d5f9725648af45f2e04307d0a32aa431c5">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/icons.js</source>
+        <source file="lib/webui/index.html" hash="1220b7c450de02dbaacdd9c957a67e51bdfd4b417322117b634d2eb61f381e3a01bb">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/index.html</source>
+        <source file="lib/webui/invite.css" hash="1220817fa14851edb19d14bf07060ce6add45b5a036e51bf8fef33bcf5f33f8737b8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/invite.css</source>
+        <source file="lib/webui/invite.js" hash="12208107c8ea81962addee5aad61ebe5603b65975bd29005830a3bb865a94a560285">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/invite.js</source>
+        <source file="lib/webui/join.html" hash="1220fabecc8e0cbbe04863662afb22f4269bf1007ebbf44882fa4d30bfd75474387d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/join.html</source>
+        <source file="lib/webui/join.js" hash="12205829f034860d3c886a23a83f2231c4166526cce2c75a825a31aa1161d3c47dce">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/join.js</source>
+        <source file="lib/webui/keep.css" hash="122049c518b8380d73afd7646e8577e88b1c04f3480dbc563c247a2f10fff26a8ff9">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/keep.css</source>
+        <source file="lib/webui/keep.js" hash="1220d731c393211564a74fdcc381c6d0872e09b1cadb76b9afe07f12ca62fb545700">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/keep.js</source>
+        <source file="lib/webui/listen.css" hash="1220f778731b44cc968496dcb5c36510940d3769fb0f8a2e197105b20be8d96478a1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/listen.css</source>
+        <source file="lib/webui/listen.html" hash="1220bbd0bfd1a1d61b9859051c9356b06725081145a89b6bca3599ee96e324fcccb7">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/listen.html</source>
+        <source file="lib/webui/listen.js" hash="1220f218b4a6d4c53b013db90787d6a8bce5cea83d1d35b9e91593f1d9a58a1c8bf8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/listen.js</source>
+        <source file="lib/webui/mixer.css" hash="122089f81d93d34abf31ef26c6ea4d24d599b3c6163deeae52869a274481768c9f95">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/mixer.css</source>
+        <source file="lib/webui/mixer.js" hash="1220369dad28195d2bac2573bd2fdc4abcab66a08619981a16b4370ba43e7a456b41">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/mixer.js</source>
+        <source file="lib/webui/notes.css" hash="12206233ca5398707699abded1298c3e3c27559fc739305c18af1b337d46f004fb70">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/notes.css</source>
+        <source file="lib/webui/notes.js" hash="122010856f4ea9dfc6a8d1ae0aebaf43f45a6fc2310339ad0fd3ffd31af3f271ae2d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/notes.js</source>
+        <source file="lib/webui/pages.css" hash="1220ab37af4f21e5fe3e2cbacae225a3514c3be8913db37fdd848d9e073c55730501">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/pages.css</source>
+        <source file="lib/webui/people.js" hash="12206e24f583a6554cfb6d2cf8aa776f3b7e0649d094b90c357355b53c705ddeab9b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/people.js</source>
+        <source file="lib/webui/phone-icon-192.png" hash="1220c86411337af26017a92efbd821b65ff3384834dbb45bbdc1e7944fe4d7a29aca">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phone-icon-192.png</source>
+        <source file="lib/webui/phone-icon-512.png" hash="122098aea54e6423a4c08bc640cb3ae358e85d9628dab516645aed88078497517423">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phone-icon-512.png</source>
+        <source file="lib/webui/phone-sw.js" hash="1220ec025cfd40f227173c6617942fe980055c94ac0f20e1a1dfc88b733b7a76eb2c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phone-sw.js</source>
+        <source file="lib/webui/phone.webmanifest" hash="122017e6d0672218de4d645171ecaca1e3dd44c8e9f1498470b495f0c8a82f67b409">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phone.webmanifest</source>
+        <source file="lib/webui/phonedaw.css" hash="12202dd6d1732a54a8865124e293d73aa4ccc561b0eaa26ea6f2b6d49cc214b371b0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phonedaw.css</source>
+        <source file="lib/webui/phonedaw.js" hash="1220002bbe9dec2f94660fa27265deb995fed1dd046b17619ea72ffeb790ad228cb3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phonedaw.js</source>
+        <source file="lib/webui/phonefile.js" hash="1220660e84f3f3fb5ca2836db80bd1af53ef6f424d316728f5a18ce3c66a4d504d21">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/phonefile.js</source>
+        <source file="lib/webui/pianoroll.js" hash="1220591f5e5e004720db4baee66bdac946819e83604f1eabbc892eb8b4915d893a62">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/pianoroll.js</source>
+        <source file="lib/webui/play.css" hash="122048112537de861936bbcc9e28c4c448c7abec438382be8774215ff799b4311195">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/play.css</source>
+        <source file="lib/webui/play.js" hash="1220b88b26319c8a240964f684beb784933e3e03e2a8e8b7d58029f52d8cd9c937d7">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/play.js</source>
+        <source file="lib/webui/profile.js" hash="1220de89d4b6610add8ef93ae2480c677f64d2b7d664efbc06f525bdb6aea63f7914">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/profile.js</source>
+        <source file="lib/webui/record.css" hash="1220bec7998e57589f488da2a4808df1b80f90ff26494b9a8b67669c14a1541175c5">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/record.css</source>
+        <source file="lib/webui/record.html" hash="1220b50012e1dd2845ed9b3d4fa50430c5ea2e10446293b2eac85803f5b7282ad22d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/record.html</source>
+        <source file="lib/webui/record.js" hash="122069f6a5e69549cb772f1876f305ce9a99b91f9edd9e8f1f789ff457287b481ef1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/record.js</source>
+        <source file="lib/webui/recworklet.js" hash="1220ed7c22f8c75d31a40859315fc1ffe11929e17e4cd274f9dce2c893276ff0939c">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/recworklet.js</source>
+        <source file="lib/webui/report.js" hash="12206ec57ab99db597aa0e16bea457f66baacabf6cc31117a5de630e06e3cf8ceeee">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/report.js</source>
+        <source file="lib/webui/rooms.js" hash="1220a2d2236bb7b4c37b091935f5e2d7c7f4c1fcaf86748f407e1325f74cf3d6ac18">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/rooms.js</source>
+        <source file="lib/webui/setlist.css" hash="12201cf61e41d37ec95b96122c66b4cdf650baa5c7ba3197af1f26c2a0dea596d9e0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/setlist.css</source>
+        <source file="lib/webui/setlist.js" hash="1220651f73ce0fb7fb302e22c53c709960debdb51de6422c52b15e5900842dcb45a1">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/setlist.js</source>
+        <source file="lib/webui/settings.js" hash="12204ac2c03e41b43e7841e9e1a6769263591d19bfdbd00d8e1fa797f1f20b7a975d">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/settings.js</source>
+        <source file="lib/webui/sharemix.js" hash="122059e5a06b18fb32d98e5cb5f10d714c5e65a25414af66caee7315bc8ae7b373eb">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/sharemix.js</source>
+        <source file="lib/webui/sheet.css" hash="1220a923c0fac956d071be1f25c96719bf3c7ee36b8ee4fc9c361bebe9f707a3ab8f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/sheet.css</source>
+        <source file="lib/webui/sheet.js" hash="12209ce8b62e61006e67a37f20d9fb7f2e21383e35faf4dee945b544dfa7dc2855e6">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/sheet.js</source>
+        <source file="lib/webui/shell.css" hash="12203ef99c17d6f148d3b72eadf7fa54219b178e1f3af84d7f1abc872725b3a300f3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/shell.css</source>
+        <source file="lib/webui/shell.js" hash="1220d80f3cf6e9469f4aba495792f5dd5018838fb971c921541cc22b2a941bfefd7a">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/shell.js</source>
+        <source file="lib/webui/stickies.css" hash="1220d55a24528a33b82ccb6adc7815183738af9435793df074b6b376bbcc2e6bf09f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/stickies.css</source>
+        <source file="lib/webui/stickies.js" hash="1220ade3bf54feee153d5d7b2b9e4a8c2d051ea5f9c300205f92d4d7109bb6a2aa9f">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/stickies.js</source>
+        <source file="lib/webui/style.css" hash="12204cbdcb08e7bbe120cc2f2981ad9c50abdb0036b5fee3ffab3479717d620058cd">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/style.css</source>
+        <source file="lib/webui/tabs.js" hash="1220363be8bc384ffa232e0cc842a37a14eb1f536cb2523c980f5e66d8f7a9b823d0">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/tabs.js</source>
+        <source file="lib/webui/takes.js" hash="1220162d063476dca1f0ca27ac60f4066721cc45fa068b7e62f1cf199e2f0655c107">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/takes.js</source>
+        <source file="lib/webui/tip.js" hash="1220a89aab99076836e20ed2c778080e1c2bce588311164ff627a681f20de91e9991">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/tip.js</source>
+        <source file="lib/webui/tryfx.css" hash="12200b9a04df7895e039acc70062f58f0a348cf5d3f8cf341a7ccd628ba98e9e5acb">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/tryfx.css</source>
+        <source file="lib/webui/tryfx.js" hash="1220c7847b0b894e7d7b7196eb83028549e443060c86525ec457ce7bae985766051b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/tryfx.js</source>
+        <source file="lib/webui/video.js" hash="12209f39ea5500d4ecc3ca8de97039b9df2e89f5b006dbc9f3ada4a8a29fa8b4003b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/video.js</source>
+        <source file="lib/webui/visuals.js" hash="122054245e60dfc0a467c284e0bf6eb54a60be232a5eee0b77ee62f86d41dd92f90b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/visuals.js</source>
+        <source file="lib/webui/vkeys.css" hash="1220142ad9057d2758f5c69cd4119d9dafd46a06607c68d6c35754a3c04607111001">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/vkeys.css</source>
+        <source file="lib/webui/vkeys.js" hash="12200451d8d18f98e8c5d54bb137ba7dae9515ae547579992aaec1cdc597bfd8c26b">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/vkeys.js</source>
+        <source file="lib/webui/voice.css" hash="1220a9cfbb58fb4279f86c152fdb3f557eda415c653a0c4d3182ec197def407dc6e3">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/voice.css</source>
+        <source file="lib/webui/voice.js" hash="12202a24d1e00f232ce34b216e725958ef64188a797bbe408861dad4b20029f36ef8">https://github.com/FmsJay/studiosync/raw/v0.76.0/lib/webui/voice.js</source>
+      </version>
     </reapack>
     <reapack name="StudioSync menus.ext" type="extension" desc="StudioSync in REAPER's Extensions and View menus">
       <metadata>
@@ -1252,7 +1558,16 @@
         <source file="extension/LICENSE" type="script" hash="12202521d87d4143f6cf5f492678fbd3ab55c6b3da15d4bd7c96fd860d8a2c6b0a2f">https://github.com/FmsJay/studiosync/raw/v0.75.0/LICENSE</source>
         <source file="extension/THIRD-PARTY-NOTICES.md" type="script" hash="12200983022bd512fa74690cfdad32986bff316338efbf1f3211952088a7a80628ca">https://github.com/FmsJay/studiosync/raw/v0.75.0/THIRD-PARTY-NOTICES.md</source>
       </version>
+      <version name="1.0.56" author="Whole Step" time="2026-12-28T01:01:22Z">
+        <changelog>The direct link: changes, messages (chat, cues, claims, presence, live MIDI) and takes as they record reach the others over Tailscale in well under a second, on a clock shared by the studio; and signed updates: a studio's owner signs each version, and every computer checks it before it runs.</changelog>
+        <source file="reaper_studiosync-x64.dll" platform="win64" hash="122074c8ea362ea572c531e5f1c88be01a7f7165108b5a94cfc0bd30376f0ceddf0f">https://github.com/FmsJay/studiosync/raw/v0.76.0/extension/reaper_studiosync-x64.dll</source>
+        <source file="reaper_studiosync.dylib" platform="darwin" hash="1220e9d60b3176695282e089249aa1052c4ac42c4fd75c644c9c3888e7042ffb0931">https://github.com/FmsJay/studiosync/raw/v0.76.0/extension/reaper_studiosync.dylib</source>
+        <source file="reaper_studiosync-x86_64.so" platform="linux64" hash="12209383ca077e08458313928e39779dd907eb106053947f1c8cfc0f066627167a41">https://github.com/FmsJay/studiosync/raw/v0.76.0/extension/reaper_studiosync-x86_64.so</source>
+        <source file="reaper_studiosync-aarch64.so" platform="linux-aarch64" hash="1220b105907a5d8b34f3192edd2e57063a86c3ee6e7c9a6c168ebc650002f3a9959a">https://github.com/FmsJay/studiosync/raw/v0.76.0/extension/reaper_studiosync-aarch64.so</source>
+        <source file="extension/LICENSE" type="script" hash="12202521d87d4143f6cf5f492678fbd3ab55c6b3da15d4bd7c96fd860d8a2c6b0a2f">https://github.com/FmsJay/studiosync/raw/v0.76.0/LICENSE</source>
+        <source file="extension/THIRD-PARTY-NOTICES.md" type="script" hash="1220dbb5a869522ea7c267d5428692b27dac38672ac988d2a8c7b9c5d4bcad145407">https://github.com/FmsJay/studiosync/raw/v0.76.0/THIRD-PARTY-NOTICES.md</source>
+      </version>
     </reapack>
   </category>
-<!-- signed 9f37e072d3cdc6e9debd1cc6b1b20d3835cee5b75c5a535131b7a9c6f09867c0ca34013a5c78365e6cfdb474e96b4d4c2b79c5e957e4c0d492ac772be32b020b -->
+<!-- signed 18f46b65c855886400e374fb8b02b8bb0cc8e7e2badfa6f5ec65d110067528d5a308f8b761cb7137c587082f42aae91972bcdcb00481720221abe0b0e5dd8406 -->
 </index>

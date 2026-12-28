@@ -37,14 +37,18 @@ On **Project > Mixer**, under **Your monitor mix**, you set how loud each collab
 
 ## Which way to play
 
-Sound takes time to travel between studios. Under **Playing together**, StudioSync measures it and says what works at your distance. Press **Use this** to take its advice, or choose for yourself under **More**:
+Turn on **Play live together** on each computer and arm the tracks you want to play. With this switch on, play, stop, seek and record in REAPER move everyone’s transport. The page also shows who you follow. **Automatic** checks each connection. You can still talk, edit and listen to a take as usual.
 
-- **Follow** someone. Your REAPER plays, stops and scrolls with theirs. **Resume** takes you back to them after you've scrolled away.
-- **Real time mode** lets anyone press play for all of you. There are two ways to hear each other:
-  - **Their time:** one of you leads. Your backing track waits just long enough for their playing to line up with it. Good for listening along.
-  - **In time:** everyone plays to their own backing without waiting. You hear the others a bar or more late, but always on the beat. Good for a jam over a groove.
+- **Jamming** — Press **Play**. You hear close collaborators live. When someone needs more time, you hear their part a whole bar or more later, on the beat. Their part can switch back to live while you play.
+- **Recording** — Press **Record together**. The largest group who can all hear each other live starts together. If you press Record in REAPER, your group goes first. Each other group starts a little later or waits whole bars. Everyone uses the same start plan for the whole take. Your take lands where you heard the song.
 
-With **In time**, you can choose how many bars behind the others play: **Settings > This computer > Sync > Bars behind (In time)**. There you can also turn on **Keep a full-quality copy of my part while we jam or play live**.
+Before you record, the page tells you whose parts you’ll hear on playback. If you’re bars behind, you hear the first group on the beat. Different groups behind them hear each other on playback. If you’re just listening, you hear the first group live and later groups on playback.
+
+If a track in the first group can’t stream, such as MIDI or a track kept on one computer, everyone starts together with live sound.
+
+**More** shows each connection. Choose **Their time** to line up your backing with someone playing, or **In time** to follow a recording by the number of bars you set in **Settings > This computer > Sync**. Your choice stays on this computer until you pick **Automatic**. Collaborators with the switch off or an older version stay live. Update everyone to use automatic intervals.
+
+**Follow** someone to play, stop and scroll with them. **Resume** takes you back after you've scrolled away. In **Settings > This computer > Sync**, you can also keep a full-quality copy of your part while playing live.
 
 ## Save the last few minutes
 
