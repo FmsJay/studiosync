@@ -13,10 +13,6 @@
   Free for two. Studios of three or more will need a one-time licence later.
 </p>
 
-https://github.com/user-attachments/assets/8e18fe27-146d-480e-aba5-ef71586c482b
-
-<p align="center"><a href="https://youtu.be/Nb8e0-1iHUY">Watch it on YouTube</a> in full quality</p>
-
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/github/v/tag/FmsJay/studiosync?label=version" alt="Newest version"></a>
   <img src="https://img.shields.io/badge/REAPER-7.18%20or%20newer-orange" alt="For REAPER 7.18 or newer">
@@ -34,6 +30,10 @@ https://github.com/user-attachments/assets/8e18fe27-146d-480e-aba5-ef71586c482b
   <strong>Early supporters:</strong> the first 100 people to donate $10 or more get a <strong>lifetime licence</strong> for their studio (planned price $49).<br>
   Any other amount <a href="#support-studiosync">comes off its price</a>.
 </p>
+
+https://github.com/user-attachments/assets/8e18fe27-146d-480e-aba5-ef71586c482b
+
+<p align="center"><a href="https://youtu.be/Nb8e0-1iHUY">Watch it on YouTube</a> in full quality</p>
 
 ## Install
 
