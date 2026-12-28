@@ -2,6 +2,11 @@
 
 The ten newest versions, newest first. The version you have is on **Health > Updates**.
 
+## 0.76.1 (2026-12-27)
+
+**Better**
+- Stem separation and audio to MIDI have a clearer home: **Project > Tools**. The switch is in **Settings > Studio**, and still off until an owner or admin turns it on.
+
 ## 0.76.0 (2026-12-27)
 
 **New**
@@ -101,7 +106,7 @@ The ten newest versions, newest first. The version you have is on **Health > Upd
 ## 0.72.0 (2026-12-25)
 
 - **Voice notes:** Hold the microphone icon beside **Add note** on **Project > Arrange** (or on your phone), speak, and release to pin a voice note on the timeline. Collaborators can play it from the page or over REAPER's tracks. Waits while anyone is recording or offline and sends automatically later.
-- **Voice notes as text (optional):** With a speech-to-text program set up and the studio's AI turned on, StudioSync writes out voice notes and lets anyone fix the text.
+- **Voice notes as text (optional):** With a speech-to-text program set up and the studio's tools turned on, StudioSync writes out voice notes and lets anyone fix the text.
 - **Shutdown and streaming fixes:** Closing REAPER no longer waits on an unresponsive collaborator. Up to 128 recordings can arrive at once (up from 64), and stalled transfers are set aside without stalling REAPER. Extension updated to 1.0.52.
 
 ## 0.71.0 (2026-12-25)
@@ -119,11 +124,3 @@ The ten newest versions, newest first. The version you have is on **Health > Upd
 - **History grouping:** Multi-item actions appear as one expandable row (for example, moving 120 items across 3 tracks), and items restored by REAPER's own Undo appear under **Brought back**.
 - **Home and updates:** Home shows a collaborator's newest change right away, and the page reports when an update failed to arrive.
 
-## 0.70.0 (2026-12-24)
-
-- **See and be seen in REAPER:** Collaborators' playheads, selections, and mouse pointers show across the REAPER window, **Quick draw** draws fading lines while holding a key, sticky notes pin to the timeline, and **What's new** highlights unseen edits with **Next** / **Previous** stepping.
-- **Top bar and sync light:** Top bar acts as the window title bar and turns green only when every computer confirms it has everything.
-- **Onboarding and diagnostics:** New members can install and join Tailscale from the invitation page, **Check my connection** explains slowness or audio snags in plain words, and everyone's settings and missing plug-ins are checked automatically.
-- **Blind take voting and chat:** Vote on takes without knowing whose they are, all equally loud, in **Session > Takes**, and separate per-person and per-group conversations in **Chat**.
-- **Performance and guests:** Undo and History no longer freeze REAPER in rooms with thousands of changes. Public-link guests use roughly a tenth of the bandwidth, stay aligned after stalls, and keep working if the page closes. Updates now arrive through ReaPack from GitHub.
-- **Sync and undo fixes:** Fixed rapid fader moves, deleted-take leftovers, stuck outgoing counts, Hop knob snap-backs, split undos, automated plug-in knob false edits, and Drive sync on large histories.

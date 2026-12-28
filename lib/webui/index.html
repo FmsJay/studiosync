@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" class="ssboot">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>StudioSync</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="call.css">
+<link rel="stylesheet" href="daw.css">
+<script src="ask.js" defer></script>
+<script src="tip.js" defer></script>
+<script src="icons.js" defer></script>
+<script src="shell.js" defer></script>
+<script src="tabs.js" defer></script>
+<script src="report.js" defer></script>
+<script src="getts.js" defer></script>
+<script src="phonefile.js" defer></script>
+<script src="app.js" defer></script>
+<script src="anchor.js" defer></script>
+<script src="call.js" defer></script>
+<script src="video.js" defer></script>
+<script src="daw.js" defer></script>
+<script src="pianoroll.js" defer></script>
+<script src="autolanes.js" defer></script>
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="play.css">
+<script src="health.js" defer></script>
+<script src="play.js" defer></script>
+<script src="rooms.js" defer></script>
+<script src="takes.js" defer></script>
+<link rel="stylesheet" href="invite.css">
+<script src="invite.js" defer></script>
+<script src="bars.js" defer></script>
+<script src="chat.js" defer></script>
+<link rel="stylesheet" href="sheet.css">
+<script src="beat.js" defer></script>
+<script src="sheet.js" defer></script>
+<script src="visuals.js" defer></script>
+<link rel="stylesheet" href="mixer.css">
+<script src="mixer.js" defer></script>
+<link rel="stylesheet" href="history.css">
+<script src="history.js" defer></script>
+<link rel="stylesheet" href="draw.css">
+<script src="draw.js" defer></script>
+<link rel="stylesheet" href="stickies.css">
+<link rel="stylesheet" href="voice.css">
+<script src="voice.js" defer></script>
+<script src="stickies.js" defer></script>
+<script src="histhear.js" defer></script>
+<link rel="stylesheet" href="home.css">
+<script src="profile.js" defer></script>
+<script src="home.js" defer></script>
+<script src="people.js" defer></script>
+<link rel="stylesheet" href="setlist.css">
+<script src="setlist.js" defer></script>
+<link rel="stylesheet" href="ai.css">
+<script src="ai.js" defer></script>
+<link rel="stylesheet" href="guest.css">
+<script src="guesthost.js" defer></script>
+<script src="audiencehost.js" defer></script>
+<link rel="stylesheet" href="tryfx.css">
+<script src="tryfx.js" defer></script>
+<script src="settings.js" defer></script>
+<link rel="stylesheet" href="notes.css">
+<script src="notes.js" defer></script>
+<link rel="stylesheet" href="keep.css">
+<script src="keep.js" defer></script>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header>
+<button id="sslogo" class="sslogo" type="button" title="Studio: your studios and projects"><img src="icon.svg" alt="StudioSync" width="26" height="26"></button>
+<div class="title">
+<strong><span class="wm-studio">Studio</span><span class="wm-sync">Sync</span></strong>
+<span id="where" class="crumbs"></span>
+</div>
+<button id="conn" class="conn" type="button" aria-live="polite" aria-haspopup="true"><span>connecting</span></button>
+<span id="sspill" class="conn" hidden></span>
+<a id="reclink" href="record.html" class="conn" title="Record a take from this phone into the project">Record</a>
+<button id="dock" class="ssico" type="button" hidden></button>
+<button id="ssmenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="ssi" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg></button>
+</header>
+<div id="sharebar" role="status" hidden></div>
+<section id="call" aria-labelledby="call-h" hidden></section>
+<div class="ssbody">
+<nav id="sstabs" class="tabs sstabs" aria-label="Pages"></nav>
+<div id="sspages">
+<main id="studiomain">
+<section id="here" aria-labelledby="here-h">
+<div class="herelist">
+<h2 id="here-h">Who’s here</h2>
+<ul id="pcheck" class="pcheck" role="status" hidden></ul>
+<ul id="people"></ul>
+<h3>Claims</h3>
+<ul id="claims"><li class="dim">None</li></ul>
+</div>
+<div id="heremore"></div>
+</section>
+</main>
+<main id="chatmain" hidden>
+<section id="chat" aria-labelledby="chat-h">
+<h2 id="chat-h" class="ssvh">Chat</h2>
+<ol id="msgs" aria-live="polite"></ol>
+<form id="say" autocomplete="off">
+<input id="text" maxlength="2000" placeholder="Message everyone" aria-label="Message" enterkeyhint="send">
+<button type="submit">Send</button>
+</form>
+</section>
+</main>
+</div>
+</div>
+<nav id="ssbar" class="ssbar" aria-label="Pages" hidden></nav>
+<template id="ssicons">
+<svg data-i="studio" class="ssbari" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>
+<svg data-i="session" class="ssbari" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 2.5-5.5 6-5.5s6 2 6 5.5M16 5a3 3 0 0 1 0 6M17 15c2.5.5 4 2.3 4 5"/></svg>
+<svg data-i="project" class="ssbari" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11M8 12h13M3 18h9"/></svg>
+<svg data-i="record" class="ssbari" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+<svg data-i="chat" class="ssbari" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>
+<svg data-i="more" class="ssbari" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+</template>
+</body>
+</html>

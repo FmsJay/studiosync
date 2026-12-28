@@ -1,0 +1,5 @@
+local s = debug.getinfo(1, "S").source
+local n = #s + 1
+local f = load("LuaT\0“\r\n\26\nxV\0\0\0\0\0\0\0\0\0\0\0(w@" .. string.char(n // 128, n % 128 + 128) .. s .. "€€\0ÈQ\0\0\0\0\0\0\0\0\0\0€\0D\0\0\0€\0\0D\0‹\0\0\0\0\0ƒ\0\05\0’\0‹\0\0	\0Ä\0\0	ƒ\0D‹\0\0\0€ƒ\0ÄDB\0\0008\0\0€F\0	ƒ\0D\0ÿD\0Ä\0Â\0\0008\0€ƒ	\0Ä\0\0D€\0Ä5\0DB‚\0\0¸\0\0€\0\0R\0\0\0\26D\0Ä\0\0D\0ÄÆœ†debugˆgetinfo‚S‡source†matchŒ^@?(.*)[/\\]ˆpackage…pathŒ/lib/?.lua;ˆrequire…band‹fromfolderˆhandoff‰stickiesˆbinding‡reaperEnumProjects‰ext_jsonˆSECTIONŠstickies „keyˆfor_tab‰settings‰set_modeŠnext_mode…mode…view…list\0\0€È\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0€€\0…_ENV", s, "b", _ENV)
+if not f then return reaper.MB("StudioSync needs REAPER 7 or newer, the 64-bit version.", "StudioSync", 0) end
+return f(...)

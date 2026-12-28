@@ -35,9 +35,9 @@ An invitation's install line runs a program on your computer. Only use one from 
 
 A phone or another browser can't change StudioSync's settings or your computer. That has to be done at the computer.
 
-## AI
+## Stem separation and other tools
 
-AI is off until the owner or an admin turns it on. **Split into stems** and **Audio to MIDI** run on your own computer and ask before every run. See [AI tools](ai-tools.md).
+The tools are off until the owner or an admin turns them on. **Split into stems** and **Audio to MIDI** run on your own computer and ask before every run. See [Tools](tools.md).
 
 ## When you report a bug
 

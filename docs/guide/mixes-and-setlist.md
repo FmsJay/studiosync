@@ -34,7 +34,7 @@ You need a [cloud copy](studios-and-people.md#a-copy-in-the-cloud) for this. Pic
 
 ## Check a mix
 
-On **Project > Mixer**, under **Mix feedback**, press **Automatic mix check**. StudioSync measures loudness, peaks, phase and low mids, and tells you in words what stands out. It checks your time selection, or else the whole song. It follows fixed rules, uses no AI, and nothing leaves your computer.
+On **Project > Mixer**, under **Mix feedback**, press **Automatic mix check**. StudioSync measures loudness, peaks, phase and low mids, and tells you in words what stands out. It checks your time selection, or else the whole song. It follows fixed rules, and nothing leaves your computer.
 
 ## The setlist
 
@@ -52,4 +52,4 @@ Press **Stage view** to fill the screen.
 
 A foot pedal that turns pages works too. If a song is playing, you have to press twice, so a slip of the foot doesn't stop the show.
 
-Next: [AI tools](ai-tools.md)
+Next: [Tools](tools.md)

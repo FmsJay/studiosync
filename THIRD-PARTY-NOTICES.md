@@ -4,7 +4,7 @@ StudioSync itself comes under the terms in `LICENSE`. It is built with the parts
 
 ## Source code of libjuice
 
-The extension contains libjuice 1.7.6, some of its files changed, under the Mozilla Public License 2.0. The source of the version used, changes included, is free to download: [libjuice for v0.76.0](https://github.com/FmsJay/studiosync/tree/v0.76.0/extension/third_party/libjuice). You may use, change and pass on those files under that licence; its text is below.
+The extension contains libjuice 1.7.6, some of its files changed, under the Mozilla Public License 2.0. The source of the version used, changes included, is free to download: [libjuice for v0.76.0](https://github.com/FmsJay/studiosync/tree/v0.76.1/extension/third_party/libjuice). You may use, change and pass on those files under that licence; its text is below.
 
 Applications and plug-ins that the installers download come from their own publishers, under their own terms.
 
