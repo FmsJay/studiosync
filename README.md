@@ -87,7 +87,7 @@ More in the [install page](docs/guide/install.md).
 
 StudioSync is an independent project. If it's useful to you, you can [**support it on Ko-fi**](https://ko-fi.com/fmsjay).
 
-- **Every donation counts toward a licence.** Studios of three or more will need a one-time licence later, planned at $49. What you give now comes off its price.
+- **Every donation counts toward a licence.** A one-time studio licence is planned for later, at $49. What you donate now comes off its price.
 - **First 100 supporters:** donate $10 or more and a lifetime licence is yours, for one studio and everyone in it.
 
 Use an email address you'll keep. We'll write to you there once licences start.
