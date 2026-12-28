@@ -13,6 +13,10 @@
   Free for two. Studios of three or more will need a one-time licence later.
 </p>
 
+https://github.com/user-attachments/assets/8e18fe27-146d-480e-aba5-ef71586c482b
+
+<p align="center"><a href="https://youtu.be/Nb8e0-1iHUY">Watch it on YouTube</a> in full quality</p>
+
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/github/v/tag/FmsJay/studiosync?label=version" alt="Newest version"></a>
   <img src="https://img.shields.io/badge/REAPER-7.18%20or%20newer-orange" alt="For REAPER 7.18 or newer">
@@ -29,11 +33,6 @@
   <a href="https://ko-fi.com/fmsjay"><img src="https://img.shields.io/badge/Support%20on%20Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Support StudioSync on Ko-fi"></a><br>
   <strong>Early supporters:</strong> the first 100 people to donate $10 or more get a <strong>lifetime licence</strong> for their studio (planned price $49).<br>
   Any other amount <a href="#support-studiosync">comes off its price</a>.
-</p>
-
-<p align="center">
-  <a href="https://youtu.be/Nb8e0-1iHUY"><strong>▶ Watch the trailer</strong></a> (1:30)<br><br>
-  <a href="https://youtu.be/Nb8e0-1iHUY"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: four people edit one project at once, each cursor showing its person's picture. A clip one of them drags glides along on all four screens. Then someone shares a mix, and a collaborator's faders move to it" width="100%"></picture></a>
 </p>
 
 ## Install
@@ -103,7 +102,7 @@ Use an email address you'll keep. We'll write to you there once licences start.
 
 For songs, beats, podcasts, sound for film and games, or anything else you make in REAPER.
 
-<img src="docs/images/hero.png" alt="REAPER with a song's tracks on the left, where four people work at once, each cursor showing its person's picture. StudioSync sits beside them on the right, open on the mixer" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.png"><img src="docs/images/studiosync.webp" alt="StudioSync in REAPER, in short: four people edit one project at once, each cursor showing its person's picture. A clip one of them drags glides along on all four screens. Then someone shares a mix, and a collaborator's faders move to it" width="100%"></picture>
 
 ### One project on every computer
 
