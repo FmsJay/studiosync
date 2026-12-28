@@ -10,7 +10,6 @@
   <strong>Collaborate in real time, right in your DAW.</strong><br>
   Record, edit and mix in the same REAPER project, wherever everyone is.<br>
   No StudioSync account, no central server. Free for everyone while in early access.<br>
-  Free for two. Studios of three or more will need a one-time licence later.
 </p>
 
 <p align="center">
